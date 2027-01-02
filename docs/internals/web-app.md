@@ -88,7 +88,7 @@ A proxy may serve the app's files itself, if `LOFT_WEB_DIR` is left out, which n
 
 **Messages wait** on the device until the server has them, also if the page was closed. One with a secret doesn't: it returns to the field.
 
-**Recordings wait** on the device too, until their text is in the draft (`client/src/speech`). What is known of one is in `localStorage`, and a part for each second in IndexedDB. After a reload, one that was ended is written down, by the same ID as before, and of one that was not the person is asked. A lock has two tabs not do the same. They go after a week, and when somebody signs out.
+**Recordings wait** on the device too, until their text is in the draft, or the server has them for an audio message (`client/src/speech`). What is known of one is in `localStorage`, and a part for each second in IndexedDB. After a reload, one that was ended is written down, by the same ID as before, and of one that was not the person is asked. What was typed leaves the field as the audio message is sent, and waits with the recording: both come back if the upload fails or the server refuses. A lock has two tabs not do the same. They go after a week, and when somebody signs out.
 
 **A recorder is stopped a moment after somebody has ended it** (`voice.ts`). What the microphone heard waits until the page has time for it, and `MediaRecorder.stop()` drops what still waits: in Chrome, a click after a second of work lost that second. So the page listens for 300 ms more, and until it has nothing else to do, but for 3 seconds at most.
 

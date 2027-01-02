@@ -69,6 +69,7 @@ export function partsOfMessage(
         folders = [],
         tickets = [],
         credentials = [],
+        recording,
       } = message;
       const { citations: cited = [], lineComments: commented = [] } = message;
       const { isAny, numbered, ofCited } = speaksOf(
@@ -135,6 +136,7 @@ export function partsOfMessage(
                   text: renderAttached(files, {
                     ...(isAny ? { images } : {}),
                     ...(undecodable === undefined ? {} : { undecodable }),
+                    ...(recording === undefined ? {} : { recording: recording.attachmentId }),
                   }),
                 },
               ]),

@@ -7,7 +7,7 @@ import {
   useTakeBack,
   useVersions as useThreadVersions,
 } from "#/queries/threads.ts";
-import type * as Thread from "@loft/domain/Thread";
+import * as Thread from "@loft/domain/Thread";
 import type { BranchId } from "@loft/domain/Thread";
 import type { CredentialGrant } from "@loft/domain/CredentialGrant";
 import { SHOWN_HERE } from "@loft/plugin/client/change";
@@ -58,7 +58,7 @@ export interface MessageChanges {
   readonly versions: ReadonlyMap<number | undefined, Thread.Versions>;
   readonly choose: (branchId: BranchId) => void;
   readonly edit: (position: number) => void;
-  /** Puts one that the agent was stopped before into the message field again. */
+  /** Puts one that the agent was stopped before, or that is not written down, into the message field again. */
   readonly takeBack: (message: Thread.WaitingMessage) => void;
   /** Leaves the summaries since the last thing that was said, of which the first is there. */
   readonly whole: { readonly position: number; readonly goOn: () => void } | undefined;
@@ -234,7 +234,7 @@ export function useVersions({ thread, open, working, isInSight, onOpenThread, on
         };
   const asking = asked ?? askedForWanted;
 
-  const last = waiting.findLast(({ content, isHeld }) => isHeld === true && content.from === undefined);
+  const last = waiting.findLast((message) => Thread.canTakeBack(message) && message.content.from === undefined);
   const gaps = useThreadView(open, (view) => view.gaps);
   const written = lastWritten(items, gaps);
   useCommands(

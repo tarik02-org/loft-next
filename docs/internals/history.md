@@ -13,6 +13,7 @@ How threads are stored: what was said, versions and forks, and what is worked ou
 | `turns`                  | from a message, or whatever woke the thread, to the end of the answer, with tokens and cost |
 | `engine_sessions`        | a harness's own memory of a branch, and how much of the thread it knows                     |
 | `thread_inbox`           | a message that is waiting, or was delivered                                                 |
+| `spoken_messages`        | an audio message whose words aren't written down yet                                        |
 | `left_calls`             | a call the agent continued without                                                          |
 
 ## Branches and positions
@@ -98,6 +99,16 @@ A message is no item before an engine has taken it. Until then it stands in `wai
 Messages arrive through the inbox between steps, not by polling from the model. A long message points back to its own `read_thread({ inbox })` entry, not to the sender's history. A delivered message in this branch gives no right to read any other branch.
 
 With `tell_thread({ wake: false })`, an agent or an app over MCP leaves a message without asking for an answer. It stays in `thread_inbox` but never goes to the waker. It can steer a running turn or go with the next message under the same [access limits](access.md), in one submission (`with_id`). A note to a subagent has a `by` like any other note: without it the message would be a new task. `wait: true` and `continue: true` both need a wake.
+
+## Audio messages
+
+An audio message stands in `spoken_messages` until its words are written down, and only then comes into the inbox (`threads/speaking.ts`). So no engine ever sees one without words, and every other way a message takes stays as it was. `State` lists it in `waiting` with `unwritten`, so the app shows it at once.
+
+- **They keep their order among themselves.** One that is written down sooner waits for those said before it, but not for one that failed. Something typed meanwhile goes ahead.
+- **If the person stops the agent**, what is still being written down is marked with `isHeld`. Its words then go into the inbox as held, and wake nobody.
+- **After a restart** `VoiceMessagesLive.ts` goes on with those that were begun. During an update two servers may write down the same one, which costs twice. The first words count, and a failure counts only for the try it belongs to.
+- **What fails** stays in the row with its reason, and only the person asks again.
+- **The agent** gets the words as text and the recording as a file, with a note that the words may be misheard. Models don't get the sound itself.
 
 ## Projections
 

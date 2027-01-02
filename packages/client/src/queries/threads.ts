@@ -1,4 +1,5 @@
 import type { CallId } from "@loft/domain/CallId";
+import type { ModelId } from "@loft/domain/Model";
 import type { Project } from "@loft/domain/Project";
 import type * as Thread from "@loft/domain/Thread";
 import type { BranchId } from "@loft/domain/Thread";
@@ -88,6 +89,14 @@ export const useTakeBack = (threadId: Thread.ThreadId) =>
   useChange(({ id }: Thread.WaitingMessage) => loft["threads.takeBack"]({ threadId, messageId: id }), {
     reads: [threadRow(threadId)],
   });
+
+/** Has what was said in a message that waits written down once more. */
+export const useWriteAgain = (threadId: Thread.ThreadId) =>
+  useChange(
+    ({ messageId, model }: { readonly messageId: string; readonly model: ModelId | undefined }) =>
+      loft["threads.writeAgain"]({ threadId, messageId, ...(model === undefined ? {} : { model }) }),
+    { reads: [threadRow(threadId)] },
+  );
 
 /** An edit makes another branch, and another version is one that there is: so they change only with the branch that is shown. */
 export const useVersions = (threadId: Thread.ThreadId, branchId: BranchId | undefined) =>
