@@ -41,7 +41,7 @@ export const startThread = Effect.fn("startThread")(function* (
     }),
   );
   const called = yield* skills.read(withLineComments(thread.message.text, thread.message.lineComments));
-  const message = { ...(yield* readBefore(thread.message)), through };
+  const message = yield* readBefore(thread.message, { through });
   const prepare = (id: ProjectId) =>
     Effect.andThen(
       folders.beginIn(id, seen, "person"),

@@ -100,6 +100,7 @@ const Assistant = Schema.Struct({
   uuid: Schema.String,
   message: Schema.Struct({
     id: Schema.String,
+    model: Schema.optionalKey(Schema.String),
     content: Schema.Array(Block),
     stop_reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
     usage: Schema.optionalKey(Counted),
@@ -109,6 +110,15 @@ const Assistant = Schema.Struct({
   aborted: Schema.optionalKey(Schema.Boolean),
 });
 export type Assistant = typeof Assistant.Type;
+
+/**
+ * Whether the program only says that a request of before was never answered, as it does when it reads such a record. No
+ * model wrote that, and it ends no turn.
+ */
+export const isUnanswered = ({ message: { model, content } }: Assistant): boolean =>
+  model === "<synthetic>" &&
+  content.length === 1 &&
+  content.every((block) => block.type === "text" && block.text === "No response requested.");
 
 const User = Schema.Struct({
   type: Schema.Literal("user"),

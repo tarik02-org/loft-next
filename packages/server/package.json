@@ -89,6 +89,7 @@
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@loft/client": "workspace:^",
     "@loft/plugin-build": "workspace:^",
     "@loft/plugin-claude": "workspace:^",
     "@modelcontextprotocol/server": "catalog:",

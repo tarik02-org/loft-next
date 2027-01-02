@@ -49,13 +49,13 @@ import { useSeen } from "#/components/thread/useSeen.ts";
 import { useThreadCommands } from "@loft/client/thread/useThreadCommands";
 import { useThreadOpening } from "#/components/thread/useThreadOpening.ts";
 import { useThreadRun } from "@loft/client/thread/useThreadRun";
+import { useForwardMenu } from "#/components/timeline/ForwardMenu.tsx";
 import { BackToSummary, VersionSwitch } from "#/components/timeline/MessageActions.tsx";
 import { ThreadMedia } from "#/components/timeline/ThreadMedia.tsx";
 import { START, Timeline } from "#/components/timeline/Timeline.tsx";
 import { TimelineContext } from "#/components/timeline/context.ts";
 import type { TimelineActions } from "#/components/timeline/context.ts";
 import { useFind } from "#/components/timeline/useFind.ts";
-import { useForwarding } from "#/components/timeline/useForwarding.tsx";
 import { usePassageDialogs } from "#/components/timeline/usePassageDialogs.tsx";
 import { useVersions } from "@loft/client/drafts/useVersions";
 import { useOffered } from "@loft/client/choosing/useModelChoice";
@@ -264,7 +264,7 @@ function Page({ thread, project, words }: PageProps) {
     wantedThread.done(thread.id, led);
   }, [led, isRead, isKnown, isAsked, find.goal, lookAgain, thread.id]);
   const { dialog: passageDialog, goOnWith, openMarked } = usePassageDialogs(thread, project);
-  const { dialog: forwardDialog, forward } = useForwarding(thread, project);
+  const { forward, menu: forwardMenu } = useForwardMenu(thread);
   const { cite, selected } = useCiting(thread.id, open, rows);
   const actions: TimelineActions = {
     open: useStable(find.open),
@@ -427,7 +427,7 @@ function Page({ thread, project, words }: PageProps) {
       </div>
       <VersionDialog asking={asking} />
       {passageDialog}
-      {forwardDialog}
+      {forwardMenu}
     </div>
   );
 }

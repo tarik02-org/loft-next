@@ -80,6 +80,7 @@ layer(LoftThatStops({ plugins: WITH_MEMORY }), { excludeTestServices: true, time
         const { saved, found, read, memory, other } = outcome;
         expect(saved).toContain("[repository github.com/acme/app] test-database");
         expect(found).toContain("[repository github.com/acme/app] test-database: About test-database");
+        expect(found).not.toContain("None has");
         expect(read).toContain("All of test-database.");
         expect(read).toContain("version: 1");
         expect(read).toContain("User: “use the second one”");
@@ -149,7 +150,7 @@ layer(LoftThatStops({ plugins: WITH_MEMORY }), { excludeTestServices: true, time
         expect(first).not.toContain("All of mine.");
         expect(second).toBe(first);
         expect(listed(third)).toEqual(["mine", "everywhere", "of-app", "later"]);
-        expect(third).toContain("- [repository github.com/acme/app] of-app");
+        expect(third).toContain("- [repository] of-app");
         expect(fourth).toBe(third);
         expect(listed(fifth)).toEqual(["mine", "everywhere", "of-app", "later", "own"]);
         // A new thread of the project knows its repositories before it has touched them.

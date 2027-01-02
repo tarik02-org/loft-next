@@ -55,7 +55,8 @@ type ParsedSearch =
   | { readonly _tag: "Found"; readonly items: ReadonlyArray<FoundMemory>; readonly moreNote?: string };
 
 const SEARCH_LINE = /^- \[([^\]]+)\] ([^:]+): (.*) \((user|feedback|project|reference), id ([^)]+)\)$/;
-const SEARCH_MORE = /^(\d+ more: search again with `offset` \d+\.)$/;
+const SEARCH_MORE =
+  /^(?:\d+ more: search again with `offset` \d+|None has all of these words: these are the nearest)\.$/;
 
 function parseMemorySearch(answer: string): ParsedSearch | undefined {
   const trimmed = answer.trim();

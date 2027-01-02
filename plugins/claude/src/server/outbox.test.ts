@@ -13,19 +13,23 @@ const begun = Effect.fnUntraced(function* ({
   inRecord = [],
   messages = [],
   items = [],
+  tried = [],
 }: {
   readonly kept?: ReadonlyArray<string>;
   readonly inRecord?: ReadonlyArray<string>;
   readonly messages?: ReadonlyArray<string>;
   readonly items?: ReadonlyArray<string>;
+  readonly tried?: ReadonlyArray<string>;
 } = {}) {
   const dropped: Array<string> = [];
+  const forgotten: Array<string> = [];
   const rows: Partial<SessionRows> = {
     messages: Effect.succeed(kept.map(message)),
     known: (uuids) => Effect.succeed(new Set(uuids.filter((uuid) => inRecord.includes(uuid)))),
+    giveBackMessages: (uuids) => Effect.sync(() => void forgotten.push(...uuids)),
     dropMessages: (uuids) => Effect.sync(() => void dropped.push(...uuids)),
   };
-  return { dropped, outbox: yield* makeOutbox(rows as SessionRows, { messages, items }) };
+  return { dropped, forgotten, outbox: yield* makeOutbox(rows as SessionRows, { messages, items, tried }) };
 });
 const names = (messages: ReadonlyArray<KeptMessage>) => messages.map(({ id }) => id);
 
@@ -42,6 +46,20 @@ it.effect("gives the program again what it was given and has not taken, and noth
     expect([...outbox.held].toSorted()).toEqual(["line/2", "open", "taken"]);
     expect(dropped.toSorted()).toEqual(["uuid-lost", "uuid-taken"]);
     expect(outbox.messageOf("uuid-taken")).toBe("taken");
+  }),
+);
+
+it.effect("does not go on by itself with what was tried once, unless the program has that", () =>
+  Effect.gen(function* () {
+    const { forgotten, outbox } = yield* begun({
+      kept: ["taken", "tried"],
+      inRecord: ["uuid-taken"],
+      messages: ["taken", "tried"],
+      tried: ["taken", "tried"],
+    });
+    expect(outbox.hasWaiting()).toBe(false);
+    expect([...outbox.held]).toEqual(["taken"]);
+    expect(forgotten).toEqual(["uuid-tried"]);
   }),
 );
 

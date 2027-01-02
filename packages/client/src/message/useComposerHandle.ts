@@ -9,6 +9,7 @@ import type { RefObject } from "react";
 import type { PickedFile } from "#/connection/place.ts";
 import { composers } from "#/message/composers.ts";
 import type { ComposerHandle } from "#/message/composers.ts";
+import { citationsOf } from "#/message/drafts.ts";
 import type { MessageDraft } from "#/message/drafts.ts";
 import type { useMessageDraft } from "#/message/useMessageDraft.ts";
 
@@ -73,7 +74,7 @@ export function useComposerHandle({
       },
       insertCitations: (mentions) => {
         reveal();
-        const added = mentions.map(({ id, label }) => ({ key: crypto.randomUUID(), id, label, comment: "" }));
+        const added = citationsOf(mentions);
         // Don't move the caret mid-sentence if the person has already started typing.
         if (beforeCitation.current === undefined || beforeCitation.current === editor.current?.markdown()) {
           onCited?.(added.at(-1)?.key);

@@ -5,6 +5,7 @@ import type { CredentialRef } from "@loft/domain/Credential";
 import { CredentialName } from "@loft/domain/Keychain";
 import type { LoginSaid, NewValue } from "@loft/domain/Keychain";
 import { LoftRpcs } from "@loft/domain/LoftRpcs";
+import { renderMention } from "@loft/domain/Mention";
 import { ModelId } from "@loft/domain/Model";
 import { waitFor, waitUntil } from "@loft/domain/testing/waiting";
 import type { ThreadId } from "@loft/domain/Thread";
@@ -221,9 +222,9 @@ it.live("says of one that was changed or deleted since, and never gives another 
 
     // A message that hands on what the card came with has none.
     const at = items.find(({ content }) => content._tag === "ToolResult" && content.cards !== undefined)?.position ?? 0;
-    const forwards = [`${threadId}/${at}/text/0-4`];
+    const text = renderMention({ kind: "message", id: `${threadId}/${at}/text/0-4`, label: "See this", comment: "" });
     const other = yield* does(loft, "Another thread");
-    yield* loft["threads.send"]({ threadId: other.id, message: { text: "See this", attachmentIds: [], forwards } });
+    yield* loft["threads.send"]({ threadId: other.id, message: { text, attachmentIds: [] } });
     const handedOn = (yield* itemsOf(loft, other.id)).map(({ content }) => content);
     expect(handedOn.some((content) => content._tag === "User" && content.citations?.length === 1)).toBe(true);
     expect(JSON.stringify(handedOn)).not.toContain(id);

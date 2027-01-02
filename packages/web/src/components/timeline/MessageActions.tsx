@@ -20,7 +20,7 @@ export function Action({
 }: {
   readonly label: string;
   readonly icon: LucideIcon;
-  readonly onClick: () => void;
+  readonly onClick: (pressed: { readonly currentTarget: Element }) => void;
 }) {
   return (
     <Button size="xs" variant="ghost-muted" aria-label={label} title={label} onClick={onClick}>
@@ -35,11 +35,17 @@ interface Place {
   readonly isOwn: boolean;
 }
 
+interface ForwardActionProps {
+  readonly position: number;
+  /** What came with it, by which it is called. */
+  readonly names: ReadonlyArray<string>;
+}
+
 /** For a message that has only files, as these have menus of their own. */
-export function ForwardAction({ position }: { readonly position: number }) {
+export function ForwardAction({ position, names }: ForwardActionProps) {
   const refer = useReferring();
   const { forward } = refer([
-    { source: { place: { _tag: "Text", position }, path: "/text" }, text: Effect.succeed("") },
+    { source: { place: { _tag: "Text", position }, path: "/text" }, text: Effect.succeed(names.join(", ")) },
   ]);
   return forward !== false && <Action label={forward.label} icon={ForwardIcon} onClick={forward.onSelect} />;
 }
