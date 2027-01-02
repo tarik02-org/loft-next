@@ -1,12 +1,13 @@
 import { firstFrom, matchesIn } from "@loft/client/files/findInText";
 import type { Match } from "@loft/client/files/findInText";
+import { useFindBar, useLooking, useRedrawing } from "@loft/plugin/kit/find";
+import { useMatchesOnPage } from "@loft/plugin/kit/useFindOnPage";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
-import { makeMarks, rangesIn, rangesWithin } from "@loft/ui/findRanges";
-import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { makeMarks, rangesIn } from "@loft/ui/findRanges";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import { unfoldAround } from "@loft/ui/linePlaces";
-import { useFindBar, useLooking, useRedrawing } from "#/components/find/useFindBar.ts";
 
 /** Lines beside those in sight that are marked too, for the next moment of scrolling. */
 const AROUND = 60;
@@ -23,45 +24,6 @@ interface FindOptions {
 
 export const lineIn = (root: Element | null, line: number) => root?.querySelector(`[data-anchor="${line}"]`) ?? null;
 
-interface ReadMatch extends Match {
-  readonly range: Range;
-}
-const NONE: ReadonlyArray<ReadMatch> = [];
-
-/** All that match in a text to read, which is looked through as it stands on the page: what it shows is not what is written. */
-function makeReadMatches(root: FindOptions["root"], phrase: string) {
-  let found = NONE;
-  return {
-    get: () => found,
-    subscribe: (onChange: () => void) => {
-      const page = root.current?.querySelector("[data-anchored-scroll]");
-      if (phrase === "" || page === null || page === undefined) {
-        return () => undefined;
-      }
-      const look = () => {
-        found = rangesWithin(page, [phrase]).map((range, nth) => {
-          const row = range.startContainer.parentElement?.closest("[data-anchor]");
-          return { line: Number(row?.getAttribute("data-anchor") ?? 1), nth, range };
-        });
-        onChange();
-      };
-      look();
-      // The file may be another one by now, and code gets its colors later, in other nodes.
-      const observer = new MutationObserver(look);
-      observer.observe(page, { childList: true, characterData: true, subtree: true });
-      return () => {
-        observer.disconnect();
-      };
-    },
-  };
-}
-
-function useReadMatches(root: FindOptions["root"], phrase: string): ReadonlyArray<ReadMatch> {
-  // Subscribed to again only for other words.
-  const { get, subscribe } = useMemo(() => makeReadMatches(root, phrase), [root, phrase]);
-  return useSyncExternalStore(subscribe, get);
-}
-
 /** Looks for words in the text of a file, with the keys that do it in a thread. */
 export function useFindInFile({ code, isRead = false, root, scroll }: FindOptions) {
   const firstLine = () => Number(scroll.current?.firstInSight() ?? 1);
@@ -70,9 +32,13 @@ export function useFindInFile({ code, isRead = false, root, scroll }: FindOption
   const [marks] = useState(makeMarks);
 
   const { phrase, chosen, from } = looking;
-  const read = useReadMatches(root, code === undefined || !isRead ? "" : phrase);
+  const read = useMatchesOnPage(root, code === undefined || !isRead ? "" : phrase);
   const matches: ReadonlyArray<Match> =
-    code === undefined || phrase === "" ? [] : isRead ? read : matchesIn(code, phrase);
+    code === undefined || phrase === ""
+      ? []
+      : isRead
+        ? read.map(({ anchor }, nth) => ({ line: Number(anchor === "" ? 1 : anchor), nth }))
+        : matchesIn(code, phrase);
   const number = chosen?.phrase === phrase ? Math.min(chosen.one, matches.length - 1) : firstFrom(matches, from);
   const current = matches[number];
 
@@ -108,7 +74,7 @@ export function useFindInFile({ code, isRead = false, root, scroll }: FindOption
   const reach = useEffectEvent(() => {
     const range = isRead ? read[number]?.range : undefined;
     if (range !== undefined) {
-      unfoldAround(range.startContainer);
+      unfoldAround(range);
       scroll.current?.show(range);
       return;
     }

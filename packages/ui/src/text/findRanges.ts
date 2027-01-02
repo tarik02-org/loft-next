@@ -72,6 +72,10 @@ const rangesOf = (
 export const rangesIn = (row: Element, phrases: ReadonlyArray<string>): ReadonlyArray<Range> =>
   rangesOf(ownTexts(row), (text) => SearchWords.occurrencesIn(text, phrases));
 
+/** The same in the text of an element, which is all that may be looked through. */
+export const rangesInText = (element: Element, phrases: ReadonlyArray<string>): ReadonlyArray<Range> =>
+  rangesOf([element], (text) => SearchWords.occurrencesIn(text, phrases));
+
 /** The same in all of an element, whatever rows are in it. */
 export const rangesWithin = (element: Element, phrases: ReadonlyArray<string>): ReadonlyArray<Range> =>
   rangesOf([...element.querySelectorAll("[data-find='']")], (text) => SearchWords.occurrencesIn(text, phrases));

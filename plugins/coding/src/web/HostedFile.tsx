@@ -1,9 +1,12 @@
 import { showHidden } from "@loft/domain/hiddenText";
 import { usePreference, useViewRef } from "@loft/plugin/client/view";
 import { MARKED_MILLISECONDS, useWanted } from "@loft/plugin/client/wanted";
+import { useFindOnPage } from "@loft/plugin/kit/useFindOnPage";
 import { Anchor } from "@loft/ui/anchor";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
+import { Button } from "@loft/ui/button";
 import { FileView } from "@loft/ui/FileView";
+import { FindBar } from "@loft/ui/FindBar";
 import { placeOfLine } from "@loft/ui/linePlaces";
 import { CodeOutline } from "@loft/ui/Outline";
 import { Tip } from "@loft/ui/Tip";
@@ -11,7 +14,7 @@ import { Toggle } from "@loft/ui/toggle";
 import { onResize } from "@loft/ui/onResize";
 import * as PosixPath from "@loft/utils/PosixPath";
 import * as Schema from "effect/Schema";
-import { ExternalLinkIcon, TextWrapIcon } from "lucide-react";
+import { ExternalLinkIcon, SearchIcon, TextWrapIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { WHY_NO_TEXT, useCoding, useForgeOf, useWholeFile } from "../client/coding.ts";
@@ -36,6 +39,7 @@ export function HostedFile({ of: { wasDeleted = false, ...of }, shown }: HostedF
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<AnchoredScrollHandle>(null);
   const text = file?._tag === "Text" ? file.text : undefined;
+  const find = useFindOnPage({ label: "Find in the file", root, scroll, isOff: text === undefined });
   const marked = useLedTo(
     JSON.stringify({ ...of, ...(wasDeleted ? { wasDeleted } : {}) }),
     text !== undefined,
@@ -69,6 +73,11 @@ export function HostedFile({ of: { wasDeleted = false, ...of }, shown }: HostedF
             <TextWrapIcon className="size-3.5" />
           </Toggle>
         )}
+        {find.start !== undefined && (
+          <Button size="icon-xs" variant="ghost-muted" aria-label="Find" title="Find" onClick={find.start}>
+            <SearchIcon />
+          </Button>
+        )}
         {url !== undefined && (
           <PageLink
             url={url}
@@ -80,7 +89,8 @@ export function HostedFile({ of: { wasDeleted = false, ...of }, shown }: HostedF
           </PageLink>
         )}
       </div>
-      <div ref={root} className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={root} data-find-marks="" className="relative flex min-h-0 flex-1 flex-col">
+        {find.bar !== undefined && <FindBar {...find.bar} />}
         {file === undefined ? (
           error === null ? (
             <CodeOutline />

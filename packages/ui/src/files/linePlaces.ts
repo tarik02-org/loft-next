@@ -39,13 +39,31 @@ export function lineAtTop(root: Element): number {
   return row.line + lines * Math.min(1, height <= 0 ? 0 : (edge - row.top) / height);
 }
 
-/** Unfolds what something is in, as it is on no place of the page otherwise. */
-export function unfoldAround(node: Node): void {
-  const closed = "details:not([open])";
-  const start = node instanceof Element ? node : node.parentElement;
-  for (let box = start?.closest(closed); box instanceof HTMLDetailsElement; box = box.closest(closed)) {
-    box.open = true;
+/** What is folded: by the browser, as a long text that is cut, or as what is on the page only to be found. */
+const FOLDED = "details:not([open]), [data-fold='folded'], [hidden]";
+/** The lowest lines of a text that is cut are half gone. */
+const FADED = 32;
+
+/** Unfolds what something is in, as nobody sees it otherwise, and answers whether that has still to be drawn. */
+export function unfoldAround(target: Element | Range): boolean {
+  const start = target instanceof Element ? target : target.startContainer.parentElement;
+  let isToCome = false;
+  for (let box = start?.closest(FOLDED); box !== null && box !== undefined; box = box.parentElement?.closest(FOLDED)) {
+    if (box instanceof HTMLDetailsElement) {
+      box.open = true;
+      continue;
+    }
+    const isCut = !box.hasAttribute("hidden");
+    if (isCut && target.getBoundingClientRect().bottom <= box.getBoundingClientRect().bottom - FADED) {
+      continue;
+    }
+    const button = document.querySelector<HTMLElement>(
+      `[aria-controls="${CSS.escape(box.id)}"][aria-expanded="false"]`,
+    );
+    button?.click();
+    isToCome ||= button !== null;
   }
+  return isToCome;
 }
 
 /** Where a line is: in which row, and how far below its beginning. */

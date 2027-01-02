@@ -9,7 +9,9 @@ const file = (path: string): ChangedFile => ({ path, from: null, kind: "Modified
 const files = ["a", "b", "c", "d", "e", "f", "g"].map(file);
 const none = new Set<string>();
 const read = (looking: Partial<Parameters<typeof filesRead>[1]>) =>
-  filesRead(files, { near: none, folded: none, start: undefined, ...looking }).map(({ path }) => path);
+  filesRead(files, { near: none, folded: none, start: undefined, isSearched: false, ...looking }).map(
+    ({ path }) => path,
+  );
 const at = (start: string | undefined, folded: ReadonlySet<string> = none) => ({ start, folded });
 
 it("reads the first files, those that somebody is near to, and the one that the view begins at", () => {
@@ -17,6 +19,8 @@ it("reads the first files, those that somebody is near to, and the one that the 
   expect(read({ near: new Set(["g"]), start: "f" })).toEqual(["a", "b", "c", "d", "f", "g"]);
   // Nobody sees the lines of a folded one, and no other is read in its place.
   expect(read({ folded: new Set(["b", "g"]), near: new Set(["g"]) })).toEqual(["a", "c", "d"]);
+  // But they are to be found.
+  expect(read({ folded: new Set(["b", "g"]), isSearched: true })).toEqual(files.map(({ path }) => path));
 });
 
 it("begins at the top at once, and at another file once its lines are there", () => {

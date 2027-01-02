@@ -107,7 +107,7 @@ Agents can type into the terminals of their own commands, but not where a passwo
 | ------------- | ----------------------------------------------------- |
 | `Mod+K`       | threads, what was said in them, commands and settings |
 | `Mod+Shift+P` | only what you can do right now. In Firefox, use `F1`  |
-| `Mod+F`       | the thread or file in front of you                    |
+| `Mod+F`       | the thread, file, changes, pull request or issue open |
 
 Results contain all your words, in any order. The output of commands isn't searched by `Mod+K`, but `Mod+F` finds it.
 

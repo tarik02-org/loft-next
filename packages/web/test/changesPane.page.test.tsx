@@ -1,12 +1,13 @@
 import { draw } from "./draw.ts";
 
+import { OFFERS } from "@loft/client/commands/offers";
 import type { ChangesOf } from "@loft/domain/LineComment";
 import { waitUntil } from "@loft/domain/testing/waiting";
 import { useFolding } from "@loft/plugin/client/changesView";
 import { useViewSet } from "@loft/plugin/client/view";
 import type { ViewStore } from "@loft/plugin/client/view";
 import { makeWanted } from "@loft/plugin/client/wanted";
-import { ViewsContext } from "@loft/plugin/host/clientContexts";
+import { CommandsContext, ViewsContext } from "@loft/plugin/host/clientContexts";
 import { LinesContext } from "@loft/plugin/host/contexts";
 import { ChangesLooks } from "@loft/plugin/kit/ChangesLooks";
 import { ChangesPane } from "@loft/plugin/kit/ChangesPane";
@@ -36,10 +37,12 @@ function drawn(
 ) {
   const { place } = draw(
     <ViewsContext value={{ place: views(), person, tab: "one", path: [] }}>
-      <LinesContext value={linesWith(wanted)}>
-        {/* Lines are laid out only by a real page, so it stays at what comes before them. */}
-        <ChangesPane of={PULL} loaded={new Map()} nothing="No files are changed." isReady={false} {...props} />
-      </LinesContext>
+      <CommandsContext value={OFFERS}>
+        <LinesContext value={linesWith(wanted)}>
+          {/* Lines are laid out only by a real page, so it stays at what comes before them. */}
+          <ChangesPane of={PULL} loaded={new Map()} nothing="No files are changed." isReady={false} {...props} />
+        </LinesContext>
+      </CommandsContext>
     </ViewsContext>,
   );
   return { place, button: (name: string) => place.querySelector<HTMLElement>(`[aria-label="${name}"]`) };
