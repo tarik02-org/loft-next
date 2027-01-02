@@ -12,6 +12,10 @@ export type Shown = { readonly branchId: BranchId } | { readonly threadId: Threa
  * themselves asks `isShown` too, or finds what an edit has replaced, and what was said after a fork.
  */
 export const makeLines = (sql: SqlClient.SqlClient) => {
+  /**
+   * The range is there for the planner, as each fork has a position. Without it, PostgreSQL takes a line for a hundred
+   * branches where it has one or two, and reads all of `items` in place of an index.
+   */
   const line = (branch: Statement.Fragment) => sql`
     line AS (
       SELECT b.thread_id, b.id AS branch_id, b.parent_id, b.forked_at, NULL::bigint AS upper
@@ -19,6 +23,7 @@ export const makeLines = (sql: SqlClient.SqlClient) => {
       UNION ALL
       SELECT l.thread_id, b.id, b.parent_id, b.forked_at, least(l.forked_at, l.upper)
       FROM line l JOIN branches b ON b.id = l.parent_id
+      WHERE l.forked_at BETWEEN 0 AND 9223372036854775807
     )
   `;
   /** Whether a branch still shows a position that it runs through. What is after it was said once it was left. */

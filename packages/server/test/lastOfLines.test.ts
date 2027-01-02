@@ -6,6 +6,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { expect, layer } from "@effect/vitest";
 
 import { makeContextSize } from "../src/history/contextSize.ts";
+import { makeLines } from "../src/history/lines.ts";
 import { makeSessionStore } from "../src/history/SessionStoreLive.ts";
 import { MigratedDatabase } from "./support/loft/migratedDatabase.ts";
 import { threadRow } from "./support/loft/threadRow.ts";
@@ -49,6 +50,19 @@ layer(MigratedDatabase)((it) => {
       yield* turn(edited, 8, null);
       yield* says(edited, 9, "Assistant");
       expect([yield* size, yield* last]).toEqual([30, 9]);
+    }),
+  );
+
+  it.effect("has PostgreSQL expect few branches, or it reads all items there are", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const { lineOf } = makeLines(sql);
+
+      const [plan] = yield* sql`
+        EXPLAIN WITH RECURSIVE ${lineOf({ branchId: BranchId.make(crypto.randomUUID()) })} SELECT * FROM line
+      `;
+
+      expect(Number(/rows=(\d+)/.exec(String(plan?.["QUERY PLAN"]))?.[1])).toBeLessThan(20);
     }),
   );
 });
