@@ -32,7 +32,7 @@ const deedsOf = (name: string, given: unknown): ReadonlyArray<Deed> | undefined 
     const about = cwd === undefined ? {} : { about: `In ${cwd}` };
     return [{ kind: "command.run", at, detail: commandIn(command, shell), ...about }];
   }
-  if (call?.tool === "read" || call?.tool === "save_attachment") {
+  if (call?.tool === "read" || call?.tool === "save_attachment" || call?.tool === "transcribe") {
     return [{ kind: "file.read", at: call.given.at, detail: call.given.path }];
   }
   if (call?.tool === "look") {
@@ -124,6 +124,7 @@ const HELD_BY: Readonly<Record<OwnTool, "deeds" | "itself">> = {
   stop_thread: "itself",
   subscribe_to_event: "itself",
   tell_thread: "deeds",
+  transcribe: "deeds",
   type_in_terminal: "itself",
   wait_for_threads: "itself",
   write: "deeds",

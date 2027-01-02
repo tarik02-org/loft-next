@@ -137,6 +137,8 @@ How a model is asked is its protocol, and a plugin that adds to `Generators` kno
 
 `plugins/speech` sends the recording as the browser made it, which needs no `ffmpeg`. WebM, Ogg, MP4, MP3 and WAV all worked through `/audio/transcriptions` and `/responses`. In `/chat/completions`, OpenAI's own documentation only knows WAV and MP3, and Google's own protocol is left out because it takes no WebM. Of OpenAI's services, only `gpt-transcribe` stays after 2027-02-26, and takes names as `keywords`. The others are only used where somebody chooses them. `gpt-live-transcribe` takes no files, so it isn't offered.
 
+**An agent asks the same way** with `transcribe`, for a file it can read: same choice, backups and cost. Only the ending and the size of a file are looked at, so how long a model may take is worked out from its size. What comes is a result of a tool, so the approver doesn't take it for the person's words.
+
 `effect/ai/TranscriptionModel` isn't used: it has no place for names. For text that comes while somebody speaks, its `transcribeLive` may fit.
 
 ## Programs with a person's own sign-in

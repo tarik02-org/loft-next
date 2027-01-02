@@ -19,7 +19,7 @@ const Listed = Schema.Struct({
 const encodeList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Listed)));
 
 const RECORDING_NOTE =
-  "The person said this message, or a part of it. A model wrote down the words, and may have misheard.";
+  "The person said this message, or a part of it. A model wrote down the words, and may have misheard. If they make no sense, `transcribe` has it listened to again, with a `hint`.";
 export const UNDECODABLE_IMAGE_NOTE = "Image couldn't be decoded; attached as a plain file.";
 
 /** The files of a message as an agent reads of them, with their numbers if its text speaks of them by these. */

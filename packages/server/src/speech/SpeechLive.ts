@@ -1,4 +1,6 @@
+import { ask } from "@loft/database/Store";
 import { callCost } from "@loft/domain/Model";
+import { inOrder } from "@loft/domain/modelOrders";
 import type { ProjectId } from "@loft/domain/Project";
 import type { Chosen } from "@loft/domain/Profile";
 import { layersOf, NOTHING, repositoriesIn, resolve } from "@loft/domain/Settings";
@@ -15,6 +17,7 @@ import * as Layer from "effect/Layer";
 
 import { SideModels } from "../asking/SideModels.ts";
 import { Catalog } from "../catalog/Catalog.ts";
+import { ThreadStore } from "../history/ThreadStore.ts";
 import { Profiles } from "../profiles/Profiles.ts";
 import { Projects } from "../projects/Projects.ts";
 import { makeAskInOrder } from "../providers/askInOrder.ts";
@@ -47,6 +50,7 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
   const repositories = yield* Repositories;
   const { count } = yield* SideModels;
   const threads = yield* Threads;
+  const store = yield* ThreadStore;
 
   const inZone = Effect.fnUntraced(function* (at: Extract<SpeechPlace, { _tag: "Zone" }>) {
     const zone = (yield* catalog.zones).find(({ id }) => id === at.zoneId);
@@ -101,6 +105,21 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
       repositories: [...repositoriesIn(settings).map(({ value }) => value), ...remotes],
     });
 
+  const offeredAt = Effect.fnUntraced(function* (at: SpeechPlace) {
+    const place = yield* Effect.catchTag(placeOf(at), "NotFound", gone);
+    return { place, offers: speechOffersIn(place.settings, yield* models.models, yield* profiles.all) };
+  });
+  /** What somebody used last in another thread, of what may be used here, as the app shows it. */
+  const lastOf = Effect.fnUntraced(function* (settings: Resolved, offered: SpeechOffers) {
+    return (yield* ask(store.list))
+      .toSorted((one, other) => other.updatedAt - one.updatedAt)
+      .flatMap(({ speechModel }) => (speechModel === undefined ? [] : [speechModel]))
+      .find((one) => inOrder(settings, offered, one).length > 0);
+  });
+  const offers = Effect.fn("Speech.offers")(function* (at: SpeechPlace) {
+    return (yield* offeredAt(at)).offers;
+  });
+
   const write = Effect.fn("Speech.write")(function* ({
     recording,
     seconds,
@@ -108,21 +127,23 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
     uses,
     model: named,
     before = "",
+    hint = "",
   }: Spoken) {
-    const place = yield* Effect.catchTag(placeOf(at), "NotFound", gone);
+    const { place, offers: offered } = yield* offeredAt(at);
     const { settings, of } = place;
-    const offers = speechOffersIn(settings, yield* models.models, yield* profiles.all);
-    const words = { own: named ?? place.own, uses: place.uses ?? uses };
-    const order = speechOrderIn(settings, offers, words);
+    const own = named ?? place.own;
+    const last = own === undefined && settings.speechModel === undefined ? yield* lastOf(settings, offered) : undefined;
+    const words = { own, last, uses: place.uses ?? uses };
+    const order = speechOrderIn(settings, offered, words);
     if (order.length === 0) {
-      return yield* new NotWritten({ reason: "NoModel", detail: whyNone(speechChoiceIn(settings, words), offers) });
+      return yield* new NotWritten({ reason: "NoModel", detail: whyNone(speechChoiceIn(settings, words), offered) });
     }
 
     const names = namesIn(settings, place.around);
     const instructions = settings.speechInstructions.map(({ value }) => value).join("\n\n");
     const patience = Duration.seconds(Math.ceil(patienceFor(seconds)));
     const { model, text, used } = yield* askInOrder(order, (one) =>
-      models.make(one.id, { recording, names, instructions, before }).pipe(
+      models.make(one.id, { recording, names, instructions, hint, before }).pipe(
         Effect.timeoutOrElse({
           duration: patience,
           orElse: () =>
@@ -145,7 +166,7 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
     return { text, model: model.id };
   });
 
-  return Speech.of({ write });
+  return Speech.of({ offers, write });
 });
 
 export const SpeechLive = Layer.effect(Speech, makeSpeech());

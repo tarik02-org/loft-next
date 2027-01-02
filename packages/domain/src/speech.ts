@@ -21,6 +21,7 @@ const TYPES = [
   ["wav", "audio/wav"],
 ] as const;
 export type RecordingType = (typeof TYPES)[number][1];
+export const RECORDING_ENDINGS: ReadonlyArray<string> = TYPES.map(([ending]) => ending);
 
 /** What a file is as a recording, by its name; nothing for what is none. */
 export const recordingTypeOf = (name: string): RecordingType | undefined => {

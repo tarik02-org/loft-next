@@ -4,8 +4,9 @@ import type { ImageModel } from "@loft/domain/imageModels";
 import type { Level } from "@loft/domain/Level";
 import { Effort, partsOf } from "@loft/domain/Model";
 import type { Model, ModelId } from "@loft/domain/Model";
-import type { Profile } from "@loft/domain/Profile";
+import type { Chosen, Profile } from "@loft/domain/Profile";
 import type { Resolved } from "@loft/domain/Settings";
+import type { SpeechOffers } from "@loft/domain/speechModels";
 import { eachModel, routesFor } from "@loft/domain/whoRuns";
 import * as Tool from "@loft/engine/Tool";
 import * as SearchWords from "@loft/utils/SearchWords";
@@ -67,10 +68,10 @@ export const called = <One>(
 };
 
 const MOST_NAMED = 12;
-export const listed = (names: ReadonlyArray<string>): string =>
+export const listed = (names: ReadonlyArray<string>, rest = "which `start_options` finds"): string =>
   names.length <= MOST_NAMED
     ? names.join(", ")
-    : `${names.slice(0, MOST_NAMED).join(", ")} and ${names.length - MOST_NAMED} more, which \`start_options\` finds`;
+    : `${names.slice(0, MOST_NAMED).join(", ")} and ${names.length - MOST_NAMED} more, ${rest}`;
 
 /** The one that is meant, or what it could be. */
 const theOne = <One>(
@@ -80,10 +81,13 @@ const theOne = <One>(
     found,
     all,
     nameOf,
+    rest,
   }: {
     readonly found: ReadonlyArray<One>;
     readonly all: ReadonlyArray<One>;
     readonly nameOf: (one: One) => string;
+    /** How to find those that are too many to name. */
+    readonly rest?: string;
   },
 ): Effect.Effect<One, Tool.ToolFailure> => {
   const [first] = found;
@@ -94,7 +98,7 @@ const theOne = <One>(
   return Tool.failed(
     [
       first === undefined ? `There is no ${what} “${said}” to choose.` : `“${said}” is not one ${what} alone.`,
-      could.length === 0 ? "There is none." : `Choose from: ${listed(could.map(nameOf))}`,
+      could.length === 0 ? "There is none." : `Choose from: ${listed(could.map(nameOf), rest)}`,
     ].join(" "),
   );
 };
@@ -113,6 +117,28 @@ export const imageModelsCalled = (said: string, all: ReadonlyArray<ImageModel>):
   called(said, all, namesOfModel);
 export const imageModelNamed = (said: string, all: ReadonlyArray<ImageModel>) =>
   theOne(said, "image model", { found: imageModelsCalled(said, all), all, nameOf: ({ id }) => id });
+/** What writes down speech, by the name of a model or of a profile for that. */
+export const speechChoiceNamed = (said: string, { models, orders }: SpeechOffers) => {
+  const all: ReadonlyArray<{ readonly names: ReadonlyArray<string>; readonly name: string; readonly chosen: Chosen }> =
+    [
+      ...orders.map(({ id, name }) => ({ names: [name], name, chosen: { profile: id } })),
+      ...models.map((model) => ({ names: namesOfModel(model), name: model.id, chosen: model.id })),
+    ];
+  const isWhole = (name: string) => SearchWords.fold(name) === SearchWords.fold(said.trim());
+  // With a provider, no other one may hear it instead.
+  const found = called(said, all, ({ names }) => names).filter(
+    ({ names }) => !said.includes("/") || names.some(isWhole),
+  );
+  return Effect.map(
+    theOne(said, "model that writes down speech", {
+      found,
+      all,
+      nameOf: ({ name }) => name,
+      rest: "of which a longer part of the name finds one",
+    }),
+    ({ chosen }) => chosen,
+  );
+};
 const isCurrent = ([{ superseded }]: Ways) => !superseded;
 
 export const agentNamed = ({ engines }: Pick<Offers, "engines">, id: EngineId): string =>

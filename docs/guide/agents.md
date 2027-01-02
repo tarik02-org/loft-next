@@ -83,6 +83,12 @@ The agent can wish for a shape and a quality. Not every provider goes by that, s
 
 An image takes up to a few minutes. If you write meanwhile, the agent reads that first, and the image still arrives. Each one costs money or counts against your plan, so Loft never asks for one a second time by itself.
 
+## Audio files
+
+Ask what is said in an audio file: one that you attached, or one in an environment. The agent has [the model that writes down your speech](models.md#what-writes-down-speech) listen to it, and reads the text. If an audio message of yours was misheard, the agent can have it listened to again, with a hint of what it's about.
+
+To have another model listen, name it, or a profile. WebM, Ogg, M4A, MP4, MP3 and WAV files up to 25 MB work. The agent has to convert or cut anything else first.
+
 ## Pages
 
 When text is the wrong form, ask for a page: a comparison, a chart, a report, a few sketches side by side. Loft calls it a **craft**. It opens in a tab beside the thread and changes as the agent works on it.

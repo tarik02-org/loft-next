@@ -115,6 +115,20 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
     }),
   );
 
+  it.effect("takes what was used last in another thread, where nobody has said anything here", () =>
+    Effect.gen(function* () {
+      const { apis, model } = yield* gateway("whisper-large-v3-turbo", "whisper-large-v3");
+      const threads = yield* Threads;
+      const { id: other } = yield* thread();
+      yield* threads.update(other, { speechModel: model("whisper-large-v3") });
+      const { id: threadId } = yield* thread();
+      expect((yield* speak({ _tag: "Thread", threadId })).written).toMatchObject({ success: { text: SAID } });
+      yield* saveSettings({ speechModel: model("whisper-large-v3-turbo") });
+      expect((yield* speak({ _tag: "Thread", threadId })).written).toMatchObject({ success: { text: SAID } });
+      expect(apis.asked.map((one) => one.model)).toEqual(["whisper-large-v3", "whisper-large-v3-turbo"]);
+    }),
+  );
+
   it.effect("keeps the recording where that failed, for another try, also with another model", () =>
     Effect.gen(function* () {
       const { apis, model } = yield* gateway("whisper-large-v3-turbo", "whisper-large-v3");
