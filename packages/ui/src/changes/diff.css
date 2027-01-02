@@ -132,6 +132,16 @@
   }
 }
 
+/* What was found, as on the rest of the page: `prose.css`. */
+:host([data-has-marks]) ::highlight(loft-find) {
+  color: var(--foreground);
+  background-color: var(--found);
+}
+:host([data-has-marks]) ::highlight(loft-find-current) {
+  color: oklch(20% 0.03 78);
+  background-color: var(--found-now);
+}
+
 /* The header of a file. */
 [data-diffs-header] {
   z-index: 4;

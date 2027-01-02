@@ -5,13 +5,13 @@ import type { ThreadLook } from "@loft/domain/ThreadView";
 import type * as Thread from "@loft/domain/Thread";
 import type { useViewSet } from "@loft/plugin/client/view";
 import { MARKED_MILLISECONDS, useWanted } from "@loft/plugin/client/wanted";
+import { useFindBar, useLooking, useRedrawing } from "@loft/plugin/kit/find";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
 import { isAnswer, makeMarks, quotesInRow, rangesIn } from "@loft/ui/findRanges";
 import { useIsLong } from "@loft/ui/useIsLong";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { useFindBar, useLooking, useRedrawing } from "#/components/find/useFindBar.ts";
 import { useOpened } from "@loft/client/conversation/useOpened";
 import { wantedInThread } from "@loft/client/thread/wanted";
 import type { WantedInThread } from "@loft/client/thread/wanted";
@@ -245,7 +245,7 @@ export function useFind({
       number,
       at: current?.place.position,
       error: isSearching ? error?.message : undefined,
-      waitsFor: isAsking ? "answer" : isSearching && goalPosition > 0 && goalGap !== undefined ? "match" : undefined,
+      waitsFor: isAsking ? "answer" : isSearching && goalPosition > 0 && goalGap !== undefined ? "more" : undefined,
       beside: (by) => occurrenceAt(matches, number === undefined ? 0 : number + by),
       start: () => {
         if (wanted !== undefined) {
@@ -258,7 +258,6 @@ export function useFind({
         looking.start(wanted !== undefined);
       },
       onClose: open.keepAll,
-      isAlone: true,
     }),
   };
 }

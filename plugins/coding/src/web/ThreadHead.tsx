@@ -13,7 +13,7 @@ interface ThreadHeadProps {
 export const ThreadHead = ({ thread: { path, line, place, isOutdated, isResolved }, children }: ThreadHeadProps) => (
   <div className="flex min-h-8 min-w-0 items-center gap-2 bg-muted/40 px-3 text-xs text-muted-foreground">
     <Tip says={path} whenCut>
-      <span className="min-w-0 truncate font-mono">
+      <span data-find="" className="min-w-0 truncate font-mono">
         {path}
         {place === undefined ? (line === null ? "" : `:${line}`) : ` at ${placeLabel(place)}`}
       </span>

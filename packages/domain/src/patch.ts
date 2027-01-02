@@ -54,7 +54,7 @@ export const loadedWith =
           : isBinary
             ? "Not text"
             : "Empty";
-      return { diff: emptyDiff(file), remark, isBinary, source: text };
+      return { diff: emptyDiff(file), remark, isBinary, isTooLong, source: text };
     }
     const { path, from } = file;
     // Git quotes odd names in a patch, and says /dev/null for one that is not tracked.

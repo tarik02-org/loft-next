@@ -170,9 +170,10 @@ export const makeRefreshing = Effect.fn("makeRefreshing")(function* () {
     const away = yield* threads.putAway(linked.flatMap((row) => (row.isWatched ? [row.threadId] : [])));
     const isResting = (row: StoredLink) => row.isWatched && away.has(row.threadId);
     const allowed = new Set((yield* Effect.filter(linked, allowedFor)).map(({ id }) => id));
-    if (allowed.size < linked.length) {
-      yield* ask(store.fail(ref, NOT_FOR_THREAD, yield* Clock.currentTimeMillis));
+    for (const { id } of linked.filter((row) => !allowed.has(row.id))) {
+      yield* ask(store.pass(id, NOT_FOR_THREAD, yield* Clock.currentTimeMillis));
     }
+
     if (allowed.size === 0) {
       return;
     }

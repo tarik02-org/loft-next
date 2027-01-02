@@ -31,6 +31,8 @@ const ATTRIBUTES = new Set([
   "loft.environment",
   "loft.plugin",
   "loft.outcome",
+  "loft.db.statements",
+  "loft.db.time",
 ]);
 
 const textOf = ({ attributes }: OtlpSpan, key: string): string | undefined =>

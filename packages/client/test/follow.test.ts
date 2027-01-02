@@ -243,8 +243,24 @@ it.live("reads lists of Loft again for what a plugin has, and not for when its c
     const old = () => keys.filter((queryKey) => queryClient.getQueryState(queryKey)?.isInvalidated);
     current.tell(watching, [[PluginTopic.make("coding/statuses")]]);
     yield* becomes("the statuses alone", old, [["coding", "statuses"]]);
-    current.tell(watching, [[PluginTopic.make("coding/links")]]);
+    const readAgain = vi.spyOn(queryClient, "invalidateQueries");
+    yield* Effect.addFinalizer(() => Effect.sync(() => readAgain.mockRestore()));
+    const withAll: ReadonlyArray<Topic> = ["projects", "folders", "waits", "turnedOff"];
+    current.tell(watching, [[...withAll, PluginTopic.make("coding/links")]]);
     yield* becomes("all that links may be in", old, keys);
+    yield* passes(50);
+    expect(readAgain.mock.calls.filter(([of]) => of?.queryKey?.[0] === "outcomes")).toHaveLength(1);
+    for (const queryKey of keys) {
+      queryClient.setQueryData(queryKey, []);
+    }
+    current.tell(watching, [[PluginTopic.make("coding/statuses"), PluginTopic.make("coding/links")]]);
+    yield* becomes("all of the plugin and the lists", old, keys);
+
+    for (const queryKey of keys) {
+      queryClient.setQueryData(queryKey, []);
+    }
+    current.tell(watching, [[PluginTopic.make("coding/links")]]);
+    yield* becomes("the links at once", old, [["coding", "links"]]);
   }),
 );
 

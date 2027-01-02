@@ -336,7 +336,7 @@ export const makeWaiting = (store: WaitingQueries) => {
   const allInWaiting = Effect.map(
     Effect.suspend(() => known()),
     (all) => new Map([...waitsAmong(all)].filter(([, waits]) => waits.length > 0)),
-  );
+  ).pipe(Effect.withSpan("Waiting.all"));
 
   const register = Effect.fn("Waiting.register")((plugin: PluginId, waits: WaitingFor) =>
     Effect.asVoid(

@@ -6,6 +6,7 @@ import { Badge } from "@loft/ui/badge";
 import { Button } from "@loft/ui/button";
 import { MenuCheckboxItem } from "@loft/ui/menu";
 import * as Schema from "effect/Schema";
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 import type { Entry, ItemRef } from "../contract/Forge.ts";
@@ -83,13 +84,16 @@ function EntryCard({ of, entry }: EntryCardProps) {
 interface ConversationProps {
   readonly of: ItemRef;
   readonly entries: ReadonlyArray<Entry>;
+  /** Whether somebody looks for words in it, also in what is folded. */
+  readonly isSearched: boolean;
   /** Draws what was said of code; an issue has nothing of the kind. */
   readonly renderThread?: (thread: Discussion) => ReactNode;
 }
 
 /** All that was said about a pull request or an issue, and a field to say more. */
-export function Conversation({ of, entries, renderThread }: ConversationProps) {
+export function Conversation({ of, entries, isSearched, renderThread }: ConversationProps) {
   const [areAllShown, setAreAllShown] = useView("comments/all", Schema.Boolean, false);
+  const asideId = useId();
   const newestFirst = useIsNewestFirst();
   const inOrder = newestFirst.isOn ? entries.toReversed() : entries;
   const aside = entries.filter(isAside);
@@ -102,6 +106,7 @@ export function Conversation({ of, entries, renderThread }: ConversationProps) {
         <button
           type="button"
           aria-expanded={areAllShown}
+          aria-controls={asideId}
           className="flex cursor-pointer items-center gap-1 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => {
             setAreAllShown(!areAllShown);
@@ -111,7 +116,11 @@ export function Conversation({ of, entries, renderThread }: ConversationProps) {
           {namedAside(aside)}
         </button>
       )}
-      {areAllShown && inOrder.filter(isAside).map(draw)}
+      {(areAllShown || isSearched) && (
+        <div id={asideId} hidden={!areAllShown} className="space-y-3">
+          {inOrder.filter(isAside).map(draw)}
+        </div>
+      )}
       <CommentForm of={of} placeholder="Leave a comment" />
     </section>
   );

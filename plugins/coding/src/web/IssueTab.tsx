@@ -4,8 +4,11 @@ import { SHOWN_HERE } from "@loft/plugin/client/change";
 import { useViewRef } from "@loft/plugin/client/view";
 import { useStart } from "@loft/plugin/client/start";
 import { useTabs } from "@loft/plugin/client/Tabs";
+import { FindRow } from "@loft/plugin/kit/FindRow";
+import { useFindOnPage } from "@loft/plugin/kit/useFindOnPage";
 import { AnchoredScroll } from "@loft/ui/AnchoredScroll";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
+import { FindBar } from "@loft/ui/FindBar";
 import { Problem } from "@loft/ui/notes";
 import { Tip } from "@loft/ui/Tip";
 import { Anchor } from "@loft/ui/anchor";
@@ -13,6 +16,7 @@ import { Button } from "@loft/ui/button";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSearchInput, MenuSeparator, MenuTrigger } from "@loft/ui/menu";
 import { useMovingTitle } from "@loft/ui/movingTitle";
 import { OPENS } from "@loft/ui/opens";
+import { useIsPhone } from "@loft/ui/useIsPhone";
 import { useSettledDown } from "@loft/ui/useSettledDown";
 import { cn } from "@loft/ui/utils";
 import { CheckIcon, ChevronDownIcon, UserPlusIcon } from "lucide-react";
@@ -82,6 +86,9 @@ function IssuePage({ issue, project, shown, open, isFetching, onRefresh }: Issue
   const kept = useViewRef("scroll", Anchor);
   const title = useMovingTitle();
   const scroll = useRef<AnchoredScrollHandle>(null);
+  const isPhone = useIsPhone();
+  const root = useRef<HTMLDivElement>(null);
+  const find = useFindOnPage({ label: "Find in the issue", root, scroll });
   const editing = useEditing(issue);
   const { mayEdit, mayManage } = useRights(issue);
   const doings = useDoings(issue, {
@@ -103,7 +110,12 @@ function IssuePage({ issue, project, shown, open, isFetching, onRefresh }: Issue
         isFetching={isFetching}
         onRefresh={onRefresh}
         doings={doings}
-        rows={<OrderRow />}
+        rows={
+          <>
+            <OrderRow />
+            {isPhone && <FindRow onFind={find.start} />}
+          </>
+        }
       >
         <StatusMenu
           issue={issue}
@@ -114,70 +126,73 @@ function IssuePage({ issue, project, shown, open, isFetching, onRefresh }: Issue
           }}
         />
       </ItemBar>
-      <AnchoredScroll
-        kept={kept}
-        handle={scroll}
-        className="[container:item/size] min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
-        contentClassName="grid min-h-full grid-cols-1 grid-rows-[auto_auto_1fr] @min-[44rem]/item:grid-cols-[minmax(0,1fr)_13rem] @min-[44rem]/item:grid-rows-[auto_1fr]"
-      >
-        <Head item={issue} titleRef={title.pageRef} editing={mayEdit ? editing : undefined} />
-        <Facts>
-          <Fact
-            label="Assignees"
-            action={
-              !isTracked ? (
-                mayManage && <PeoplePicker of={issue} what="assignees" now={assignees} />
-              ) : (
-                <AssigneePicker
-                  issue={issue}
-                  isBusy={assign.isPending}
-                  onAssign={(to) => {
-                    move.reset();
-                    assign.mutate({ ref: of, to }, { failed: SHOWN_HERE });
-                  }}
-                />
-              )
-            }
-          >
-            {assignees.map((person) => (
-              <PersonLabel key={person.login} person={person} />
-            ))}
-            {assignees.length === 0 && <span className="text-muted-foreground">Nobody</span>}
-          </Fact>
-          {type !== undefined && <Fact label="Type">{type}</Fact>}
-          {priority !== undefined && <Fact label="Priority">{priority}</Fact>}
-          {parent !== undefined && (
-            <Fact label="Parent">
-              <RelatedRow issue={parent} open={open} className="-mx-2 py-0.5 text-xs" />
-            </Fact>
-          )}
-          {(labels.length > 0 || mayManage) && (
-            <Fact label="Labels" action={mayManage && <LabelPicker of={of} now={labels} />}>
-              {labels.map((label) => (
-                <LabelChip key={label.name} label={label} />
+      <div ref={root} data-find-marks="" className="relative flex min-h-0 flex-1 flex-col">
+        {find.bar !== undefined && <FindBar {...find.bar} />}
+        <AnchoredScroll
+          kept={kept}
+          handle={scroll}
+          className="[container:item/size] min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+          contentClassName="grid min-h-full grid-cols-1 grid-rows-[auto_auto_1fr] @min-[44rem]/item:grid-cols-[minmax(0,1fr)_13rem] @min-[44rem]/item:grid-rows-[auto_1fr]"
+        >
+          <Head item={issue} titleRef={title.pageRef} editing={mayEdit ? editing : undefined} />
+          <Facts>
+            <Fact
+              label="Assignees"
+              action={
+                !isTracked ? (
+                  mayManage && <PeoplePicker of={issue} what="assignees" now={assignees} />
+                ) : (
+                  <AssigneePicker
+                    issue={issue}
+                    isBusy={assign.isPending}
+                    onAssign={(to) => {
+                      move.reset();
+                      assign.mutate({ ref: of, to }, { failed: SHOWN_HERE });
+                    }}
+                  />
+                )
+              }
+            >
+              {assignees.map((person) => (
+                <PersonLabel key={person.login} person={person} />
               ))}
+              {assignees.length === 0 && <span className="text-muted-foreground">Nobody</span>}
             </Fact>
-          )}
-          <Speakers of={of} />
-        </Facts>
-        <div className="max-w-5xl min-w-0 space-y-4 px-4 pt-3 pb-6">
-          <Problem error={refusal} />
-          {editing.edit === undefined && <Description text={body} />}
-          {relations.length > 0 && (
-            <section aria-label="Linked issues" data-anchor="linked">
-              <h3 className="mb-1 text-xs text-muted-foreground">Linked issues</h3>
-              <ul className="-mx-2 flex flex-col gap-1">
-                {relations.map(({ how, issue: other }) => (
-                  <li key={`${how} ${other.url}`}>
-                    <RelatedRow issue={other} how={how} open={open} className="py-1.5 text-sm" />
-                  </li>
+            {type !== undefined && <Fact label="Type">{type}</Fact>}
+            {priority !== undefined && <Fact label="Priority">{priority}</Fact>}
+            {parent !== undefined && (
+              <Fact label="Parent">
+                <RelatedRow issue={parent} open={open} className="-mx-2 py-0.5 text-xs" />
+              </Fact>
+            )}
+            {(labels.length > 0 || mayManage) && (
+              <Fact label="Labels" action={mayManage && <LabelPicker of={of} now={labels} />}>
+                {labels.map((label) => (
+                  <LabelChip key={label.name} label={label} />
                 ))}
-              </ul>
-            </section>
-          )}
-          <Conversation of={of} entries={entries} />
-        </div>
-      </AnchoredScroll>
+              </Fact>
+            )}
+            <Speakers of={of} />
+          </Facts>
+          <div className="max-w-5xl min-w-0 space-y-4 px-4 pt-3 pb-6">
+            <Problem error={refusal} />
+            {editing.edit === undefined && <Description text={body} />}
+            {relations.length > 0 && (
+              <section aria-label="Linked issues" data-anchor="linked">
+                <h3 className="mb-1 text-xs text-muted-foreground">Linked issues</h3>
+                <ul className="-mx-2 flex flex-col gap-1">
+                  {relations.map(({ how, issue: other }) => (
+                    <li key={`${how} ${other.url}`}>
+                      <RelatedRow issue={other} how={how} open={open} className="py-1.5 text-sm" />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <Conversation of={of} entries={entries} isSearched={find.isLooking} />
+          </div>
+        </AnchoredScroll>
+      </div>
     </div>
   );
 }
@@ -340,7 +355,9 @@ function RelatedRow({ issue: { ref, title, state, status }, how, open, className
       )}
       <StateIcon look={lookOf(ref, state, status)} className="size-3.5" />
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortNameOf(ref, forge)}</span>
-      <span className="min-w-0 flex-1 truncate">{title}</span>
+      <span data-find="" className="min-w-0 flex-1 truncate">
+        {title}
+      </span>
     </button>
   );
 }

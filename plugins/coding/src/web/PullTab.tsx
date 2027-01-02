@@ -1,6 +1,8 @@
 import type { Project } from "@loft/domain/Project";
 import { ChangesLookRows, ChangesLooks, Look } from "@loft/plugin/kit/ChangesLooks";
 import { testsHidden, useChangesLooks, useTestFiles } from "@loft/plugin/client/changesView";
+import { FindRow } from "@loft/plugin/kit/FindRow";
+import { useFindOnPage } from "@loft/plugin/kit/useFindOnPage";
 import { usePreference, useView, useViewRef } from "@loft/plugin/client/view";
 import { useStart } from "@loft/plugin/client/start";
 import { useTabs } from "@loft/plugin/client/Tabs";
@@ -8,6 +10,7 @@ import { AnchoredScroll } from "@loft/ui/AnchoredScroll";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
 import { Choice } from "@loft/ui/Choice";
 import { DiffStat } from "@loft/ui/DiffStat";
+import { FindBar } from "@loft/ui/FindBar";
 import { Tip } from "@loft/ui/Tip";
 import { Anchor } from "@loft/ui/anchor";
 import { Button } from "@loft/ui/button";
@@ -163,6 +166,8 @@ function PullPage({ pull, project, shown, isFetching, onRefresh }: PullPageProps
     }
   }, [areWanted]);
 
+  const root = useRef<HTMLDivElement>(null);
+  const find = useFindOnPage({ label: "Find in the overview", root, scroll, isOff: isCode });
   const editing = useEditing(pull);
   const { review } = useReviewDraft(of);
   const { isOwn, mayEdit, mayManage } = useRights(pull);
@@ -193,7 +198,7 @@ function PullPage({ pull, project, shown, isFetching, onRefresh }: PullPageProps
   if (isPhone) {
     return (
       <div className="flex h-full min-w-0 flex-col bg-background">
-        <Overview pull={pull} editing={editing} titleRef={title.pageRef} scroll={scroll} />
+        <Overview pull={pull} editing={editing} titleRef={title.pageRef} scroll={scroll} root={root} find={find} />
         <div className="flex shrink-0 gap-2 border-t border-border/60 p-2 in-data-keyboard:hidden">
           <Button variant="secondary" className="h-11 flex-1 text-base" onClick={showCode}>
             {Plural.count(pull.files, "file")}
@@ -214,7 +219,12 @@ function PullPage({ pull, project, shown, isFetching, onRefresh }: PullPageProps
             isFetching={isFetching}
             onRefresh={onRefresh}
             doings={doings}
-            rows={<OrderRow />}
+            rows={
+              <>
+                <OrderRow />
+                <FindRow onFind={find.start} />
+              </>
+            }
           />
         </div>
         <ReviewSheet pull={pull} isOpen={isReviewOpen} onOpenChange={setIsReviewOpen} />
@@ -292,7 +302,7 @@ function PullPage({ pull, project, shown, isFetching, onRefresh }: PullPageProps
             />
           </Suspense>
         ) : (
-          <Overview pull={pull} editing={editing} titleRef={title.pageRef} scroll={scroll} />
+          <Overview pull={pull} editing={editing} titleRef={title.pageRef} scroll={scroll} root={root} find={find} />
         )}
       </div>
     </div>
@@ -304,9 +314,11 @@ interface OverviewProps {
   readonly editing: ReturnType<typeof useEditing>;
   readonly titleRef: ReturnType<typeof useMovingTitle>["pageRef"];
   readonly scroll: React.Ref<AnchoredScrollHandle>;
+  readonly root: React.Ref<HTMLDivElement>;
+  readonly find: ReturnType<typeof useFindOnPage>;
 }
 
-function Overview({ pull, editing, titleRef, scroll }: OverviewProps) {
+function Overview({ pull, editing, titleRef, scroll, root, find }: OverviewProps) {
   const { ref, head, base, files, added, removed, labels, assignees, body, entries } = pull;
   const kept = useViewRef("overview/scroll", Anchor);
   const reviewers = reviewersOf(pull);
@@ -315,89 +327,93 @@ function Overview({ pull, editing, titleRef, scroll }: OverviewProps) {
   const { mayEdit, mayManage } = useRights(pull);
   const isOpen = !isOver(pull.state);
   return (
-    <AnchoredScroll
-      kept={kept}
-      handle={scroll}
-      className="[container:item/size] min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
-      contentClassName="grid min-h-full grid-cols-1 grid-rows-[auto_auto_1fr] @min-[44rem]/item:grid-cols-[minmax(0,1fr)_13rem] @min-[44rem]/item:grid-rows-[auto_1fr]"
-    >
-      <Head item={pull} titleRef={titleRef} editing={mayEdit ? editing : undefined}>
-        {isPhone && (
-          <span className={cn("flex items-center gap-1 font-medium", look.tone)}>
-            <look.icon aria-hidden className="size-3.5" />
-            {look.label}
-          </span>
-        )}
-        <span className="flex min-w-0 items-center gap-1.5 font-mono">
-          <Tip says={head} whenCut>
-            <span className="min-w-0 truncate">{head}</span>
-          </Tip>
-          <ArrowRightIcon aria-label="into" className="size-3 shrink-0 opacity-60" />
-          {/* That of one in a stack is the branch of the one below it. */}
-          {mayEdit && isOpen && pull.stack === undefined ? (
-            <BasePicker pull={pull} />
-          ) : (
-            <Tip says={base} whenCut>
-              <span className="min-w-0 truncate">{base}</span>
-            </Tip>
+    <div ref={root} data-find-marks="" className="relative flex min-h-0 flex-1 flex-col">
+      {find.bar !== undefined && <FindBar {...find.bar} />}
+      <AnchoredScroll
+        kept={kept}
+        handle={scroll}
+        className="[container:item/size] min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
+        contentClassName="grid min-h-full grid-cols-1 grid-rows-[auto_auto_1fr] @min-[44rem]/item:grid-cols-[minmax(0,1fr)_13rem] @min-[44rem]/item:grid-rows-[auto_1fr]"
+      >
+        <Head item={pull} titleRef={titleRef} editing={mayEdit ? editing : undefined}>
+          {isPhone && (
+            <span className={cn("flex items-center gap-1 font-medium", look.tone)}>
+              <look.icon aria-hidden className="size-3.5" />
+              {look.label}
+            </span>
           )}
-        </span>
-      </Head>
-      <Facts>
-        {(reviewers.length > 0 || (mayManage && isOpen)) && (
-          <Fact
-            label="Reviewers"
-            action={mayManage && isOpen && <PeoplePicker of={pull} what="reviewers" now={pull.reviewers} />}
-          >
-            {reviewers.map(({ person, verdict }) => (
-              <Tip key={person.login} says={`${person.login}: ${VERDICT_WORDS[verdict]}`}>
-                <span className="flex min-w-0 items-center gap-1.5 @min-[44rem]/item:w-full">
-                  <Avatar person={person} />
-                  <span className="min-w-0 truncate @max-[28rem]/item:sr-only @min-[44rem]/item:flex-1">
-                    {person.login}
-                  </span>
-                  <VerdictIcon verdict={verdict} />
-                </span>
+          <span className="flex min-w-0 items-center gap-1.5 font-mono">
+            <Tip says={head} whenCut>
+              <span className="min-w-0 truncate">{head}</span>
+            </Tip>
+            <ArrowRightIcon aria-label="into" className="size-3 shrink-0 opacity-60" />
+            {/* That of one in a stack is the branch of the one below it. */}
+            {mayEdit && isOpen && pull.stack === undefined ? (
+              <BasePicker pull={pull} />
+            ) : (
+              <Tip says={base} whenCut>
+                <span className="min-w-0 truncate">{base}</span>
               </Tip>
-            ))}
-          </Fact>
-        )}
-        {(assignees.length > 0 || mayManage) && (
-          <Fact label="Assignees" action={mayManage && <PeoplePicker of={pull} what="assignees" now={assignees} />}>
-            {/* In a line, where no fact has its label, they would look like reviewers. */}
-            {assignees.length > 0 && (
-              <span aria-hidden className="text-muted-foreground @min-[44rem]/item:hidden">
-                Assigned to
-              </span>
             )}
-            {assignees.map((person) => (
-              <PersonLabel key={person.login} person={person} />
-            ))}
+          </span>
+        </Head>
+        <Facts>
+          {(reviewers.length > 0 || (mayManage && isOpen)) && (
+            <Fact
+              label="Reviewers"
+              action={mayManage && isOpen && <PeoplePicker of={pull} what="reviewers" now={pull.reviewers} />}
+            >
+              {reviewers.map(({ person, verdict }) => (
+                <Tip key={person.login} says={`${person.login}: ${VERDICT_WORDS[verdict]}`}>
+                  <span className="flex min-w-0 items-center gap-1.5 @min-[44rem]/item:w-full">
+                    <Avatar person={person} />
+                    <span className="min-w-0 truncate @max-[28rem]/item:sr-only @min-[44rem]/item:flex-1">
+                      {person.login}
+                    </span>
+                    <VerdictIcon verdict={verdict} />
+                  </span>
+                </Tip>
+              ))}
+            </Fact>
+          )}
+          {(assignees.length > 0 || mayManage) && (
+            <Fact label="Assignees" action={mayManage && <PeoplePicker of={pull} what="assignees" now={assignees} />}>
+              {/* In a line, where no fact has its label, they would look like reviewers. */}
+              {assignees.length > 0 && (
+                <span aria-hidden className="text-muted-foreground @min-[44rem]/item:hidden">
+                  Assigned to
+                </span>
+              )}
+              {assignees.map((person) => (
+                <PersonLabel key={person.login} person={person} />
+              ))}
+            </Fact>
+          )}
+          {(labels.length > 0 || mayManage) && (
+            <Fact label="Labels" action={mayManage && <LabelPicker of={ref} now={labels} />}>
+              {labels.map((label) => (
+                <LabelChip key={label.name} label={label} />
+              ))}
+            </Fact>
+          )}
+          <Fact label="Changes">
+            <span className="tabular-nums">{Plural.count(files, "file")}</span>
+            {added !== null && removed !== null && <DiffStat added={added} removed={removed} inline />}
           </Fact>
-        )}
-        {(labels.length > 0 || mayManage) && (
-          <Fact label="Labels" action={mayManage && <LabelPicker of={ref} now={labels} />}>
-            {labels.map((label) => (
-              <LabelChip key={label.name} label={label} />
-            ))}
-          </Fact>
-        )}
-        <Fact label="Changes">
-          <span className="tabular-nums">{Plural.count(files, "file")}</span>
-          {added !== null && removed !== null && <DiffStat added={added} removed={removed} inline />}
-        </Fact>
-        <Speakers of={ref} />
-      </Facts>
-      <div className="max-w-5xl min-w-0 space-y-4 px-4 pt-3 pb-6">
-        {pull.stack !== undefined && <StackRows of={ref} stack={pull.stack} mayMerge={mayManage} />}
-        <Obstacles pull={pull} />
-        {editing.edit === undefined && <Description text={body} />}
-        <Conversation
-          of={ref}
-          entries={entries}
-          renderThread={(thread) => <ThreadCard key={thread.id} pull={pull} thread={thread} />}
-        />
-      </div>
-    </AnchoredScroll>
+          <Speakers of={ref} />
+        </Facts>
+        <div className="max-w-5xl min-w-0 space-y-4 px-4 pt-3 pb-6">
+          {pull.stack !== undefined && <StackRows of={ref} stack={pull.stack} mayMerge={mayManage} />}
+          <Obstacles pull={pull} />
+          {editing.edit === undefined && <Description text={body} />}
+          <Conversation
+            of={ref}
+            entries={entries}
+            isSearched={find.isLooking}
+            renderThread={(thread) => <ThreadCard key={thread.id} pull={pull} thread={thread} />}
+          />
+        </div>
+      </AnchoredScroll>
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { ServiceId } from "@loft/domain/Connection";
 import { CredentialRef } from "@loft/domain/Credential";
 import { CodingRpcs } from "@loft/plugin-coding/CodingRpcs";
 import { AccountId, ForgeKind, ForgeProblem } from "@loft/plugin-coding/contract/Forge";
-import type { Comment, Pull, PullTerms, ShownForge } from "@loft/plugin-coding/contract/Forge";
+import type { Comment, Pull, PullFile, PullTerms, ShownForge } from "@loft/plugin-coding/contract/Forge";
 import { beforeAll, beforeEach, expect, it } from "vite-plus/test";
 
 // What a person does with the branch, the comments and the files of a pull request on its page.
@@ -63,10 +63,20 @@ const forge: ShownForge = {
   issuesIn: "repository",
 };
 
+const fileOf = (path: string, line: string): PullFile => ({
+  path,
+  from: null,
+  kind: "Modified",
+  added: 1,
+  removed: 1,
+  patch: `@@ -1 +1 @@\n-ebb\n+${line}\n`,
+});
+
 const pulls = new Map<number, Pull>();
 const change = (number: number, more: Partial<Pull>) => {
   pulls.set(number, { ...(pulls.get(number) ?? pullOf(number)), ...more });
 };
+let files: ReadonlyArray<PullFile> = [];
 let head: string | null = "c0ffee1";
 let terms: PullTerms = { _tag: "CanWait" };
 /** What the host was told, in its order. */
@@ -75,7 +85,7 @@ let waiting: ReadonlyArray<{ readonly id: number; readonly name: string; readonl
 
 let app: Awaited<ReturnType<typeof openApp>>;
 beforeAll(async () => {
-  app = await openApp(["behind", "wait", "off", "branch", "comment", "files", "fork", "versions"], (server) => {
+  app = await openApp(["behind", "wait", "off", "branch", "comment", "files", "fork", "versions", "find"], (server) => {
     server.answer("plugins.watch", () => [[coding]]);
     server.answerFor("coding", CodingRpcs, {
       hosts: () => [[forge]],
@@ -87,7 +97,7 @@ beforeAll(async () => {
       checkouts: () => [],
       mine: () => ({ accounts: [] }),
       access: () => "write" as const,
-      files: () => [],
+      files: () => files,
       labels: () => [],
       terms: () => terms,
       pull: ({ number }) => pulls.get(number) ?? pullOf(number),
@@ -143,6 +153,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   told.length = 0;
+  files = [];
 });
 
 const mine: Comment = {
@@ -270,6 +281,47 @@ it("edits, reacts to and deletes a comment of one's own, and asks before it is g
   expect(told.at(-1)).toEqual(["deleteComment", "comment:1"]);
 });
 
+it("finds words in the description and the comments, and unfolds those that were folded", async () => {
+  const resolved = { ...mine, id: "comment:3", body: "The **neap** tide" };
+  await show(
+    "find",
+    pullOf(9, {
+      title: "Know the neap tide",
+      entries: [
+        { _tag: "Said", comment: { ...mine, body: "Neither a neap nor a spring tide" } },
+        {
+          _tag: "Discussion",
+          id: "discussion",
+          path: "tides.ts",
+          line: 1,
+          side: "new",
+          isResolved: true,
+          isOutdated: false,
+          comments: [resolved],
+        },
+      ],
+    }),
+  );
+  await app.button("1 resolved thread");
+  app.key("f", { ctrlKey: true });
+  const field = await app.fill("Find in the overview", "neap tide");
+  await app.sees("1/2");
+  app.key("Enter", { on: field });
+  await app.sees("2/2");
+  await app.until("the folded one", () => menuOf(resolved)?.closest("[hidden]") === null);
+  expect(app.marked("current")).toEqual(["neap tide"]);
+
+  // It has two files, and its host told one.
+  files = [fileOf("tides.ts", "neap tide")];
+  await app.press("Code 2");
+  await app.until("the search of the changes", () => {
+    app.key("f", { ctrlKey: true });
+    return allHere("[role=search]").some((one) => labelOf(one) === "Find in the changes");
+  });
+  await app.fill("Find in the changes", "neap tide");
+  await app.sees("1/1+");
+});
+
 it("says that there are new commits, and shows them only once the person wants to", async () => {
   // Lines are laid out only by a real page, so this one has none.
   await show("files", pullOf(5));
@@ -314,6 +366,7 @@ it("compares the previous visit, one push, or two heads without confusing their 
   await app.sees("No files are changed");
   await app.press("Overview");
   change(7, { commit: "c0ffee3", files: 3 });
+  files = ["a.ts", "b.ts", "c.ts"].map((path) => fileOf(path, "flow"));
   await app.press("More");
   await app.press("Refresh");
   await app.until("the next version", () => buttons().includes("Code 3"));
