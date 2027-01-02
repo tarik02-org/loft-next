@@ -119,8 +119,10 @@ const begin = async (name: string) => {
   await app.press("Dictate");
   await app.until("the microphone", () => heard.isOn);
 };
-/** In the thread that is shown: those opened before are kept as they were. */
-const names = () => allHere("[role=option]").map(({ textContent }) => textContent);
+/** In the thread that is shown, and the tab: what is not shown is kept as it was. */
+const names = () =>
+  allHere("[role=option]").flatMap((one) => (one.closest("[inert]") === null ? [one.textContent] : []));
+const tabOfList = () => oneHere('[aria-label="What the model is for"] [aria-selected=true]');
 const isThere = (label: string) => allHere(`[aria-label="${label}"]`).length > 0;
 
 it("puts what was said at the caret, and sends nothing", async () => {
@@ -456,8 +458,11 @@ it("opens its list by the right button, beside that of the models for the thread
   oneHere("[aria-label=Dictate]")?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   await app.until("those that write down speech", () => names().length === 3);
   expect(names()[0]).toContain("GPT-6.3 Astra, then Other");
-  await app.press("Chat");
+  expect(tabOfList()?.textContent).toBe("Transcribe");
+  tabOfList()?.focus();
+  app.key("ArrowLeft");
   await app.until("those for the thread", () => names().some((one) => one.includes("Echo")));
+  expect(tabOfList()?.textContent).toBe("Chat");
   app.key("Escape");
 });
 

@@ -3,7 +3,7 @@ import { keyOfChosen } from "@loft/client/models/choicesOfOne";
 import type { Chosen } from "@loft/domain/Profile";
 import { MakerMark } from "@loft/ui/MakerMark";
 import { SearchLine, SearchList, SearchRow, SearchRows } from "@loft/ui/SearchList";
-import { Segments } from "@loft/ui/segments";
+import { Tabs } from "@loft/ui/tabs";
 import { useIsPhone } from "@loft/ui/useIsPhone";
 import { cn } from "@loft/ui/utils";
 import * as SearchWords from "@loft/utils/SearchWords";
@@ -15,6 +15,7 @@ import { SheetRow, SheetSearch } from "#/components/phone/ModelSheet.tsx";
 
 import { ModelSearch, ROW } from "./catalog.tsx";
 
+const LABEL = "What the model is for";
 const FOR = [
   { id: "chat", name: "Chat" },
   { id: "speech", name: "Transcribe" },
@@ -31,35 +32,41 @@ interface ForWhatProps {
 export function ForWhat({ speech, onClose, children }: ForWhatProps) {
   const isPhone = useIsPhone();
   const [shown, setShown] = useState<(typeof FOR)[number]["id"]>(speech.isAsked ? "speech" : "chat");
-  const List = isPhone ? SpeechSheet : SpeechList;
-  const all = (
-    <>
-      <div
-        className={
-          isPhone
-            ? "shrink-0 px-3 pb-2 *:flex *:h-10 *:w-full [&_[role=radio]]:flex-1 [&_[role=radio]]:justify-center [&_[role=radio]]:text-sm"
-            : "shrink-0 border-b border-border/70 bg-muted/30 p-1.5"
-        }
+  const isChat = shown === "chat";
+  const pick = (chosen: Chosen) => {
+    speech.choose(chosen);
+    onClose();
+  };
+  if (isPhone) {
+    return (
+      <Tabs
+        label={LABEL}
+        options={FOR}
+        value={shown}
+        className="mb-1.5 px-2"
+        tabClassName="h-11 py-0 text-base"
+        onChange={setShown}
       >
-        <Segments label="What the model is for" options={FOR} value={shown} onChange={setShown} />
-      </div>
-      {shown === "chat" ? (
-        children
-      ) : (
-        <List
-          speech={speech}
-          onPick={(chosen) => {
-            speech.choose(chosen);
-            onClose();
-          }}
-        />
-      )}
-    </>
-  );
-  return isPhone ? (
-    all
-  ) : (
-    <div className="flex max-h-(--available-height) flex-col overflow-hidden rounded-[inherit]">{all}</div>
+        {isChat ? children : <SpeechSheet speech={speech} onPick={pick} />}
+      </Tabs>
+    );
+  }
+  return (
+    <div className="flex max-h-(--available-height) flex-col overflow-hidden rounded-[inherit]">
+      <Tabs label={LABEL} options={FOR} value={shown} className="px-1" tabClassName="h-8 py-0" onChange={setShown}>
+        <div className="relative flex min-h-0 flex-col">
+          {/* It stays under the other one, which is as large as it then. Anew, its search has the focus again. */}
+          <div key={shown} inert={!isChat} className={cn("flex min-h-0 flex-col", !isChat && "invisible")}>
+            {children}
+          </div>
+          {!isChat && (
+            <div className="absolute inset-0 flex">
+              <SpeechList speech={speech} onPick={pick} />
+            </div>
+          )}
+        </div>
+      </Tabs>
+    </div>
   );
 }
 
@@ -102,9 +109,8 @@ function useSpeechRows({ offers: { models, orders }, chosen, order }: SpeechChoi
 function SpeechList({ speech, onPick }: SpeechListProps) {
   const { query, setQuery, rows } = useSpeechRows(speech);
   return (
-    <div className="flex h-100 max-h-(--available-height) max-w-(--available-width) overflow-hidden">
-      {/* As wide as the other list, or what is pressed would go from under the pointer. */}
-      <div className="flex w-167 min-w-0 flex-col bg-muted/40">
+    <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col bg-muted/40">
         <SearchList items={rows.map(({ key }) => key)} words={query} onWords={setQuery}>
           <ModelSearch isFocused />
           <SearchRows aria-label="Models that write down speech" className="min-h-0 flex-1 overflow-y-auto p-1">

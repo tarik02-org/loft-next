@@ -11,11 +11,11 @@ import { Empty, Failed, Note, Problem } from "@loft/ui/notes";
 import { PersonMark } from "@loft/ui/parts";
 import { ListFilter } from "@loft/ui/settingsLayout";
 import { SettingsOutline } from "@loft/ui/SettingsOutline";
-import { cn } from "@loft/ui/utils";
+import { Tabs } from "@loft/ui/tabs";
 import * as SearchWords from "@loft/utils/SearchWords";
 import * as Equal from "effect/Equal";
 import { HashIcon, UsersIcon, ChevronRightIcon, PlusIcon, EllipsisIcon, LinkIcon, UserRoundXIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useRules, useSaveRule, useUnlinkAccount } from "../client/chat.ts";
@@ -152,7 +152,11 @@ function Bot({ service, look, connection }: OfServiceProps & { readonly connecti
   );
 }
 
-const TABS = ["Chats & channels", "People & access", "Defaults & setup"] as const;
+const TABS = [
+  { id: "chats", name: "Chats & channels" },
+  { id: "people", name: "People & access" },
+  { id: "setup", name: "Defaults & setup" },
+] as const;
 
 function RulesForBot({
   connection: { id, name, serviceName, hasGroups, zoneId, newGroups, owner },
@@ -162,8 +166,7 @@ function RulesForBot({
   readonly setup: ReactNode;
 }) {
   const { data, error } = useRules(id);
-  const [tab, setTab] = useState(0);
-  const panel = useId();
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("chats");
   const save = useSaveRule(id);
   const [dialog, setDialog] = useState<"all" | About>();
   const [draft, setDraft] = useState<{ original: Says; rule: Rule }>();
@@ -199,13 +202,13 @@ function RulesForBot({
       ]),
     ).values(),
   ];
-  const defaults = abouts.filter(({ _tag }) => (tab === 0 ? _tag === "Direct" : _tag === "Kind"));
-  const subject = tab === 0 ? "Place" : "Person";
+  const defaults = abouts.filter(({ _tag }) => (tab === "chats" ? _tag === "Direct" : _tag === "Kind"));
+  const subject = tab === "chats" ? "Place" : "Person";
   const entries = directory.filter(({ _tag }) => _tag === subject);
   const exceptions = abouts.filter((about) => about._tag === subject && stored.has(keyOf(about)));
   const candidates = entries.filter((about) => !stored.has(keyOf(about)));
-  const browse = tab === 0 ? "All known chats" : "All known people";
-  const searchLabel = tab === 0 ? "Find a chat" : "Find a person";
+  const browse = tab === "chats" ? "All known chats" : "All known people";
+  const searchLabel = tab === "chats" ? "Find a chat" : "Find a person";
   const original = typeof dialog === "object" ? (stored.get(keyOf(dialog))?.says ?? {}) : {};
   const editing = typeof dialog === "object" ? (draft?.rule ?? { about: dialog, says: original }) : undefined;
   const changed = draft !== undefined && !Equal.equals(draft.original, original) && !save.isPending;
@@ -288,79 +291,51 @@ function RulesForBot({
 
   return (
     <>
-      <div role="tablist" aria-label={`${name} settings`} className="flex gap-1 overflow-x-auto border-b border-border">
-        {TABS.map((label, index) => {
-          return (
-            <button
-              key={label}
-              type="button"
-              role="tab"
-              aria-selected={tab === index}
-              aria-controls={panel}
-              id={`${panel}-${index}`}
-              tabIndex={tab === index ? 0 : -1}
-              className={cn(
-                "flex cursor-pointer items-center justify-center gap-1.5 border-b-2 @max-md:flex-1 @max-md:px-1 px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                tab === index
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-              onKeyDown={(event) => {
-                const next = event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : undefined;
-                if (next !== undefined) {
-                  event.preventDefault();
-                  const button = event.currentTarget.parentElement?.children[(next + TABS.length) % TABS.length];
-                  if (button instanceof HTMLButtonElement) {
-                    button.focus();
-                    button.click();
-                  }
-                }
-              }}
-              onClick={() => {
-                setTab(index);
-              }}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      <div role="tabpanel" id={panel} aria-labelledby={`${panel}-${tab}`} className="grid min-w-0 grid-cols-1 gap-4">
-        {tab === 2 && setup}
-        <Failed error={error} />
-        {data === undefined ? (
-          error === null && <SettingsOutline />
-        ) : tab === 2 ? (
-          rows([EVERY])
-        ) : (
-          <>
-            <div className="grid grid-cols-1 gap-2 text-sm">
-              <h3 className="font-medium">Default rules</h3>
-              {rows(defaults)}
-            </div>
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <h3 className="font-medium">Exceptions ({exceptions.length})</h3>
-              <AddRule
-                identity={identity}
-                entries={candidates}
-                label={searchLabel}
-                titleOf={titleOf}
-                onChoose={setDialog}
-              />
-            </div>
-            <RuleList key={tab} entries={exceptions} label={searchLabel} titleOf={titleOf} rows={rows} />
-            <Button
-              variant="outline"
-              className="justify-between"
-              onClick={() => {
-                setDialog("all");
-              }}
-            >
-              {browse} ({entries.length})<ChevronRightIcon />
-            </Button>
-          </>
-        )}
-      </div>
+      <Tabs
+        label={`${name} settings`}
+        options={TABS}
+        value={tab}
+        className="overflow-x-auto"
+        tabClassName="@max-md:flex-1 @max-md:px-1"
+        onChange={setTab}
+      >
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          {tab === "setup" && setup}
+          <Failed error={error} />
+          {data === undefined ? (
+            error === null && <SettingsOutline />
+          ) : tab === "setup" ? (
+            rows([EVERY])
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-2 text-sm">
+                <h3 className="font-medium">Default rules</h3>
+                {rows(defaults)}
+              </div>
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <h3 className="font-medium">Exceptions ({exceptions.length})</h3>
+                <AddRule
+                  identity={identity}
+                  entries={candidates}
+                  label={searchLabel}
+                  titleOf={titleOf}
+                  onChoose={setDialog}
+                />
+              </div>
+              <RuleList key={tab} entries={exceptions} label={searchLabel} titleOf={titleOf} rows={rows} />
+              <Button
+                variant="outline"
+                className="justify-between"
+                onClick={() => {
+                  setDialog("all");
+                }}
+              >
+                {browse} ({entries.length})<ChevronRightIcon />
+              </Button>
+            </>
+          )}
+        </div>
+      </Tabs>
       <DialogPresence>
         {dialog !== undefined && data !== undefined && (editing === undefined || available(editing.about)) ? (
           <Modal

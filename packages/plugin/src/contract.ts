@@ -169,6 +169,7 @@ export const CONTRACT = {
     "spinner",
     "stepAlong",
     "switch",
+    "tabs",
     "textarea",
     "TextDiff",
     "Things",

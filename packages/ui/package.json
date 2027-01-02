@@ -104,6 +104,7 @@
     "./scroll-area": "./src/base/scroll-area.tsx",
     "./scrollBars": "./src/scroll/scrollBars.ts",
     "./segments": "./src/base/segments.tsx",
+    "./tabs": "./src/base/tabs.tsx",
     "./radios": "./src/base/radios.tsx",
     "./select": "./src/base/select.tsx",
     "./Licenses": "./src/settings/Licenses.tsx",
