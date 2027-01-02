@@ -16,8 +16,11 @@ import { OutsideRpcs } from "./openRequests.ts";
 import { Outside } from "./Outside.ts";
 
 /** Files are kept by other ways than this one, and leave to use a credential is the person's to give. */
-const textOf = Effect.fnUntraced(function* ({ text, attachmentIds, ...rest }: Thread.SendMessage) {
-  const hasMore = attachmentIds.length > 0 || Object.values(rest).some((one) => one === true || one.length > 0);
+const textOf = Effect.fnUntraced(function* ({ text, attachmentIds, recording, ...rest }: Thread.SendMessage) {
+  const hasMore =
+    attachmentIds.length > 0 ||
+    recording !== undefined ||
+    Object.values(rest).some((one) => one === true || one.length > 0);
   return hasMore || text.trim() === ""
     ? yield* new Rejected({
         reason: { _tag: "Invalid" },

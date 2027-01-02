@@ -79,7 +79,8 @@ import BalanceByLimits from "./migrations/0047_BalanceByLimits.ts";
 import CaptureIds from "./migrations/0048_CaptureIds.ts";
 import ChainsToTargets from "./migrations/0049_ChainsToTargets.ts";
 import RoomTaken from "./migrations/0050_RoomTaken.ts";
-import Agents from "./migrations/0051_Agents.ts";
+import SpokenMessages from "./migrations/0051_SpokenMessages.ts";
+import Agents from "./migrations/0052_Agents.ts";
 
 export const migrations = {
   "0001_Tables": Tables,
@@ -132,7 +133,8 @@ export const migrations = {
   "0048_CaptureIds": CaptureIds,
   "0049_ChainsToTargets": ChainsToTargets,
   "0050_RoomTaken": RoomTaken,
-  "0051_Agents": Agents,
+  "0051_SpokenMessages": SpokenMessages,
+  "0052_Agents": Agents,
 };
 
 /** The table has the name that Effect's `Migrator` gave it. */

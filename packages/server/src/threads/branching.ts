@@ -32,7 +32,7 @@ export const makeBranching = Effect.fn("makeBranching")(function* () {
   const { get, meta, turn } = yield* makeOneThread();
   const holdLevels = yield* makeHoldingLevels();
   const { checkThread } = yield* makeModelChoice();
-  const { post } = yield* makePosting();
+  const { post, hasCome } = yield* makePosting();
   const { giveUpStrays } = yield* makeMissed();
 
   const itemAt = Effect.fnUntraced(function* (id: Thread.ThreadId, position: number) {
@@ -101,7 +101,7 @@ export const makeBranching = Effect.fn("makeBranching")(function* () {
       return yield* transaction(
         Effect.gen(function* () {
           yield* turn(id);
-          if (key !== undefined && (yield* ask(inbox.has(id, key)))) {
+          if (key !== undefined && (yield* hasCome(id, key))) {
             return [];
           }
           const { content } = yield* itemAt(id, position);

@@ -74,7 +74,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   const fitting = makeFits("threads", ThreadRow);
   const fittingQueued = makeFits("threads", QueuedThread);
 
-  // `level` may be what an agent holds it to: see the migration `0051_Agents`.
+  // `level` may be what an agent holds it to: see the migration `0052_Agents`.
   const ownLevel = sql`CASE WHEN held_level IS NOT NULL AND level = held_level THEN own_level ELSE level END`;
 
   const metaColumns = sql`

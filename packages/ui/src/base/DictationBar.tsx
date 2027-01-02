@@ -1,5 +1,5 @@
 import * as Elapsed from "@loft/utils/Elapsed";
-import { CheckIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { ComposerControl } from "#/base/ComposerControl.tsx";
@@ -19,7 +19,7 @@ export type DictationState =
       /** From 0 to 1, at this moment. */
       readonly loudness: () => number;
     }
-  | { readonly _tag: "Writing" };
+  | { readonly _tag: "Writing" | "Sending" };
 
 export type HeldBy = "pointer" | "key";
 
@@ -28,6 +28,8 @@ interface DictationBarProps {
   /** In seconds. It ends by itself after them. */
   readonly longest: number;
   readonly onEnd: () => void;
+  /** Sends what was said as it is; nothing where that can't be. */
+  readonly onSend: (() => void) | undefined;
   readonly onDrop: () => void;
   /** Said of ending it, with the keys for it. */
   readonly endSays: string;
@@ -35,22 +37,27 @@ interface DictationBarProps {
   readonly heldBy: HeldBy | undefined;
 }
 
-const WRITING = "Writing it down…";
+const PRIMARY =
+  "bg-primary text-primary-foreground enabled:shadow-primary/24 hover:bg-primary/90 disabled:bg-foreground/12 disabled:text-muted-foreground";
+const SECOND = "bg-foreground/8 text-foreground hover:bg-foreground/12 disabled:text-muted-foreground";
+
+const WORDS = { Writing: "Writing it down…", Sending: "Sending…" } as const;
 /** From when on somebody should know that it ends soon, in seconds. */
 const SOON = 30;
 const timeOf = (seconds: number, longest: number) =>
   longest - seconds > SOON ? Elapsed.clock(seconds) : `${Elapsed.clock(seconds)} of ${Elapsed.clock(longest)}`;
 
 /** Takes the place of the buttons of a message field while somebody speaks into it. */
-export function DictationBar({ state, longest, onEnd, onDrop, endSays, heldBy }: DictationBarProps) {
-  const isWriting = state._tag === "Writing";
+export function DictationBar({ state, longest, onEnd, onSend, onDrop, endSays, heldBy }: DictationBarProps) {
+  const words = state._tag === "Writing" || state._tag === "Sending" ? WORDS[state._tag] : undefined;
+  const isOver = words !== undefined;
   const hasButtons = heldBy !== "pointer";
   return (
     <>
       {hasButtons && (
         <ComposerControl
-          aria-label={isWriting ? "Cancel" : "Delete the recording"}
-          title={isWriting ? "Cancel" : "Delete the recording (Esc)"}
+          aria-label={isOver ? "Cancel" : "Delete the recording"}
+          title={isOver ? "Cancel" : "Delete the recording (Esc)"}
           className="w-7 px-0"
           onClick={onDrop}
         >
@@ -74,30 +81,42 @@ export function DictationBar({ state, longest, onEnd, onDrop, endSays, heldBy }:
               <span className="truncate transition-opacity delay-300 starting:opacity-0">Release to write it down</span>
             )}
           </>
-        ) : isWriting ? (
+        ) : isOver ? (
           <span className="relative">
-            {WRITING}
-            <Shimmer>{WRITING}</Shimmer>
+            {words}
+            <Shimmer>{words}</Shimmer>
           </span>
         ) : (
           "Turning on the microphone…"
         )}
       </div>
-      {hasButtons && (
-        <Tip says={endSays}>
-          <button
-            type="button"
-            aria-label="Write it down"
-            disabled={state._tag !== "Listening"}
-            className={cn(
-              ROUND,
-              "bg-primary text-primary-foreground enabled:shadow-primary/24 hover:bg-primary/90 disabled:bg-foreground/12 disabled:text-muted-foreground",
-            )}
-            onClick={onEnd}
-          >
-            <CheckIcon className="size-4" />
-          </button>
-        </Tip>
+      {hasButtons && !isOver && (
+        <>
+          <Tip says={endSays}>
+            <button
+              type="button"
+              aria-label="Write it down"
+              disabled={state._tag !== "Listening"}
+              className={cn(ROUND, onSend === undefined ? PRIMARY : SECOND)}
+              onClick={onEnd}
+            >
+              <CheckIcon className="size-4" />
+            </button>
+          </Tip>
+          {onSend !== undefined && (
+            <Tip says="Send as audio">
+              <button
+                type="button"
+                aria-label="Send as audio"
+                disabled={state._tag !== "Listening"}
+                className={cn(ROUND, PRIMARY)}
+                onClick={onSend}
+              >
+                <ArrowUpIcon className="size-4" />
+              </button>
+            </Tip>
+          )}
+        </>
       )}
     </>
   );

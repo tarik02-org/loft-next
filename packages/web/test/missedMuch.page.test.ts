@@ -138,6 +138,7 @@ it("does not take a message for one that waits which was taken in what was misse
     at: 0,
     after: 16,
     text: "Is anybody there?",
+    recording: undefined,
     files: [],
     captures: [],
     lineComments: [],

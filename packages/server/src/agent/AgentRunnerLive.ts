@@ -91,10 +91,13 @@ export const makeAgentRunner = Effect.fn("makeAgentRunner")(function* () {
 
   const startQueue = yield* makeStartQueue(runs.wake);
   const stopWithCalls = (id: Thread.ThreadId): Effect.Effect<void> =>
-    Effect.flatMap(startQueue.stop(id), (hadNotBegun) =>
-      hadNotBegun
-        ? Effect.void
-        : Effect.andThen(orders.ask(id, { _tag: "Stop" }, endings.stop(id)), machines.needsNone(id)),
+    Effect.andThen(
+      threads.holdSpoken(id),
+      Effect.flatMap(startQueue.stop(id), (hadNotBegun) =>
+        hadNotBegun
+          ? Effect.void
+          : Effect.andThen(orders.ask(id, { _tag: "Stop" }, endings.stop(id)), machines.needsNone(id)),
+      ),
     );
 
   const stopAll = Effect.fn("AgentRunner.stop")(function* (id: Thread.ThreadId) {

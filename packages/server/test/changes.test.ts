@@ -76,6 +76,8 @@ const SILENT = [
   "sign_ins",
   "silent_calls",
   "skill_files",
+  // Whoever changes it touches its thread.
+  "spoken_messages",
   "stored_files",
   "terminal_followers",
   "terminal_output",

@@ -1,7 +1,7 @@
 import type { Attachment } from "@loft/domain/Attachment";
 import { linesOf } from "@loft/domain/documentOf";
 import type { ModelId } from "@loft/domain/Model";
-import { LONGEST_RECORDING, NotWritten, recordingEnding, recordingTypeIn } from "@loft/domain/speech";
+import { LONGEST_RECORDING, NotWritten, keptEnding, recordingTypeIn } from "@loft/domain/speech";
 import type { SpeechPlace } from "@loft/domain/SpeechRpcs";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
@@ -15,6 +15,7 @@ import { createStore } from "zustand";
 
 import type { PickedFile, Voice } from "#/connection/place.ts";
 import type { UploadFailed } from "#/connection/uploading.ts";
+import { withWritten } from "#/message/drafts.ts";
 import type { MessageDraft } from "#/message/drafts.ts";
 import { changeMessage } from "#/message/messageDraft.ts";
 import type { DraftPlace } from "#/message/messageDraft.ts";
@@ -26,7 +27,9 @@ export type Phase =
   | { readonly _tag: "Opening" }
   | { readonly _tag: "Listening"; readonly since: number; readonly loudness: () => number }
   | { readonly _tag: "Writing" }
-  | { readonly _tag: "Failed"; readonly detail: string }
+  /** It is on its way to the server, and is a message once it is there. */
+  | { readonly _tag: "Sending" }
+  | { readonly _tag: "Failed"; readonly detail: string; readonly wanted: "Writing" | "Sending" }
   /** A page before this one was gone while somebody spoke. */
   | { readonly _tag: "Left" };
 
@@ -39,6 +42,8 @@ export interface Dictation {
 
 /** Whether the microphone is on for it, or comes on. */
 export const isHeard = ({ phase: { _tag: tag } }: Dictation) => tag === "Opening" || tag === "Listening";
+/** Whether something becomes of it by itself. */
+export const goesOn = (one: Dictation) => isHeard(one) || one.phase._tag === "Writing" || one.phase._tag === "Sending";
 
 /** The field that a draft is written in, for as long as it is on the page. */
 export interface SpokenField {
@@ -49,6 +54,19 @@ export interface SpokenField {
   readonly spoken: () => Spoken;
   /** Puts a text where the caret is. */
   readonly insert: (text: string) => void;
+}
+
+/** What was written as somebody sent what they said. It has left the field, which is for the next message then. */
+export interface Taken {
+  readonly draft: MessageDraft;
+  /** Sends it with what was said, and answers whether it was. It tells the person itself why not. */
+  readonly send: (said: Said, onEnd: (isSent: boolean) => void) => void;
+}
+
+/** What somebody said, as the server has it. */
+export interface Said {
+  readonly file: Attachment;
+  readonly seconds: number;
 }
 
 /** What is asked of the server to write one down. */
@@ -91,6 +109,8 @@ interface Held {
   readonly scope: Scope.Closeable;
   stop?: Effect.Effect<void>;
   running?: Fiber.Fiber<unknown, unknown>;
+  /** What it is to be a message with. */
+  taken?: Taken;
   isDropped: boolean;
 }
 
@@ -121,6 +141,20 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
     yield* Scope.close(one.scope, Exit.void);
   });
 
+  /** What was written goes back before what somebody has written since. */
+  const giveBack = Effect.fnUntraced(function* (one: Held) {
+    const { written, ...recording } = one.recording;
+    delete one.taken;
+    if (written !== undefined) {
+      changeMessage(one.place, (since) => withWritten(written, since));
+      one.recording = recording;
+      yield* change(one, {});
+    }
+  });
+  const showAgain = ({ recording: { id, draft, seconds } }: Held) => {
+    store.setState((all) => [...all, { id, draft, seconds, phase: { _tag: "Left" } }], true);
+  };
+
   const insert = ({ recording: { draft }, place }: Held, text: string) => {
     const field = fields.get(draft);
     if (field === undefined) {
@@ -130,22 +164,26 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
     }
   };
 
-  const sent = Effect.fnUntraced(function* (one: Held) {
-    const { attachmentId, mimeType, at } = one.recording;
-    if (attachmentId !== undefined) {
-      return attachmentId;
-    }
+  const uploaded = Effect.fnUntraced(function* (one: Held) {
+    const { mimeType, at } = one.recording;
     const parts = yield* (yield* recordings).bytesOf(one.recording);
     if (parts.length === 0) {
       return yield* new NotWritten({ reason: "Failed", detail: "The recording is no longer on this device" });
     }
-    const ending = recordingEnding(recordingTypeIn(mimeType) ?? "audio/webm");
-    const { id } = yield* upload((yield* voice).fileOf(parts, { name: `speech.${ending}`, type: mimeType, at }));
+    const ending = keptEnding(recordingTypeIn(mimeType) ?? "audio/webm");
+    return yield* upload((yield* voice).fileOf(parts, { name: `speech.${ending}`, type: mimeType, at }));
+  });
+  const brought = Effect.fnUntraced(function* (one: Held) {
+    const { attachmentId } = one.recording;
+    if (attachmentId !== undefined) {
+      return attachmentId;
+    }
+    const { id } = yield* uploaded(one);
     yield* change(one, { attachmentId: id });
     return id;
   });
   const asked = Effect.fnUntraced(function* (one: Held, spoken: Spoken, model: ModelId | undefined) {
-    const attachmentId = yield* sent(one);
+    const attachmentId = yield* brought(one);
     return yield* write({
       ...spoken,
       newId: one.recording.newId,
@@ -182,7 +220,38 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
         return change(one, { newId: newId(), spoken: null });
       }),
       Effect.catchTag(["NotWritten", "Unheard", "UploadFailed"], ({ message }) =>
-        Effect.sync(() => show(one.recording.id, { phase: { _tag: "Failed", detail: message } })),
+        Effect.sync(() => show(one.recording.id, { phase: { _tag: "Failed", detail: message, wanted: "Writing" } })),
+      ),
+    );
+
+  /** Has it be a message. Until the server has that, it is kept here. */
+  const sending = (one: Held, { send }: Taken) =>
+    Effect.gen(function* () {
+      const { id, seconds } = one.recording;
+      show(id, { phase: { _tag: "Sending" } });
+      yield* change(one, {});
+      // A new one, as the server forgets what it has written down.
+      const file = yield* uploaded(one);
+      // The message is in its thread from here on, and the next page sends it if this one is gone.
+      hide(id);
+      yield* (yield* recordings).keep({ ...one.recording, at: 0 });
+      const isSent = yield* Effect.callback<boolean>((resume) => {
+        send({ file, seconds }, (is) => {
+          resume(Effect.succeed(is));
+        });
+      });
+      if (isSent) {
+        yield* forget(one);
+      } else {
+        yield* giveBack(one);
+        showAgain(one);
+      }
+    }).pipe(
+      Effect.catchTag(["NotWritten", "UploadFailed"], ({ message }) =>
+        Effect.andThen(
+          giveBack(one),
+          Effect.sync(() => show(one.recording.id, { phase: { _tag: "Failed", detail: message, wanted: "Sending" } })),
+        ),
       ),
     );
 
@@ -260,11 +329,12 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
       return;
     }
     if (!hasBegun || one.recording.parts === 0) {
+      yield* giveBack(one);
       yield* forget(one);
       return;
     }
     show(recording.id, { seconds: one.recording.seconds });
-    yield* writing(one, (fields.get(field.key) ?? field).spoken());
+    yield* one.taken === undefined ? writing(one, (fields.get(field.key) ?? field).spoken()) : sending(one, one.taken);
   });
 
   /** After it was marked as one that is gone. */
@@ -285,6 +355,7 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
           // What was said last comes only once it has stopped.
           yield* stop === undefined ? Fiber.interrupt(running) : Effect.andThen(stop, Fiber.await(running));
         }
+        yield* giveBack(one);
         if (one.recording.parts === 0) {
           yield* forget(one);
           return;
@@ -296,8 +367,7 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
           onAct: () => {
             if (held.has(id)) {
               one.isDropped = false;
-              const { draft, seconds } = one.recording;
-              store.setState((all) => [...all, { id, draft, seconds, phase: { _tag: "Left" } }], true);
+              showAgain(one);
               keepAgain(one);
             }
           },
@@ -340,6 +410,21 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
         Effect.runFork(Effect.andThen(Fiber.interrupt(one.running), forget(one)));
       }
     },
+    /** Has it be a message with what is written in its field by now, instead of a text there. */
+    send: (id: string, take: () => Taken) => {
+      const one = held.get(id);
+      if (one === undefined || one.taken !== undefined) {
+        return;
+      }
+      const taken = take();
+      one.taken = taken;
+      one.recording = { ...one.recording, written: taken.draft };
+      if (one.stop === undefined) {
+        run(one, sending(one, taken));
+      } else {
+        Effect.runFork(one.stop);
+      }
+    },
     drop,
     /** Has one written down that is there still, with another model if one is named. */
     again: (id: string, spoken: Spoken, model?: ModelId) => {
@@ -357,13 +442,16 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
             parts === 0 || held.has(id)
               ? undefined
               : yield* hold(recording, place, { _tag: spoken === null ? "Left" : "Writing" });
+          if (one !== undefined) {
+            yield* giveBack(one);
+          }
           if (one !== undefined && spoken !== null) {
             run(one, writing(one, spoken, recording.model));
           }
         }
       }),
-    /** Whether somebody speaks, or waits for a text. */
-    isBusy: () => store.getState().some((one) => isHeard(one) || one.phase._tag === "Writing"),
+    /** Whether somebody speaks, or waits for what becomes of it. */
+    isBusy: () => store.getState().some(goesOn),
   };
 }
 export type Dictations = ReturnType<typeof makeDictations>;
