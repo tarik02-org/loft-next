@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
+import { isNeighborGone } from "../cluster/neighborGone.ts";
 import { Changes } from "../changes/Changes.ts";
 import { ComputerLinks } from "../environments/ComputerLinks.ts";
 import { Terminals } from "./Terminals.ts";
@@ -30,7 +31,16 @@ export const ToldComputersLive = Layer.effectDiscard(
     );
     yield* topics.pipe(
       Stream.filter((all) => all.some(isAbout)),
-      Stream.runForEach(() => throughOutages(tell).pipe(passingOver("Computers were not told what runs there"))),
+      Stream.runForEach(() =>
+        throughOutages(tell).pipe(
+          Effect.catchDefect((defect) =>
+            isNeighborGone(defect)
+              ? Effect.logDebug("Computers were not told what runs there, as their server is gone")
+              : Effect.die(defect),
+          ),
+          passingOver("Computers were not told what runs there"),
+        ),
+      ),
       Effect.forkScoped,
     );
   }),

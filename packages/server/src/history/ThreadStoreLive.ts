@@ -487,6 +487,13 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     return before === undefined ? undefined : before.last + 1;
   });
 
+  const hasLeftStop = Effect.fn("ThreadStore.hasLeftStop")((id: ThreadId) =>
+    Effect.map(
+      sql`SELECT 1 FROM thread_orders WHERE thread_id = ${uuid(id)} AND what->>'_tag' = 'Stopped' LIMIT 1`,
+      (found) => found.length > 0,
+    ),
+  );
+
   const add = Effect.fn("ThreadStore.add")(function* ({
     projectId,
     title,
@@ -807,6 +814,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     heldBy,
     stirIfWorking,
     takePositions,
+    hasLeftStop,
     add,
     addBeside,
     addChild,

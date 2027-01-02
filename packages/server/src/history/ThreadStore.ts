@@ -231,6 +231,8 @@ export class ThreadStore extends Context.Service<
      * one's turn, which answers what position is the next.
      */
     readonly takePositions: (id: ThreadId, count: number) => Stored<number | undefined>;
+    /** Whether a person has stopped its agent, and no session of it has heard that yet: `agent/leftStops.ts`. */
+    readonly hasLeftStop: (id: ThreadId) => Stored<boolean>;
 
     readonly add: (thread: AddThread) => Stored<ThreadId>;
     /** Another one beside it that works as it does. Nothing if it is gone. */

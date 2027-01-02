@@ -782,6 +782,8 @@ export type HandoverItem = typeof HandoverItem.Type;
 /** Why nothing goes on, where no answer says it. */
 export const FailureItem = Schema.TaggedStruct("Failure", {
   isFailover: Schema.optionalKey(Schema.Literal(true)),
+  /** Loft has the agent go on by itself, which the next message says: there is nothing to do about it. */
+  goesOn: Schema.optionalKey(Schema.Literal(true)),
   text: Schema.String,
   /** Set where the reason is that a limit is reached. */
   ...failing,

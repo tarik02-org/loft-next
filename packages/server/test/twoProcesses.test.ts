@@ -17,7 +17,8 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { beforeAll, describe, expect, it, beforeEach } from "@effect/vitest";
 
 import { isAlone } from "../src/database/Database.ts";
-import { askedWith, CLAUDE, nextClaude, turnOnClaudeIn } from "./support/kits/claude.ts";
+import { askedWith } from "./support/kits/asked.ts";
+import { CLAUDE, nextClaude, turnOnClaudeIn } from "./support/kits/claude.ts";
 import { endsFirst } from "./support/kits/slowServer.ts";
 import { linesIn, make, untilMade } from "./support/plain.ts";
 import { localAs, WITH_LOCAL } from "./support/loft/local.ts";

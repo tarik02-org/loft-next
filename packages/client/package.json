@@ -49,6 +49,7 @@
     "./connection/place": "./src/connection/place.ts",
     "./connection/resuming": "./src/connection/resuming.ts",
     "./connection/rpc": "./src/connection/rpc.ts",
+    "./connection/sendingAgain": "./src/connection/sendingAgain.ts",
     "./connection/serverTitles": "./src/connection/serverTitles.ts",
     "./connection/sendTelemetry": "./src/connection/sendTelemetry.ts",
     "./connection/sight": "./src/connection/sight.ts",

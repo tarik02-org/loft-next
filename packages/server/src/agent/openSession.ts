@@ -136,6 +136,7 @@ export const makeOpenSession = Effect.fn("makeOpenSession")(function* ({
         },
       };
       const turn = yield* history.openTurn(id);
+      const tried = yield* bench.lease.guarded(inbox.retry(id));
       const waiting = yield* pending(inbox, id);
       const told = turn?.items ?? [];
       const begun: ReadonlySet<CallId> = new Set(
@@ -155,6 +156,7 @@ export const makeOpenSession = Effect.fn("makeOpenSession")(function* ({
               ...waiting.map(({ id: messageId }) => messageId),
             ],
             items: told.flatMap(({ nativeId }) => nativeId ?? []),
+            tried,
           },
           tools,
           toolsets,

@@ -39,7 +39,11 @@ Each server accepts HTTP requests and runs threads. They use the same PostgreSQL
 
 The servers share what you set up, plugins and the [keys of your hosts](#host-keys). They don't share Bitwarden yet: a vault opens only at the server that you added or unlocked it at. A link of `reset-password` works only at the server whose data folder the command used: if Loft says that it isn't valid, try it again.
 
-Do not mix clustered and ordinary servers. Loft doesn't update or restart itself here, and takes no build of an agent. Stop all nodes before upgrading or switching back to one ordinary server. Allow time for connections to reopen and [leases to expire](../internals/overview.md#thread-ownership). A model response interrupted by a crash may need **Continue**.
+Do not mix clustered and ordinary servers. Loft doesn't update or restart itself here, and takes no build of an agent. Stop all nodes before upgrading or switching back to one ordinary server. Allow time for connections to reopen and [leases to expire](../internals/overview.md#thread-ownership). If a server crashes, another one takes its threads over, and [asks for an interrupted answer once more](install.md#stop-it).
+
+### Without the database
+
+If a server can't reach the database, `/api/health` answers `503`, so have the proxy ask for it every few seconds. After five seconds the server looks whether another one is ready at `LOFT_ORIGIN`. If so, it leads its open pages there, and they keep what they show. If none is ready, the pages stay where they are. What you send meanwhile waits for up to half a minute, and is there once.
 
 ### Host keys
 

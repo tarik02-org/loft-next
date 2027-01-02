@@ -1,11 +1,13 @@
 // @module-tag database
 import { DatabaseTest } from "@loft/database/testing/DatabaseTest";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as HttpRouter from "effect/http/HttpRouter";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { expect, it } from "@effect/vitest";
 
 import { healthRoute } from "../src/http/healthRoute.ts";
+import { DatabaseReach } from "../src/http/DatabaseReach.ts";
 import { Stopping, StoppingLive } from "../src/site/Stopping.ts";
 import { makeMachine } from "./support/loft/apiServer.ts";
 import { loseDatabase } from "./support/loft/losable.ts";
@@ -33,7 +35,7 @@ it.live("says that it stops only where nobody goes on at its address", () =>
   Effect.gen(function* () {
     const stopping = yield* Stopping;
     const { handler } = HttpRouter.toWebHandler(healthRoute);
-    const services = yield* Effect.context<SqlClient.SqlClient | Stopping>();
+    const services = yield* Effect.context<DatabaseReach | SqlClient.SqlClient | Stopping>();
     const health = Effect.promise(() =>
       handler(new Request("http://loft.test/api/health"), services).then((response) => response.text()),
     );
@@ -42,5 +44,5 @@ it.live("says that it stops only where nobody goes on at its address", () =>
     // Both are told to stop then.
     yield* stopping.begin;
     expect(yield* health).toBe('{"status":"stopping"}');
-  }).pipe(Effect.provide([StoppingLive, DatabaseTest])),
+  }).pipe(Effect.provide([StoppingLive, DatabaseTest, Layer.succeed(DatabaseReach, { isMissed: () => false })])),
 );
