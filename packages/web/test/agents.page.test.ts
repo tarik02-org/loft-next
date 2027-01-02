@@ -56,6 +56,10 @@ const app = await openApp(["Tides", "Harbour", "Buoys"], (server) => {
   });
 });
 
+const aFrame = () =>
+  new Promise((done) => {
+    requestAnimationFrame(done);
+  });
 const levels = () => allHere("[role=menuitemradio]").map(({ textContent }) => textContent);
 const pickers = () => allHere('main [aria-label^="Agent: "]');
 const goTo = (path: string) => {
@@ -213,6 +217,9 @@ it("goes along with a new thread, found and chosen with the keys", async () => {
   await app.pressNew();
   const shows = (name: string) => () => pickers()[0]?.getAttribute("aria-label") === `Agent: ${name}`;
   await app.until("the choice", shows("none"));
+  // The message field takes the focus a frame after it is there.
+  await aFrame();
+  await aFrame();
   pickers()[0]?.click();
   await app.until("its field", () => document.activeElement?.getAttribute("aria-label") === "Search agents");
   await app.fill("Search agents", "charts");
