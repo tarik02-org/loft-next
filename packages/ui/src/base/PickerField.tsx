@@ -117,7 +117,7 @@ export function PickerField({
 }
 
 export const PICKER_LIST = "flex max-h-[inherit] min-h-0 flex-col max-md:flex-1";
-export const PICKER_ROWS = "h-72 min-h-0 overflow-y-auto px-1 pb-1 max-md:h-auto max-md:flex-1";
+export const PICKER_ROWS = "h-72 min-h-0 overflow-y-auto px-1 pb-1 max-md:h-auto max-md:max-h-none max-md:flex-1";
 
 interface FinderProps {
   readonly label: string;

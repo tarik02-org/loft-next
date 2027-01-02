@@ -30,9 +30,9 @@ export const sendMessage = Effect.fn("sendMessage")(function* (
     // Whoever sent it may have been gone before its agent was woken.
     return yield* wake;
   }
-  const sent = yield* readBefore(message);
+  const sent = yield* readBefore(message, { threadId: id, through });
   const keep = yield* withServerSkills(id, withLineComments(message.text, message.lineComments));
-  const own = { source: "user" as const, ...sent, through, ...(key === undefined ? {} : { key }) };
+  const own = { source: "user" as const, ...sent, ...(key === undefined ? {} : { key }) };
   const stored = keep((yield* Threads).enqueue(id, own));
   // Also if it failed: it may be stored without the database having said so.
   return yield* Effect.asVoid(Effect.ensuring(stored, wake));

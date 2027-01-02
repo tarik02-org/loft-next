@@ -39,7 +39,7 @@ Browsers only allow the microphone over [HTTPS](../server/https.md) or on `local
 
 ### Quote something
 
-Press **Reply** under your message or an agent's answer to quote the whole message. To quote only part of an answer, select text and choose **Cite**. For a whole paragraph or list item, point at it or the margin to its left and press the reply button beside it. The words appear below your message, with room for a comment on each. To send words to another thread, choose **Forward…**, with a line of your own if you like. They keep a link to where they came from.
+Press **Reply** under your message or an agent's answer to quote the whole message. To quote only part of an answer, select text and choose **Cite**. For a whole paragraph or list item, point at it or the margin to its left and press the reply button beside it. The words appear below your message, with room for a comment on each. To quote them in another thread, choose **Forward…** and then the thread, or a project for a new one. They wait there below your message, and keep a link to where they came from.
 
 **Agents quote too:** in an answer, with a question, and in what they give to other threads and get back from them. A quotation says who said it, in which thread and when, and has the files that came with it. The words are always those that were said there, and not the agent's. Press it to go there. If somebody said something of it on its way, you read that first, and what it is about stands within it.
 

@@ -210,11 +210,15 @@ it.live.skipIf(process.platform !== "linux")(
             () => Effect.sync(() => process.kill(b.pid(), "SIGCONT")),
           );
           yield* holder(threadId).pipe(waitUntil("A to take over B's expired lease", (heldBy) => heldBy === successor));
-          yield* a.loft["threads.some"]({ threadIds: [threadId] }).pipe(
-            waitUntil("Pi to mark the interrupted answer", ([row]) => row?.state === "failed"),
-          );
+          yield* idle(a, threadId);
           const items = yield* a.items(threadId);
-          expect(items.at(-1)?.content).toMatchObject({ _tag: "Failure" });
+          // By itself, and without what was cut off.
+          expect(items.slice(-4).map(({ content }) => content)).toMatchObject([
+            { _tag: "User" },
+            { _tag: "Failure", goesOn: true },
+            { _tag: "Restart" },
+            { _tag: "Assistant", error: null },
+          ]);
 
           return items;
         }),
@@ -230,9 +234,6 @@ it.live.skipIf(process.platform !== "linux")(
       const work = yield* remote;
       expect(yield* leaseOf(threadId)).toEqual({ holder: successor, epoch: String(BigInt(previous.epoch) + 1n) });
       expect(yield* b.items(threadId)).toEqual(interrupted);
-      yield* b.loft["threads.goOn"]({ threadId });
-
-      yield* idle(a, threadId);
 
       const log = `${b.dir}/started`;
       const go = `${b.dir}/go`;
@@ -268,8 +269,6 @@ it.live.skipIf(process.platform !== "linux")(
       const finished = yield* b.items(threadId);
       expect(finished.slice(0, interrupted.length)).toEqual(interrupted);
       expect(finished.slice(interrupted.length).map(({ content }) => content)).toMatchObject([
-        { _tag: "Restart", after: "failed" },
-        { _tag: "Assistant", error: null },
         { _tag: "User" },
         { _tag: "Assistant", text: "last", error: null },
       ]);

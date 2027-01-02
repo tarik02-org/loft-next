@@ -5,7 +5,9 @@ import * as Effect from "effect/Effect";
 
 import { Catalog } from "../catalog/Catalog.ts";
 import { Folders } from "../folders/Folders.ts";
+import type { Party } from "../history/Mark.ts";
 import { Forwards } from "../threads/Forwards.ts";
+import type { QuotedFor } from "../threads/Forwards.ts";
 import type { MeantFolder, SentMessage } from "../threads/Threads.ts";
 
 /** What there is to know of a folder. One whose computer is away by now is spoken of all the same. */
@@ -18,17 +20,20 @@ const seenOf = Effect.fnUntraced(function* (
 });
 
 /**
- * A person's message with what is to be read for it: what it hands on, and the folders that it is about. That is done
- * before anything is stored, as files may take long and environments too.
+ * A person's message with what is to be read for it: what it quotes of other threads, and the folders that it is about.
+ * That is done before anything is stored, as files may take long and environments too. Words that a program sends may be
+ * those of others, and take nothing along.
  */
-export const readBefore = Effect.fn("readBefore")(function* ({
-  forwards = [],
-  folders = [],
-  ...message
-}: SendMessage): Effect.fn.Return<SentMessage, NotFound | Rejected, Catalog | Folders | Forwards> {
+export const readBefore = Effect.fn("readBefore")(function* (
+  { folders = [], ...message }: SendMessage,
+  { through, ...at }: Omit<QuotedFor, "captures"> & { readonly through: Party | undefined },
+): Effect.fn.Return<SentMessage, NotFound | Rejected, Catalog | Folders | Forwards> {
   return {
     ...message,
-    ...(forwards.length === 0 ? {} : { handed: yield* (yield* Forwards).gather(forwards) }),
+    ...(through === undefined
+      ? yield* (yield* Forwards).quoted(message.text, { ...at, captures: message.captures })
+      : {}),
     ...(folders.length === 0 ? {} : { folders: yield* Effect.forEach(folders, seenOf, { concurrency: "unbounded" }) }),
+    through,
   };
 });

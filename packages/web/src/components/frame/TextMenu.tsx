@@ -88,7 +88,13 @@ function Drawn({ menus }: { readonly menus: TextMenus }) {
       misspelled !== "" && { label: "Add to dictionary", icon: BookPlusIcon, onSelect: choose({ _tag: "Learn" }) },
       "separator",
       ...(isField ? WRITTEN : READ).map(edit),
-      cite !== undefined && { label: "Cite", icon: QuoteIcon, onSelect: cite.run },
+      cite !== undefined && {
+        label: "Cite",
+        icon: QuoteIcon,
+        onSelect: () => {
+          cite.run();
+        },
+      },
       "separator",
       ...besideText(field),
     ];

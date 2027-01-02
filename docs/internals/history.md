@@ -81,6 +81,8 @@ Whatever an agent writes to others can take along what was said elsewhere: `forw
 - **It's nobody's leave.** Agents are told so with each. An approver goes by [where the person said it](access.md#what-a-request-goes-by), and never by the quotation.
 - **Files are copied** for each thread that gets them, also those that an agent names in `files`. Reading them is asked about as with `read`. If an answer goes to several threads, each has its own.
 
+A person hands on by what they quote of other threads below their own message. `Forwards.quoted` finds it as the message is sent, with the files, so the draft has only the places. What a program sends with a token takes nothing along, as its words may be those of others.
+
 In its own answer an agent quotes by a link, `[@…](loft:message/<thread>/<position>)`. As the answer is stored, `recording.ts` looks the place up, puts how the words begin in place of what the agent called it, and keeps the quotation in `citations`. A link that leads nowhere, or where the agent may not read, becomes plain words. While the answer is being written, nobody has looked yet, so the app shows only the words of the link.
 
 `ToolFacts.along` keeps what a call handed on, for the person, and what an agent finished with, for the answer to who asked.

@@ -19,7 +19,8 @@ import { linesIn, make, programEnd, untilMade } from "./support/plain.ts";
 import { localAs, WITH_LOCAL } from "./support/loft/local.ts";
 import { LONGEST_START, makeSpawned } from "./support/loft/spawnedServer.ts";
 import type { Spawned } from "./support/loft/spawnedServer.ts";
-import { askedWith, CLAUDE, turnOnClaudeIn } from "./support/kits/claude.ts";
+import { askedWith } from "./support/kits/asked.ts";
+import { CLAUDE, turnOnClaudeIn } from "./support/kits/claude.ts";
 
 const files = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.provide(effect, NodeServices.layer);
 /** In place of a vendor. It outlasts the server, and knows all that it was asked. */
