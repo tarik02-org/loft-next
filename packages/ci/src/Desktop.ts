@@ -222,20 +222,24 @@ export const tryInstaller = Effect.fn("Desktop.tryInstaller")(
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const fs = yield* FileSystem.FileSystem;
     const folder = yield* fs.makeTempDirectory({ prefix: "loft-desktop-" });
-    // NSIS wants the folder last, and without quotes.
-    const install = ChildProcess.make(
-      path.resolve(out, ReleaseFiles.DESKTOP_WINDOWS),
-      ["/S", `/D=${folder}`],
-      ChildProcessUtils.inheritStdio,
-    );
-    yield* spawner.spawn(install).pipe(ChildProcessUtils.checked("the installer"), Effect.scoped);
+    const install = (env: Record<string, string> = {}) =>
+      // NSIS wants the folder last, and without quotes.
+      ChildProcess.make(path.resolve(out, ReleaseFiles.DESKTOP_WINDOWS), ["/S", `/D=${folder}`], {
+        ...ChildProcessUtils.inheritStdio,
+        env,
+        extendEnv: true,
+      });
+    yield* spawner.spawn(install()).pipe(ChildProcessUtils.checked("the installer"), Effect.scoped);
     yield* Server.tryOut(path.join(folder, "resources/server/loft.exe"), []);
 
-    // As the server of somebody's own, and Loft Link, go on while another version of the app is installed.
+    // As the server of somebody's own, and Loft Link, go on while another version of the app is installed: also where
+    // electron-builder would not ask PowerShell, and ends all that has this name.
     const other = path.join(yield* fs.makeTempDirectory({ prefix: "loft-other-" }), "loft.exe");
     yield* fs.copyFile("C:/Windows/System32/ping.exe", other);
     const running = yield* spawner.spawn(ChildProcess.make(other, ["-t", "127.0.0.1"], { stdout: "ignore" }));
-    yield* spawner.spawn(install).pipe(ChildProcessUtils.checked("the installer"), Effect.scoped);
+    yield* spawner
+      .spawn(install({ PSExecutionPolicyPreference: "Restricted" }))
+      .pipe(ChildProcessUtils.checked("the installer"), Effect.scoped);
     if (!(yield* running.isRunning)) {
       return yield* packageBroken("the installer ends programs that are called loft.exe, and not only the app");
     }
