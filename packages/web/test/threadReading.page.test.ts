@@ -22,6 +22,7 @@ beforeAll(async () => {
     "searched-far-up",
     "searched-at-once",
     "slow-search",
+    "search-ended",
     "slow-place",
     "failed-place",
     "let-go",
@@ -182,6 +183,22 @@ it("says that it is still looking, and has no count, mark or step for other word
   expect(isSearching()).toBe(false);
   await app.until("the mark", () => app.marked("current")[0] === "Red");
   closeFind();
+});
+
+it("has the server end the search for other words than somebody has written by now", async () => {
+  app.say("search-ended", "idle", talk(9, { 2: "A reed.", 4: "Reeds." }));
+  await app.open("search-ended");
+  await app.comesIntoSight("Answer 9.");
+  const awaited = () => app.server.awaited("search.inThread").map(({ words }) => words);
+  app.server.withhold("search.inThread");
+  app.key("f", { ctrlKey: true });
+  await app.fill("Find in the thread", "ree");
+  await app.until("the first search", () => awaited().join() === "ree");
+  await app.fill("Find in the thread", "reeds");
+  await app.until("only the second search", () => awaited().join() === "reeds");
+  closeFind();
+  await app.until("no search", () => awaited().length === 0);
+  expect(app.server.asked("search.inThread", of("search-ended")).map(({ words }) => words)).toEqual(["ree", "reeds"]);
 });
 
 it("says so too while it reads the place that it goes to", async () => {

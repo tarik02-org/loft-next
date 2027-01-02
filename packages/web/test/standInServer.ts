@@ -123,7 +123,7 @@ function makeServer(answers: Answers) {
   const unknown = new Set<string>();
   const withheld = new Set<string>();
   /** Those who were left without an answer, and wait. */
-  const waiting: Array<{ readonly request: RequestEncoded; readonly say: Connection["say"] }> = [];
+  let waiting: ReadonlyArray<{ readonly request: RequestEncoded; readonly say: Connection["say"] }> = [];
   const askingPlugins = new Set<PluginId>();
   const others = new Map<string, (payload: never) => unknown>(Object.entries(answers));
   /** The requests of plugins that somebody answers here, by the plugin. */
@@ -144,7 +144,7 @@ function makeServer(answers: Answers) {
       say({ _tag: "Exit", requestId, exit: exit(how) as never });
     };
     if (withheld.has(tag)) {
-      waiting.push({ request, say });
+      waiting = [...waiting, { request, say }];
       return undefined;
     }
     const answer = others.get(tag);
@@ -192,6 +192,7 @@ function makeServer(answers: Answers) {
           break;
         case "Interrupt":
           streams = streams.filter((one) => one.connection !== connection || one.request.id !== message.requestId);
+          waiting = waiting.filter(({ request }) => request.id !== message.requestId);
           break;
         case "Request": {
           // Of what plugins answer it knows only what `answerFor` says.
@@ -270,10 +271,17 @@ function makeServer(answers: Answers) {
     /** Answers whoever still waits for this, and all others from now on. Not for streams. */
     giveNow: (tag: Tag | `${string}/${string}`) => {
       withheld.delete(tag);
-      for (const { request, say } of waiting.filter((one) => one.request.tag === tag)) {
+      const given = waiting.filter((one) => one.request.tag === tag);
+      waiting = waiting.filter((one) => one.request.tag !== tag);
+      for (const { request, say } of given) {
         respond(request, say);
       }
     },
+    /** What was asked of this kind while it is withheld, without what the page has taken back. */
+    awaited: <Name extends Tag>(tag: Name): ReadonlyArray<Asked<Name>> =>
+      waiting.flatMap(({ request }) =>
+        request.tag === tag ? [codecsOf(tag).decode(request.payload) as Asked<Name>] : [],
+      ),
     /** All that it was told, of any kind. */
     heard: (): ReadonlyArray<{ readonly tag: string; readonly payload: unknown }> => asked,
     /**

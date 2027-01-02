@@ -11,7 +11,7 @@ import { loft } from "#/connection/rpc.ts";
 export const useFound = (wanted: SearchFor) =>
   useQuery({
     queryKey: [...KEYS.search, wanted],
-    queryFn: () => ask(loft["search.find"](wanted)),
+    queryFn: ({ signal }) => ask(loft["search.find"](wanted), { signal }),
     enabled: wanted.words !== "",
     placeholderData: keepPreviousData,
     gcTime: 0,
@@ -24,8 +24,11 @@ export const useFound = (wanted: SearchFor) =>
 export const usePhraseInThread = (threadId: Thread.ThreadId, phrase: string, last: number) =>
   useQuery({
     queryKey: [...KEYS.find, threadId, phrase, last],
-    queryFn: () =>
-      ask(Effect.map(loft["search.inThread"]({ threadId, words: phrase }), (matches) => ({ phrase, matches }))),
+    queryFn: ({ signal }) =>
+      ask(
+        Effect.map(loft["search.inThread"]({ threadId, words: phrase }), (matches) => ({ phrase, matches })),
+        { signal },
+      ),
     enabled: phrase !== "",
     placeholderData: keepPreviousData,
     gcTime: 0,

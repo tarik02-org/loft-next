@@ -9,6 +9,7 @@ import { useFindBar, useLooking, useRedrawing } from "@loft/plugin/kit/find";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
 import { isAnswer, makeMarks, quotesInRow, rangesIn } from "@loft/ui/findRanges";
 import { useIsLong } from "@loft/ui/useIsLong";
+import { useSettledDown } from "@loft/ui/useSettledDown";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
@@ -97,7 +98,10 @@ export function useFind({
   const wanted = useWanted(wantedInThread, threadId);
 
   const isSearching = looking.phrase !== "";
-  const { data, error } = usePhraseInThread(threadId, looking.phrase, turns.at(-1)?.items.at(-1)?.position ?? 0);
+  const settled = useSettledDown(looking.phrase);
+  // With the next letter nobody waits for the words before it any more.
+  const asked = settled === looking.phrase ? settled : "";
+  const { data, error } = usePhraseInThread(threadId, asked, turns.at(-1)?.items.at(-1)?.position ?? 0);
   const matches = !isSearching || data === undefined ? NO_MATCHES : data.matches;
   const phrase = data?.phrase ?? "";
   const isAsking = isSearching && error === null && phrase !== looking.phrase;

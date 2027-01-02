@@ -434,3 +434,39 @@ it.live("says what is not there when something new names it, and leaves nothing 
     expect(seen.after).toEqual(seen.before);
   }),
 );
+
+it.live("ends the statement of a search in a thread that nobody waits for any more", () =>
+  Effect.gen(function* () {
+    const headers = yield* session();
+    const left = yield* run(
+      Effect.gen(function* () {
+        const rpcs = yield* browser(headers, server);
+        const { id: threadId } = yield* rpcs["threads.start"]({ ...NEW_THREAD, message: say("hello") });
+        const find = rpcs["search.inThread"]({ threadId, words: "hello" });
+        yield* find.pipe(waitUntil("the question and its answer", (found) => found.length === 2));
+        return yield* machine.sql((sql) =>
+          Effect.gen(function* () {
+            const waiting = sql`
+              SELECT 1 FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%wanted AS%'
+            `;
+            const isHeld = yield* Latch.make();
+            yield* sql`LOCK TABLE items IN ACCESS EXCLUSIVE MODE`.pipe(
+              Effect.andThen(isHeld.open),
+              Effect.andThen(Effect.never),
+              sql.withTransaction,
+              Effect.forkScoped,
+            );
+            yield* isHeld.await;
+            const search = yield* Effect.forkChild(find);
+            yield* waiting.pipe(waitUntil("the search to read", (found) => found.length > 0));
+            yield* Fiber.interrupt(search);
+            // What it reads is still locked, so it did not go on.
+            return yield* waiting.pipe(waitUntil("the statement to end", (found) => found.length === 0));
+          }).pipe(Effect.scoped),
+        );
+      }),
+    );
+    expect(left).toEqual([]);
+  }),
+);
