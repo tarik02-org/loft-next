@@ -71,7 +71,7 @@ const answerOf = (
       at,
       ...left,
       streaming: item === undefined,
-      isSaid: content.toolCalls.length > 0,
+      isSaid: content.toolCalls.some(({ name }) => name !== STATUS_TOOL),
       item,
       goesOn,
     });

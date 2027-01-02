@@ -292,7 +292,7 @@ export const makeSubagents = Effect.fn("makeSubagents")(function* () {
       Effect.catchTags({
         NotFound: () => Effect.succeed(false),
         Rejected: ({ reason }) =>
-          Effect.as(Effect.logWarning("Could not ask a thread to finish", { id, reason }), false),
+          Effect.as(Effect.logWarning("Could not ask a thread whether it is done", { id, reason }), false),
       }),
     );
     if (enqueued && state !== "running") {

@@ -13,6 +13,7 @@ import { MarkStore } from "../history/MarkStore.ts";
 import { beginsTurn, ThreadInbox } from "../history/ThreadInbox.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
 import { Projects } from "../projects/Projects.ts";
+import { lastSaidOf } from "./lastWord.ts";
 import { makeModelChoice } from "./modelChoice.ts";
 import { makeOneThread } from "./oneThread.ts";
 import { makePosting } from "./posting.ts";
@@ -126,10 +127,7 @@ export const makeResting = Effect.fn("makeResting")(function* () {
     return undefined;
   });
   const hasNothingToTell = Effect.fnUntraced(function* (id: Thread.ThreadId) {
-    const [last] = yield* history.itemsBefore(id, Number.MAX_SAFE_INTEGER, {
-      kinds: ["User", "Wake", "Assistant"],
-      most: 1,
-    });
+    const last = yield* lastSaidOf(history, id, ["User", "Wake", "Assistant"]);
     const [first] = isForAgents(last?.content) ? yield* history.heardInLastTurn(id) : [];
     const items = first === undefined ? last && [last] : yield* history.itemsAfter(id, first.position);
     return hasNothingForPerson(items?.map(({ content }) => content) ?? []) && (yield* history.lastTurn(id)) === "done";

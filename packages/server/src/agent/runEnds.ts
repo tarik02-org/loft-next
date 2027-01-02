@@ -100,16 +100,16 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
       return ended === "stopped" ? ("stopped" as const) : undefined;
     }
 
-    if (isTasked(thread)) {
-      const [last] = yield* history.itemsBefore(thread.id, Number.MAX_SAFE_INTEGER, {
-        kinds: ["User", "Wake", "Assistant"],
-        most: 1,
-      });
-      if (last?.content._tag !== "Assistant" || last.content.toolCalls.length === 0) {
-        return undefined;
-      }
-      const word = finishedIn([last, ...(yield* history.itemsAfter(thread.id, last.position))]);
-      return word?.state === "blocked" || word?.state === "done" ? word.state : undefined;
+    const [last] = yield* history.itemsBefore(thread.id, Number.MAX_SAFE_INTEGER, {
+      kinds: ["User", "Wake", "Assistant"],
+      most: 1,
+    });
+    const isSaid = last?.content._tag === "Assistant" && last.content.toolCalls.length > 0;
+    const state = isSaid
+      ? finishedIn([last, ...(yield* history.itemsAfter(thread.id, last.position))])?.state
+      : undefined;
+    if (isTasked(thread) || state === "blocked") {
+      return state === "blocked" || state === "done" ? state : undefined;
     }
     return yield* waits.of(thread.id).pipe(
       Effect.map((all) => (isStillAtWork(all) ? undefined : ("done" as const))),

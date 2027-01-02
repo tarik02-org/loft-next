@@ -5,7 +5,7 @@ import { MANY, TRIAL } from "@loft/domain/Notification";
 import type { ChannelId, DeviceId, Pushed } from "@loft/domain/Notification";
 import { usesChannel } from "@loft/domain/NotificationChoice";
 import { isAddress, isPublicAddress } from "@loft/domain/networks";
-import type { ItemContent, ThreadId } from "@loft/domain/Thread";
+import type { ThreadId } from "@loft/domain/Thread";
 import type { SessionId } from "@loft/domain/Auth";
 import type { PrivateHosts } from "@loft/mcp/guardedFetch";
 import * as Clock from "effect/Clock";
@@ -26,6 +26,7 @@ import { ThreadStore } from "../history/ThreadStore.ts";
 import { ThreadStoreLive } from "../history/ThreadStoreLive.ts";
 import { PluginRegistry } from "../registry/PluginRegistry.ts";
 import { Projects } from "../projects/Projects.ts";
+import { lastSaidOf } from "../threads/lastWord.ts";
 import { Waiting } from "../threads/Waiting.ts";
 import { Notifications } from "./Notifications.ts";
 import { NotificationStore } from "./NotificationStore.ts";
@@ -87,15 +88,12 @@ export const makeNotifications = Effect.fn("makeNotifications")(function* (optio
   const noticed = yield* Queue.sliding<void>(1);
   const queued = yield* Queue.sliding<void>(1);
 
-  const lastOf = (id: ThreadId, kinds: ReadonlyArray<ItemContent["_tag"]>) =>
-    Effect.map(history.itemsBefore(id, Number.MAX_SAFE_INTEGER, { kinds, most: 1 }), (found) => found.at(-1));
-
   const wantsIn = Effect.fnUntraced(function* (id: ThreadId) {
     const wants = yield* wanting.of(id);
     if (wants.length === 0) {
       return wants;
     }
-    const written = (yield* lastOf(id, ["User"]))?.createdAt ?? 0;
+    const written = (yield* lastSaidOf(history, id, ["User"]))?.createdAt ?? 0;
     return wants.filter(({ since }) => since >= written);
   });
 
@@ -115,10 +113,10 @@ export const makeNotifications = Effect.fn("makeNotifications")(function* (optio
       waits: yield* waiting.of(id),
       wants: yield* wantsIn(id),
       lastTurn: yield* history.lastTurn(id),
-      begun: yield* lastOf(id, ["User", "Wake"]),
+      begun: yield* lastSaidOf(history, id, ["User", "Wake"]),
       heard: yield* history.heardInLastTurn(id),
       isForPerson: yield* history.isForPerson(id),
-      answer: yield* lastOf(id, ["Assistant"]),
+      answer: yield* lastSaidOf(history, id, ["Assistant"]),
     });
     return news === undefined
       ? undefined

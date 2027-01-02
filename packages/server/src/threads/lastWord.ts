@@ -132,6 +132,16 @@ const isOfStatus = (content: Thread.ItemContent): boolean =>
   (content._tag === "Assistant" && isStatusAlone(content)) ||
   (content._tag === "ToolResult" && content.name === STATUS_TOOL && !content.isError);
 
+/** The last item of these kinds, but for what is only about how things stand. */
+export const lastSaidOf = (
+  history: Pick<History["Service"], "itemsBefore">,
+  id: Thread.ThreadId,
+  kinds: ReadonlyArray<Thread.ItemContent["_tag"]>,
+) =>
+  Effect.map(history.itemsBefore(id, Number.MAX_SAFE_INTEGER, { kinds, most: 4 }), (found) =>
+    found.findLast(({ content }) => !isOfStatus(content)),
+  );
+
 /** What the agent of a thread said last, or why it said nothing, once its turn is over. */
 export function lastWordOf(items: ReadonlyArray<Thread.Item>, failed: boolean): LastWord {
   // What Loft itself or a plugin says there, such as another model, is no word of its agent.

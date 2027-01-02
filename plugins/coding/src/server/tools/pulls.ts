@@ -490,7 +490,7 @@ export const pullTools = Tools.addMade(
             passive: Schema.optionalKey(
               Schema.Boolean.annotate({
                 description:
-                  "Set true only for notifications after your work is done. Otherwise this watch holds up finish. Watch again to change it without stopping wakeups.",
+                  "Set true only for notifications after your work is done. Otherwise this watch counts as work that is still to come. Watch again to change it without stopping wakeups.",
               }),
             ),
           }),

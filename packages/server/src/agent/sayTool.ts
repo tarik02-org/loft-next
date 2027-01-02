@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema";
 export const sayTool = Tool.own({
   name: SAY_TOOL,
   description:
-    "Says something to the person at once, while you go on working. What you write between calls may not reach them. Your last message of a turn does anyway: never say the same here.",
+    "Says something to the person at once, while you go on working. What you write between calls may not reach them. Your answer at the end of a turn does anyway: never say the same here.",
   input: Schema.Struct({
     text: Schema.NonEmptyString.annotate({ description: "Markdown, best a sentence or two" }),
   }),

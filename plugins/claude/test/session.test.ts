@@ -349,7 +349,7 @@ describe.skipIf(!hasProgram)("a stop", () => {
 
   describe("in the middle of a call with which the agent answers", () => {
     const answer = "The tide is high. ".repeat(30);
-    const status = { ...answering(STATUS_TOOL, ""), run: () => Effect.succeed({ text: "", endsTurn: true }) };
+    const status = answering(STATUS_TOOL, { text: "", endsTurn: true });
     const saidIn = ({ events }: ReturnType<typeof makeKept>) =>
       events.flatMap((event) =>
         event._tag === "Item" && event.content._tag === "Assistant"
