@@ -17,15 +17,30 @@ jobs:
     uses: ./.github/workflows/files.yml
     with:
       version: 0.0.0-pr.9001.one
-  win:
+  update:
     needs: files
-    runs-on: windows-2025
-    timeout-minutes: 25
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: mac, machine: macos-26 }
+          - { system: win, machine: windows-2025 }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: files-desktop-win
-          path: release
-      - run: pwsh -File probe/win.ps1
-        shell: pwsh
+          name: files-desktop-${{ matrix.system }}
+          path: packages
+      - run: cd probe && npm init -y >/dev/null && npm i playwright-core@1.60.0 && node update.mjs "$PWD/../packages" 2>&1
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pictures-${{ matrix.system }}
+          path: probe/out
+          retention-days: 3
