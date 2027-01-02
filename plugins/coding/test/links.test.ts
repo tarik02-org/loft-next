@@ -891,7 +891,7 @@ it.effect("stacks what goes into the branch of another, says so, and takes that 
     expect(JSON.parse(read.text)).toMatchObject({
       stack: { position: 2, base: "main", layers: [{ pull: "acme/app#61", state: "open" }, { pull }] },
     });
-    expect(asked).toEqual({ doubt: "Takes acme/app#61 out of the stack too" });
+    expect(asked).toMatchObject({ doubt: "Takes acme/app#61 out of the stack too" });
     expect(JSON.parse(after.text)).not.toHaveProperty("stack");
   }),
 );
@@ -1092,8 +1092,11 @@ it.effect("says before a merge which one it is, and what else is merged", () =>
     yield* coding.linksOf(thread, "a link", (all) => all.length > 0);
     const alone = yield* coding.shown(thread, "pulls__merge");
     const whole = yield* coding.shown(thread, "pulls__merge", { pull: "acme/app#53" });
-    expect(alone).toEqual({ about: "Light the lamp (lamp → main)", doubt: undefined });
-    expect(whole).toEqual({
+    const repository = { name: "acme/app", number: 71, isOfProject: true, isOfThread: true, others: [] };
+    expect(yield* alone.repository ?? Effect.undefined).toEqual(repository);
+    expect(yield* whole.repository ?? Effect.undefined).toEqual({ ...repository, number: 53, isOfThread: false });
+    expect(alone).toMatchObject({ about: "Light the lamp (lamp → main)", doubt: undefined });
+    expect(whole).toMatchObject({
       about: "Change 53 (branch-53 → main)",
       doubt: "Merges acme/app#51 and acme/app#52 too",
     });

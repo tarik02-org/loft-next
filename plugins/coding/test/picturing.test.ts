@@ -218,7 +218,9 @@ it.effect("tells the person which pictures go where, and that everybody can see 
     takes.isPublic = false;
     files.set("light.png", Uint8Array.from([...PNG.subarray(0, 8), 2]));
     expect(yield* sees("pulls__comment", input)).not.toEqual(before);
-    expect(yield* sees("pulls__comment", { pull: "#1", text: "Fine" })).toEqual({});
+    expect(yield* sees("pulls__comment", { pull: "#1", text: "Fine" })).toEqual({
+      repository: expect.anything(),
+    });
     expect(uploaded).toEqual([]);
   }),
 );

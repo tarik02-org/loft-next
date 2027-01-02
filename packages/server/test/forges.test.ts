@@ -2,6 +2,9 @@
 import type { ThreadId } from "@loft/domain/Thread";
 import { mentionHref } from "@loft/domain/Mention";
 import { PluginId } from "@loft/domain/Plugin";
+import { Approvers } from "@loft/plugin/server/Approvers";
+import type { ToApprove } from "@loft/plugin/server/Approvers";
+import * as ServerPlugin from "@loft/plugin/server/ServerPlugin";
 import { codingPlugin } from "@loft/plugin-coding/server/plugin";
 import { stays } from "@loft/domain/testing/waiting";
 import * as Effect from "effect/Effect";
@@ -45,9 +48,25 @@ const linked = Effect.fnUntraced(function* (id: ThreadId) {
     SELECT number, by, hidden FROM plugin_coding.links WHERE thread_id = ${id} ORDER BY number
   `;
 });
+
+const places: Array<ToApprove["repository"]> = [];
+const judge = ServerPlugin.make({
+  id: "judge",
+  name: "Judge",
+  description: "",
+  layer: Approvers.add({
+    title: "The judge",
+    decide: ({ repository }) =>
+      Effect.sync(() => {
+        places.push(repository);
+        return { _tag: "Ask" };
+      }),
+  }),
+});
+
 // The rest of what links promise is in `plugins/coding/test/links.test.ts`, without a server. Here is what needs git, an
 // agent that is woken, a person who is asked, and rules.
-layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, fakeTrackerPlugin, codingApp.plugin], clock }), {
+layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, fakeTrackerPlugin, codingApp.plugin, judge], clock }), {
   excludeTestServices: true,
   timeout: "1 minute",
 })((it) => {
@@ -236,6 +255,24 @@ layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, fakeTrackerPlugin, cod
         request: { ask: { about: "Change 53 (branch-53 → main)", doubt: "Merges acme/app#51 and acme/app#52 too" } },
         text: "Merged",
       });
+    }),
+  );
+
+  it.effect("tells an approver whether the project has the repository checked out that something is done in", () =>
+    Effect.gen(function* () {
+      pulls.set(54, aPull(54));
+      const { id } = yield* working({ branch: "main", lines: [ofTools("write", "ask")] });
+      const no = { _tag: "Declined" } as const;
+      places.length = 0;
+      yield* useAnd({ id }, "pulls__merge", { pull: "#54" }, no);
+      yield* ask(id, "pulls__watch", { pull: "#54", note: "Fix what fails" });
+      yield* useAnd({ id }, "pulls__merge", { pull: "#54" }, no);
+      yield* useAnd({ id }, "pulls__merge", { pull: "tide/app#54" }, no);
+      yield* useAnd({ id }, "pulls__comment", { pull: "tide/app#54", text: "Look" }, no);
+
+      const another = { name: "tide/app", number: 54, isOfProject: false, isOfThread: false, others: ["acme/app"] };
+      const own = { name: "acme/app", number: 54, isOfProject: true, isOfThread: false, others: [] };
+      expect(places).toEqual([own, { ...own, isOfThread: true }, another, another]);
     }),
   );
 

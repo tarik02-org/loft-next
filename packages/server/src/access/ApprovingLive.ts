@@ -144,6 +144,7 @@ export const makeApproving = Effect.fn("makeApproving")(function* () {
 
   const decideInApproving: Approving["Service"]["decide"] = Effect.fn("Approving.decide")(function* ({
     forwards = [],
+    repository: looksUp = Effect.undefined,
     ...one
   }) {
     if (approvers.size === 0) {
@@ -193,9 +194,14 @@ export const makeApproving = Effect.fn("makeApproving")(function* () {
       Object.assign({ action: forApprover(action) }, about === null ? {} : { about }),
     );
     const steps = [...standing.map(({ word }) => word), ...back.steps];
-    const decided = yield* Effect.suspend(() =>
-      decide({ ...one, action: forApprover(one.action), steps, unanswered }),
-    ).pipe(orAsk(plugin));
+    const decided = yield* looksUp.pipe(
+      Effect.flatMap((repository) =>
+        decide({ ...one, action: forApprover(one.action), repository, steps, unanswered }),
+      ),
+      // Without it, the approver could take it for another one.
+      Effect.catchTag("ToolFailure", () => Effect.succeed(ASK)),
+      orAsk(plugin),
+    );
     if (decided._tag === "Ask") {
       return { name: title, approval: decided, by: undefined, standing: undefined };
     }

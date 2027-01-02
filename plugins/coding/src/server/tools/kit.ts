@@ -7,7 +7,7 @@ import * as Iso from "@loft/utils/Iso";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { ItemList, commentsOf, isFor, isOver, itemKey } from "../../contract/Forge.ts";
+import { ItemList, commentsOf, isFor, isOver, isSameRepository, itemKey } from "../../contract/Forge.ts";
 import type {
   Ability,
   AccountId,
@@ -168,10 +168,39 @@ export const makeKit = Effect.fn("makeKit")(function* () {
     return (yield* links.ofThread(threadId)).find((one) => keyOf(one.ref) === keyOf(ref));
   });
 
+  /** Where it is done, for an approver. The key of a project in a tracker is a part of each of its names. */
+  const whereIs = Effect.fnUntraced(function* (goal: Effect.Effect<ItemRef, ForgeProblem, Caller>) {
+    const caller = yield* Caller;
+    const repository = Effect.gen(function* () {
+      const ref = yield* goal;
+      const { accountId, repository: name, kind, number } = ref;
+      if (!name.includes("/")) {
+        return undefined;
+      }
+      const address = (yield* accounts.list).find(({ id }) => id === accountId)?.address;
+      const here = yield* links.checkouts(caller.projectId);
+      const isOfProject = here.some((one) => one.address === address && isSameRepository(one.repository, name));
+      const others = here.map((one) => one.repository).filter((one) => !isSameRepository(one, name));
+      const numbered = (yield* links.ofThread(caller.threadId)).filter(
+        (one) => one.ref.kind === kind && one.ref.number === number,
+      );
+      const isOfThread =
+        (isOfProject || here.length === 0) && numbered.length === 1 && (yield* linkOf(ref)) !== undefined;
+      return { name, number, isOfProject, isOfThread, others: [...new Set(others)].toSorted() };
+    });
+    return {
+      repository: repository.pipe(
+        Effect.provideService(Caller, caller),
+        Effect.catchTag("ForgeProblem", Tool.toFailure),
+      ),
+    };
+  });
+
   return {
     accounts,
     links,
     linkOf,
+    whereIs,
     using,
     reading,
     meet,
@@ -180,12 +209,16 @@ export const makeKit = Effect.fn("makeKit")(function* () {
     meant,
     naming,
     named,
-    /** What the person is shown of the pictures that go into an item. */
-    showsIn: (
+    /** What is known of a text, and of the pictures with it, that go into an item. */
+    showsIn: Effect.fnUntraced(function* (
       kind: ItemRef["kind"],
       { name, account, ...wanted }: InItem & { readonly texts: ReadonlyArray<string | undefined> },
       { callId }: Pick<PluginTool.Asking, "callId">,
-    ) => picturing.shows(wanted, { goal: meant.item(name, kind, account), called: named }, callId),
+    ) {
+      const goal = meant.item(name, kind, account);
+      const pictures = yield* picturing.shows(wanted, { goal, called: named }, callId);
+      return { ...pictures, ...(yield* whereIs(goal)) };
+    }),
     /** Whether it goes through a workflow. */
     isTracked: Effect.fnUntraced(function* ({ accountId }: Pick<ItemRef, "accountId">) {
       const account = (yield* accounts.list).find(({ id }) => id === accountId);
