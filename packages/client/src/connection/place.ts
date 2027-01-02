@@ -8,6 +8,7 @@ import type * as KeyValueStore from "effect/persistence/KeyValueStore";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import type * as Socket from "effect/socket/Socket";
+import type * as Stream from "effect/Stream";
 
 /** It broke off before there was an answer. */
 export class ConnectionLost extends Schema.TaggedError<ConnectionLost>()("ConnectionLost", {}) {}
@@ -30,6 +31,34 @@ export interface PickedFile extends SentFile {
   readonly at?: FolderAt;
   /** Has agents read it there, if they do not yet. Answers with where it really is, or with nothing if that cannot be. */
   readonly give?: Effect.Effect<string | undefined>;
+}
+
+/** Why nothing can be heard now, in words for the person. */
+export class NoMicrophone extends Schema.TaggedError<NoMicrophone>()("NoMicrophone", { message: Schema.String }) {}
+
+/** A microphone that is on. */
+export interface Listening {
+  /** Such as `audio/webm;codecs=opus`. */
+  readonly mimeType: string;
+  /** What was recorded, one after the other. It ends once `stop` is called, or the microphone is gone. */
+  readonly parts: Stream.Stream<Uint8Array>;
+  readonly stop: Effect.Effect<void>;
+  /** How loud it is at this moment, from 0 to 1. */
+  readonly loudness: () => number;
+}
+
+/** What an app needs so that somebody can speak in place of typing. */
+export interface Voice {
+  /** Asks the person for leave if need be. The microphone is let go of as the scope closes. */
+  readonly listen: Effect.Effect<Listening, NoMicrophone, Scope.Scope>;
+  readonly fileOf: (
+    parts: ReadonlyArray<Uint8Array>,
+    about: { readonly name: string; readonly type: string; readonly at: number },
+  ) => PickedFile;
+  /** Whether no other page of this device has this name, until the scope closes. */
+  readonly alone: (name: string) => Effect.Effect<boolean, never, Scope.Scope>;
+  /** Where recordings are until their text is there. It may fail, as `kept`. */
+  readonly recordings: Layer.Layer<KeyValueStore.KeyValueStore, KeyValueStore.KeyValueStoreError>;
 }
 
 /** A picture as it is here, before the server has it. */
@@ -122,6 +151,7 @@ export interface Place {
   readonly kept: Layer.Layer<KeyValueStore.KeyValueStore, KeyValueStore.KeyValueStoreError>;
   /** Nothing for what is no picture. */
   readonly previewOf: (file: PickedFile) => Preview | undefined;
+  readonly voice: Voice;
   readonly passkeys: {
     readonly ask: (challenged: Challenged) => Effect.Effect<PasskeyAnswer, NoPasskey>;
     /** Of those that are `known`, none is on this device twice. */

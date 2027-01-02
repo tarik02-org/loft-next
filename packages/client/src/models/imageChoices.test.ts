@@ -1,6 +1,6 @@
 import type { ImageModel } from "@loft/domain/imageModels";
 import { ModelId } from "@loft/domain/Model";
-import { layersOf, NO_IMAGES, resolve } from "@loft/domain/Settings";
+import { layersOf, NOTHING, resolve } from "@loft/domain/Settings";
 import type { Settings } from "@loft/domain/Settings";
 import { expect, it } from "vite-plus/test";
 
@@ -30,7 +30,7 @@ it("says what is taken where nobody has chosen, before all that can be", () => {
 });
 
 it("has no default where a wider place has chosen", () => {
-  expect(names({ imageModel: NO_IMAGES }, true)).not.toContain("Default: gpt-image-2.6 from own");
+  expect(names({ imageModel: NOTHING }, true)).not.toContain("Default: gpt-image-2.6 from own");
 });
 
 it("keeps what was chosen in the list while it cannot be used", () => {

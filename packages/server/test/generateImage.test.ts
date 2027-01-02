@@ -1,6 +1,6 @@
 // @module-tag database
 import { ModelId } from "@loft/domain/Model";
-import { NO_IMAGES } from "@loft/domain/Settings";
+import { NOTHING } from "@loft/domain/Settings";
 import type * as Thread from "@loft/domain/Thread";
 import { waitForSome, waitUntil } from "@loft/domain/testing/waiting";
 import * as Deferred from "effect/Deferred";
@@ -80,7 +80,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const refused = yield* named("fox-image-3");
       expect(refused).toContain("no image model “fox-image-3”");
       expect(refused).toContain(model);
-      yield* saveSettings({ imageModel: NO_IMAGES });
+      yield* saveSettings({ imageModel: NOTHING });
       expect(yield* named(model)).not.toContain("3×2");
       yield* saveSettings({});
       expect([apis.asked.length, other.apis.asked.length]).toEqual([0, 2]);
@@ -137,7 +137,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const before = yield* isThere;
       const { name } = yield* drawing;
       const now = yield* isThere;
-      yield* saveSettings({ imageModel: NO_IMAGES });
+      yield* saveSettings({ imageModel: NOTHING });
       const off = yield* isThere;
       yield* saveSettings({ providers: { [name]: false } });
       const without = yield* isThere;

@@ -68,6 +68,7 @@ const signedIn = (request: HttpClientRequest.HttpClientRequest, protocol: Protoc
       case "openai-responses":
       case "openai-completions":
       case "openai-images":
+      case "openai-transcriptions":
       case null:
         return HttpClientRequest.bearerToken(request, key);
     }

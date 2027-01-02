@@ -12,6 +12,7 @@ import * as Schema from "effect/Schema";
 import { here } from "#/connection/place.ts";
 import { setStarting, startingHere } from "#/drafts/starting.ts";
 import { MESSAGE, THREAD, threadDraft } from "#/drafts/threadDrafts.ts";
+import { writeOn } from "#/drafts/writeBack.ts";
 import { MessageDraft, withWritten } from "#/message/drafts.ts";
 import { firstWords } from "#/message/firstWords.ts";
 import { changeMessage } from "#/message/messageDraft.ts";
@@ -68,16 +69,19 @@ export const startLeft = (
 
 const startAgain =
   (store: ListedStore, start: Parameters<typeof startLeft>[1]) =>
-  ({ id, newId, wanted, left }: Unstarted) =>
-    Effect.gen(function* () {
+  ({ id, newId, wanted, left }: Unstarted) => {
+    const own = () => {
+      const at = "projectId" in wanted.place ? wanted.place.projectId : wanted.place.parentId;
+      return { store: threadDraft(store, id, { at, isBeside: false }), name: MESSAGE };
+    };
+    return Effect.gen(function* () {
       setStarting(id, { title: firstWords(left), isStarted: false });
-      yield* start({ ...wanted, newId });
+      const thread = yield* start({ ...wanted, newId });
+      writeOn(own(), thread);
       store.set(placeOf(THREAD, id), undefined);
     }).pipe(
       onFailed(() => {
-        const at = "projectId" in wanted.place ? wanted.place.projectId : wanted.place.parentId;
-        const draft = threadDraft(store, id, { at, isBeside: false });
-        changeMessage({ store: draft, name: MESSAGE }, (since) => withWritten(left, since));
+        changeMessage(own(), (since) => withWritten(left, since));
       }),
       Effect.ensuring(
         Effect.sync(() => {
@@ -87,6 +91,7 @@ const startAgain =
       onEnded(forget(newId)),
       orTell("Couldn't start the thread"),
     );
+  };
 
 /** For when somebody signs out. */
 export const forgetUnstarted: Effect.Effect<void> = Effect.gen(function* () {

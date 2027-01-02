@@ -26,6 +26,7 @@ import { SearchRpcs } from "./SearchRpcs.ts";
 import { SecretRpcs } from "./SecretRpcs.ts";
 import { SettingsRpcs } from "./SettingsRpcs.ts";
 import { SkillRpcs } from "./SkillRpcs.ts";
+import { SpeechRpcs } from "./SpeechRpcs.ts";
 import { StorageRpcs } from "./StorageRpcs.ts";
 import { SubscriptionRpcs } from "./SubscriptionRpcs.ts";
 import { TerminalRpcs } from "./TerminalRpcs.ts";
@@ -73,6 +74,7 @@ const groups = [
   SecretRpcs,
   SettingsRpcs,
   SkillRpcs,
+  SpeechRpcs,
   StorageRpcs,
   SubscriptionRpcs,
   TerminalRpcs,

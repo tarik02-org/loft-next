@@ -1,0 +1,20 @@
+{
+  "name": "@loft/plugin-speech",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./server/plugin": "./src/server/plugin.ts"
+  },
+  "dependencies": {
+    "@loft/domain": "workspace:^",
+    "@loft/plugin": "workspace:^",
+    "@loft/utils": "workspace:^",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@loft/engine": "workspace:^"
+  }
+}

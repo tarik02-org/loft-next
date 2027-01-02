@@ -41,6 +41,8 @@ interface Place {
 
 const problem = (detail: string) => new RepositoryProblem({ detail });
 
+const keyOf = ({ environmentId, path }: Pick<CheckoutThere, "environmentId" | "path">) => `${environmentId} ${path}`;
+
 export const makeRepositories = Effect.fn("makeRepositories")(function* () {
   const catalog = yield* Catalog;
   const checkouts = yield* CheckoutStore;
@@ -108,7 +110,7 @@ export const makeRepositories = Effect.fn("makeRepositories")(function* () {
   const lastHeads = new Map<string, Head>();
   const heads = yield* Cache.makeWith(
     Effect.fnUntraced(function* ({ id, path }: { readonly id: EnvironmentId; readonly path: string }) {
-      const key = `${id} ${path}`;
+      const key = keyOf({ environmentId: id, path });
       const asked = Effect.gen(function* () {
         const place = { environment: yield* catalog.environment(id), path };
         const [status, log] = yield* Effect.all(
@@ -166,6 +168,10 @@ export const makeRepositories = Effect.fn("makeRepositories")(function* () {
       Cache.get(heads, { id: environmentId, path }),
   );
 
+  const lastHead = Effect.fnUntraced(function* (checkout: Pick<CheckoutThere, "environmentId" | "path">) {
+    return yield* Effect.sync(() => lastHeads.get(keyOf(checkout)));
+  });
+
   const run: Repositories["Service"]["run"] = Effect.fn("Repositories.run")(function* (id, argv, options) {
     return yield* print(yield* placeOf(id), argv, options);
   });
@@ -190,6 +196,7 @@ export const makeRepositories = Effect.fn("makeRepositories")(function* () {
     remotes,
     branch,
     head,
+    lastHead,
     notice,
     noticed,
     run,

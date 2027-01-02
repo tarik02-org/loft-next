@@ -9,6 +9,7 @@ import { renderMention } from "@loft/domain/Mention";
 import { ProjectId } from "@loft/domain/Project";
 import { waitUntil } from "@loft/domain/testing/waiting";
 import { fragmentId } from "@loft/domain/Reference";
+import type { Fragment } from "@loft/domain/Reference";
 import { ThreadId } from "@loft/domain/Thread";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -57,6 +58,11 @@ const [mine, below, secret] = await forFile(
     ];
   }),
 );
+
+const FIRST_WORDS = { path: "/text", start: 0, end: 5, position: 1 };
+/** A place as a message quotes it. */
+const quote = (place: Fragment) =>
+  renderMention({ kind: "message", id: fragmentId(place), label: "words", comment: "" });
 
 /** What is answered to one request, as a script reads it. */
 const ask = Effect.fnUntraced(function* (headers: Record<string, string>, tag: string, payload: unknown = null) {
@@ -530,11 +536,13 @@ it.live("sends text and nothing beside it, and starts threads only in projects t
       "can send text, and nothing beside",
     );
     // Neither what it could not read, nor anything else: who hands words on speaks for them.
-    const place = { path: "/text", start: 0, end: 5, position: 1 };
-    for (const threadId of [secret.id, mine.id]) {
-      const forwarded = yield* send({ forwards: [fragmentId({ threadId, ...place })] });
-      expect(forwarded).toContain("can send text, and nothing beside");
-    }
+    const quoting = [secret.id, below.id].map((threadId) => quote({ ...FIRST_WORDS, threadId })).join("\n");
+    const notes = yield* thread(harbour, "Notes");
+    yield* rpcs["threads.send"]({ threadId: notes.id, message: message(quoting) });
+    const sent = yield* Effect.map(owner["threads.turns"]({ threadId: notes.id, before: 1000 }), ({ turns }) =>
+      turns.flatMap(({ items }) => items).find(({ content }) => content._tag === "User" && content.text === quoting),
+    ).pipe(waitUntil("the message of the access", (item) => item !== undefined));
+    expect(sent.content).not.toHaveProperty("citations");
     const begun = yield* rpcs["threads.start"]({
       place: { projectId: mine.projectId },
       model: ModelId.make("demo/echo"),
@@ -569,7 +577,7 @@ const forward = (from: ThreadId, position: number, to: ThreadId) =>
       place: { _tag: "Text", position },
       path: "/text",
     });
-    yield* owner["threads.send"]({ threadId: to, message: { ...message(""), forwards: [fragmentId(said)] } });
+    yield* owner["threads.send"]({ threadId: to, message: message(quote(said)) });
     return (yield* quotingIn(to)).position;
   });
 

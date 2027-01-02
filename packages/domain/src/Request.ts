@@ -500,7 +500,7 @@ const isSameDetail = (one: string, other: string): boolean => {
 };
 /** All that the person was shown of it but its detail. */
 const shownOf = ({
-  action: { detail: _detail, ...action },
+  action: { detail: _detail, toApprover: _toApprover, ...action },
   asked: _asked,
   ...shown
 }: Extract<Ask, { readonly _tag: "Approval" }>) => ({ ...shown, action });

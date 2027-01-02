@@ -81,3 +81,30 @@ it("keeps what was said of an answer that a person stopped, and nothing of an em
   expect(buffer.finish(true)).toEqual([{ uuid: "2", content: said("Once", { stopped: true }) }]);
   expect(buffer.line(line("3", "c", [text("")], true))).toEqual([]);
 });
+
+it("has a progress update as words of the agent once its call has come, and as a thought until then", () => {
+  const buffer = makeAnswerBuffer();
+  buffer.line(line("1", "a", [thinking("Hm.")]));
+  buffer.line(line("2", "a", [thinking("I look.")]));
+  expect(buffer.partial()).toEqual(said("", { thinking: "Hm.I look." }));
+  expect(buffer.line(line("3", "a", [call("c1")]))).toMatchObject([
+    { uuid: "3", content: { text: "I look.", thinking: "Hm." } },
+  ]);
+});
+
+/** Thinking that nobody may read. */
+const HIDDEN: Block = { type: "other" };
+const saying = (id: string): Block => ({ type: "tool_use", id, name: "mcp__loft__say", input: { text: "I look." } });
+
+it.each([
+  ["after a thought that came empty", [thinking(""), thinking("I look."), call("c1")], "I look.", ""],
+  ["beside text", [text("On"), text("e."), thinking("Hm."), thinking("Two."), call("c1")], "One.\n\nTwo.", "Hm."],
+  ["not in a block alone", [thinking("I look."), call("c1")], "", "I look."],
+  ["not in one behind text", [thinking("Hm."), text("One."), thinking("Two."), call("c1")], "One.", "Hm.Two."],
+  ["not in one behind which more is thought", [thinking("Hm."), thinking("Two."), HIDDEN, call("c1")], "", "Hm.Two."],
+  ["not where the agent says it itself", [thinking("Hm."), thinking("I look."), saying("c1")], "", "Hm.I look."],
+])("finds a progress update %s", (_, blocks, words, thoughts) => {
+  expect(makeAnswerBuffer().line(line("1", "a", blocks))).toMatchObject([
+    { content: { text: words, thinking: thoughts } },
+  ]);
+});

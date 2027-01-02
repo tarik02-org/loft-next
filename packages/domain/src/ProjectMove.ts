@@ -19,7 +19,7 @@ import { TemplateId } from "./TemplateId.ts";
 import { levelIn } from "./Instance.ts";
 import * as JsonText from "@loft/utils/JsonText";
 import type { Instance } from "./Instance.ts";
-import { byName, Failover, ImageMaker, repositoriesIn, Source, Unanswered } from "./Settings.ts";
+import { byName, Failover, ModelForOne, repositoriesIn, Source, Unanswered } from "./Settings.ts";
 import type { Resolved, Said, Settings } from "./Settings.ts";
 import { ZoneId } from "./Zone.ts";
 
@@ -41,7 +41,9 @@ export const Fact = Schema.Union([
   said("speed", alone, Speed),
   said("subagentModel", alone, Chosen),
   said("smallModel", alone, Chosen),
-  said("imageModel", alone, ImageMaker),
+  said("imageModel", alone, ModelForOne),
+  said("speechModel", alone, ModelForOne),
+  said("speechInstructions", alone, Schema.String),
   said("failover", Schema.Literal("profiles"), Failover.fields.profiles.schema),
   said("failover", Schema.Literal("allowHarnessSwitch"), Failover.fields.allowHarnessSwitch.schema),
   said("failover", Schema.Literal("maxFailoversPerTurn"), Failover.fields.maxFailoversPerTurn.schema),
@@ -154,6 +156,8 @@ export function factsOf(
     subagentModel: one("subagentModel", settings.subagentModel),
     smallModel: one("smallModel", settings.smallModel),
     imageModel: one("imageModel", settings.imageModel),
+    speechModel: one("speechModel", settings.speechModel),
+    speechInstructions: each("speechInstructions", settings.speechInstructions),
     failover: [
       ...field("failover", "profiles", settings.failoverFrom.profiles),
       ...field("failover", "allowHarnessSwitch", settings.failoverFrom.allowHarnessSwitch),

@@ -110,7 +110,7 @@ export const makeChannels = Effect.fn("makeChannels")(function* () {
         `;
       }
       const tieIds = moved.map((one) => one.id);
-      const ofThese = sql`tie_id = ANY(${tieIds}::text[]::uuid[])`;
+      const ofThese = sql`tie_id = ANY(${tieIds}::uuid[])`;
 
       const marked = yield* sql`SELECT DISTINCT message_id AS id FROM plugin_chat.marks WHERE ${ofThese}`.pipe(asIds);
       yield* sql`

@@ -15,6 +15,7 @@ import { memoize } from "effect/Function";
 import * as Effect from "effect/Effect";
 
 import { ImageModels } from "../images/ImageModels.ts";
+import { SpeechModels } from "../speech/SpeechModels.ts";
 import { loftVersion } from "../site/version.ts";
 import { PluginRegistry } from "../registry/PluginRegistry.ts";
 import { calledAs } from "./Plugins.ts";
@@ -49,6 +50,7 @@ export const makeAgentOpenings = Effect.fnUntraced(function* (
   versionOf: (id: PluginId) => string | undefined,
 ) {
   const imageModels = yield* ImageModels;
+  const speechModels = yield* SpeechModels;
   const loft = yield* Effect.orDie(loftVersion);
   const registry = yield* PluginRegistry;
 
@@ -122,13 +124,21 @@ export const makeAgentOpenings = Effect.fnUntraced(function* (
         const counted = whileRunning(by.id, {
           refused: new NotMade({ detail: `${by.name} is being turned off` }),
           cut: new NotMade({
-            detail: `${by.name} was turned off before an answer came. The provider may count the image all the same`,
+            detail: `${by.name} was turned off before an answer came. The provider may count it all the same`,
           }),
         });
-        return imageModels.register({
-          ...generator,
-          make: (wanted) => counted("images", generator.make(wanted)),
-        });
+        switch (generator.makes) {
+          case "image":
+            return imageModels.register({
+              ...generator,
+              make: (wanted) => counted("images", generator.make(wanted)),
+            });
+          case "transcript":
+            return speechModels.register({
+              ...generator,
+              make: (wanted) => counted("speech", generator.make(wanted)),
+            });
+        }
       },
     }),
     Context.add(Versions, {

@@ -2,7 +2,7 @@
 import { EngineId } from "@loft/domain/Engine";
 import { mentionHref } from "@loft/domain/Mention";
 import type { ModelId } from "@loft/domain/Model";
-import { NO_IMAGES } from "@loft/domain/Settings";
+import { NOTHING } from "@loft/domain/Settings";
 import type { Settings } from "@loft/domain/Settings";
 import type * as Thread from "@loft/domain/Thread";
 import * as Clock from "effect/Clock";
@@ -130,7 +130,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const both = yield* ask("start_options", { model: word });
       expect(both.text).toContain(`claude-${word}-large: Pi`);
       expect(both.text).toContain(model(`${word}-image-2`));
-      yield* saveSettings({ imageModel: NO_IMAGES });
+      yield* saveSettings({ imageModel: NOTHING });
       expect((yield* ask("start_options", {})).text).not.toContain("mages");
       expect((yield* ask("start_options", { model: `${word}-image-1` })).isError).toBe(true);
       yield* saveSettings({});

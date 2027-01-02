@@ -143,9 +143,11 @@ const Empty = inDock(function Empty({ dock }: { readonly dock: Arrangement }) {
         <HomeBeside
           id={id}
           project={project}
-          onStarted={(thread) => {
-            showThread(dock, thread.id);
-          }}
+          onStarted={(thread) =>
+            Effect.sync(() => {
+              showThread(dock, thread.id);
+            })
+          }
         />
       </div>
     </InDock>

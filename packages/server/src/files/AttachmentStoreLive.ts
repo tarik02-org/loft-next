@@ -85,7 +85,7 @@ export const makeAttachmentStore = Effect.fn("makeAttachmentStore")(function* ()
     Effect.map(attachments(sql`a.id = ${uuid(id)}`), ([attachment]) => attachment),
   );
   const some = Effect.fn("AttachmentStore.some")((ids: ReadonlyArray<AttachmentId>) =>
-    attachments(sql`a.id = ANY(${uuids(ids)}::text[]::uuid[])`),
+    attachments(sql`a.id = ANY(${uuids(ids)}::uuid[])`),
   );
   const ofProject = Effect.fn("AttachmentStore.ofProject")((id: ProjectId) => attachments(isIn(id)));
 
@@ -192,6 +192,10 @@ export const makeAttachmentStore = Effect.fn("makeAttachmentStore")(function* ()
     yield* sql`DELETE FROM attachments WHERE project_id = ${uuid(id)}`;
   }, sql.withTransaction);
 
+  const removeOne = Effect.fn("AttachmentStore.removeOne")(function* (id: AttachmentId) {
+    yield* sql`DELETE FROM attachments WHERE id = ${uuid(id)} AND project_id IS NULL`;
+  });
+
   const removeUnsent: AttachmentStore["Service"]["removeUnsent"] = Effect.fn("AttachmentStore.removeUnsent")(
     function* (after) {
       yield* sql`
@@ -234,6 +238,7 @@ export const makeAttachmentStore = Effect.fn("makeAttachmentStore")(function* ()
     setCopied,
     claim,
     removeOf,
+    removeOne,
     removeUnsent,
     emptyOld,
   });

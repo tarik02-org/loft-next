@@ -28,6 +28,7 @@
     "./Choice": "./src/base/Choice.tsx",
     "./Collapsible": "./src/motion/Collapsible.tsx",
     "./ComposerControl": "./src/base/ComposerControl.tsx",
+    "./DictationBar": "./src/base/DictationBar.tsx",
     "./copying": "./src/base/copying.ts",
     "./ContextMenu": "./src/base/ContextMenu.tsx",
     "./diagramOf": "./src/text/diagramOf.ts",

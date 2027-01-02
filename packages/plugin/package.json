@@ -110,6 +110,7 @@
     "./Proof": "./src/Proof.ts",
     "./Self": "./src/Self.ts",
     "./statuses": "./src/statuses.ts",
+    "./server/paidOnce": "./src/server/paidOnce.ts",
     "./server/Asker": "./src/server/Asker.ts",
     "./server/Balancers": "./src/server/Balancers.ts",
     "./server/Belongings": "./src/server/Belongings.ts",

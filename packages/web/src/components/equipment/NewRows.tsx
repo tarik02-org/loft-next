@@ -1,10 +1,11 @@
 import type { KnownEnvironment } from "@loft/client/equipment/environments";
 import { machineState } from "@loft/client/equipment/machines";
 import type { Template } from "@loft/domain/Template";
-import { Button } from "@loft/ui/button";
+import { buttonVariants } from "@loft/ui/button";
+import { SearchRow } from "@loft/ui/SearchList";
 import { Spinner } from "@loft/ui/spinner";
-import { STEP } from "@loft/ui/stepAlong";
 import { cn } from "@loft/ui/utils";
+import * as SearchWords from "@loft/utils/SearchWords";
 import { CheckIcon } from "lucide-react";
 import { Fragment } from "react";
 
@@ -49,23 +50,52 @@ const toldOf = (making: Making): Told => {
 };
 
 /** It comes below the row that was pressed, which may be the last in sight. */
-const bringIntoSight = (button: HTMLElement | null) => {
-  button?.scrollIntoView({ block: "nearest" });
+const bringIntoSight = (row: HTMLElement | null) => {
+  row?.scrollIntoView({ block: "nearest" });
 };
 
-interface NewRowsProps {
+export interface FreshEnvironments {
   readonly templates: ReadonlyArray<Template>;
   readonly makingOf: (template: Template) => Making | undefined;
   readonly onMake: (template: Template, anyway?: boolean) => void;
   readonly onWay: (way: NewWay) => void;
-  /** Whether there is nothing above it. */
-  readonly isAlone: boolean;
+}
+
+const TITLE = "New environment";
+
+const rowOfTemplate = ({ id }: Template) => `template ${id}`;
+const rowPastLimit = ({ id }: Template) => `past limit ${id}`;
+const rowOfWay = (way: NewWay) => `way ${way}`;
+const mayPass = (making: Making | undefined) => making?._tag === "Failed" && making.mayPass;
+
+/** What a search finds of them, and the rows that it has. */
+export function foundNew({ templates, makingOf }: FreshEnvironments, words: ReadonlyArray<string>) {
+  const found = templates.filter(({ name }) => SearchWords.areIn(name, words));
+  const ways = WAYS.filter((way) => SearchWords.areIn(`${TITLE} ${NEW_WAYS[way].title}`, words));
+  return {
+    templates: found,
+    ways,
+    rows: [
+      ...found.flatMap((one) =>
+        mayPass(makingOf(one)) ? [rowOfTemplate(one), rowPastLimit(one)] : [rowOfTemplate(one)],
+      ),
+      ...ways.map(rowOfWay),
+    ],
+  };
+}
+
+interface NewRowsProps extends FreshEnvironments {
+  readonly ways: ReadonlyArray<NewWay>;
 }
 
 /** All that a new environment can be: a press on a template makes a sandbox there and then, and its row says so. */
-export function NewRows({ templates, makingOf, onMake, onWay, isAlone }: NewRowsProps) {
+export function NewRows({ templates, ways, makingOf, onMake, onWay }: NewRowsProps) {
+  if (templates.length + ways.length === 0) {
+    return null;
+  }
+
   return (
-    <PickerGroup title="New" isAlone={isAlone}>
+    <PickerGroup title={TITLE}>
       {templates.map((template) => {
         const making = makingOf(template);
         const told = making === undefined ? undefined : toldOf(making);
@@ -73,11 +103,10 @@ export function NewRows({ templates, makingOf, onMake, onWay, isAlone }: NewRows
         const isTaken = making !== undefined && making._tag !== "Failed";
         return (
           <Fragment key={template.id}>
-            <button
-              {...STEP}
-              type="button"
+            <SearchRow
+              value={rowOfTemplate(template)}
               aria-disabled={isTaken}
-              className={cn(ROW, "w-full flex-wrap gap-y-0", isTaken && "cursor-default hover:bg-transparent")}
+              className={cn(ROW, "flex-wrap gap-y-0", isTaken && "cursor-default")}
               onClick={() => {
                 if (!isTaken) {
                   onMake(template);
@@ -104,39 +133,39 @@ export function NewRows({ templates, makingOf, onMake, onWay, isAlone }: NewRows
                   {told.says}
                 </span>
               )}
-            </button>
-            {making?._tag === "Failed" && making.mayPass && (
-              <Button
+            </SearchRow>
+            {mayPass(making) && (
+              <SearchRow
                 ref={bringIntoSight}
-                {...STEP}
-                size="xs"
-                variant="outline"
-                className="ms-8 mb-1.5 max-md:ms-9 pointer-coarse:h-10"
+                value={rowPastLimit(template)}
+                className={cn(
+                  buttonVariants({ size: "xs", variant: "outline" }),
+                  "ms-8 mb-1.5 data-highlighted:bg-accent max-md:ms-9 pointer-coarse:h-10",
+                )}
                 onClick={() => {
                   onMake(template, true);
                 }}
               >
                 {CREATE}
-              </Button>
+              </SearchRow>
             )}
           </Fragment>
         );
       })}
-      {WAYS.map((way) => {
+      {ways.map((way) => {
         const { title, icon: Icon } = NEW_WAYS[way];
         return (
-          <button
+          <SearchRow
             key={way}
-            {...STEP}
-            type="button"
-            className={cn(ROW, "w-full")}
+            value={rowOfWay(way)}
+            className={ROW}
             onClick={() => {
               onWay(way);
             }}
           >
             <Icon aria-hidden className="size-4 shrink-0 text-icon-muted" />
             {title}
-          </button>
+          </SearchRow>
         );
       })}
     </PickerGroup>

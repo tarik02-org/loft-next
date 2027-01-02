@@ -2,7 +2,8 @@ import { Tip } from "#/base/Tip.tsx";
 import { cn } from "#/base/utils.ts";
 import { ArrowUpIcon, PlayIcon, SquareIcon } from "lucide-react";
 
-const ROUND =
+/** The one button of a field that does what it is for. */
+export const ROUND =
   "flex size-8 shrink-0 items-center justify-center rounded-full shadow-xs outline-none transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none";
 
 export interface GoingOn {

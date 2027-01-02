@@ -44,7 +44,7 @@ export const makeRestOnSettle = Effect.fn("makeRestOnSettle")(function* (
       WHERE m.state = 'hot' AND m.wanted = 'hot'
         AND NOT EXISTS (SELECT 1 FROM terminals c WHERE c.environment_id = m.environment_id AND c.state = 'running')
       GROUP BY m.environment_id, m.last_active_at
-      HAVING bool_or(p.id = ANY(${uuids(ids)}::text[]::uuid[])
+      HAVING bool_or(p.id = ANY(${uuids(ids)}::uuid[])
         AND (done.ended IS NULL OR done.ended >= ${millisOf(sql, "m.since")}))
         AND bool_and(p.settled IS TRUE OR done.id IS NOT NULL OR t.parent_id IS NOT NULL OR t.closed_at IS NOT NULL)
         AND bool_and(t.state IS DISTINCT FROM 'running' AND t.queued_at IS NULL)

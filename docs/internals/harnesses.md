@@ -37,7 +37,7 @@ A session closes after five quiet minutes, but not while the provider still keep
 A harness places a message after the calls of a step. It would then have to wait for the slowest of them. So a call that may take long is **left**: the agent is told right away that it continues as `call-1`, and reads the message with its next step. The result arrives later as an `Outcome`, which wakes the agent if it rests.
 
 - **Only a person's message** does this at once, and what an agent tells its own subagent. Events, reports and other agents wait for up to two minutes.
-- **The agent answers at once.** Behind what a person writes in the middle of a turn, `delivery.ts` asks for a sentence or two with the tool `say` before the work goes on. A message from a chat has no such line, because there only replies arrive. Text that a model writes beside a call isn't enough: Opus 5.6 and Fable 5.2 sometimes return it as thinking, with Claude Agent and with Pi. Like the answer of `finish`, what is said moves out of the call and into the text of the item as it's recorded (`SPOKEN_ARGUMENTS`), so history, search and handoffs have it as the agent's words. Because the item has a call, it's never taken for the answer that ends the turn, and it notifies nobody.
+- **The agent answers at once.** Behind what a person writes in the middle of a turn, `delivery.ts` asks for a sentence or two with the tool `say` before the work goes on. A message from a chat has no such line, because there only replies arrive. Text that a model writes beside a call isn't enough: of some Claude models [only a summary comes](#claude-agent). Like the answer of `finish`, what is said moves out of the call and into the text of the item as it's recorded (`SPOKEN_ARGUMENTS`), so history, search and handoffs have it as the agent's words. Because the item has a call, it's never taken for the answer that ends the turn, and it notifies nobody.
 - **After ten minutes**, every long call is left, even without a message. Otherwise an agent would wait forever for a `tail -f`.
 - **A silent command** is left after ten minutes without output. It may be waiting for a password, so the agent is told what it printed last. Loft never ends it for silence alone, because a build can be silent, too. An agent says of a server or a watcher that it is meant to be silent: with `silent: true` as it starts it, or with `left_call` afterwards. Then it is only told if the command waits for what a person types.
 - **A message to its parent** can wait for the very answer a subagent is giving. `finish` ignores that wait, not those for other threads.
@@ -67,11 +67,22 @@ The server can be killed at any point. What the next one does:
 | It stopped                              | Then                                                                 |
 | --------------------------------------- | -------------------------------------------------------------------- |
 | before a message was submitted          | it is in the inbox, and is submitted                                 |
-| while a model answered                  | the harness asks again, or a `Restart` message tells the agent       |
+| while a model answered                  | a `Restart` message asks the agent to go on, [once](#once)           |
 | while a `resumable` call ran            | the call runs again under its ID. A command is found in its terminal |
 | while another call ran                  | the agent is told that nobody knows how far it got                   |
 | between the harness's record and Loft's | the harness tells it again, with the same `nativeId`                 |
 | after the last item                     | the thread becomes idle                                              |
+
+### Once
+
+A request can be what ends the server, and each one costs money. So Loft asks for an answer that was cut off once more and no oftener, and then the thread waits for **Continue**. If a command or an answer came in between, the next crash counts anew. Nobody counts in memory: what the thread has since the last `Restart` says it, so a crash or another server changes nothing.
+
+- **Pi** ends such a run with `isCutOff`. `goesOnFrom` in `history/recording.ts` writes `goesOn` on that failure, and leaves the cut-off text out. `threads/fallingBack.ts` posts the `Restart`.
+- **Other harnesses** go through `agent/recovery.ts`. They may say late that they took a message in. So `agent/delivery.ts` notes each `Restart` before it submits it, and a second server that finds the note gives up.
+- **Stop** counts, also if the server died before it could obey: `agent/leftStops.ts`.
+- What may have run isn't run again. The table above holds for the turn that goes on, too.
+
+### A planned stop
 
 A server that is _told_ to stop does better: it asks each session to `pause`, waits for answers that are being written, and gives the threads to the next one. It also waits for calls that no other server can go on with, such as an edit or a non-repeatable call to a plugin or MCP server. They say `CallNeedsEnd` after permission and before the change. A harness without `pause` has `callsEnd` for these alone. Reads, idempotent calls and those that find their work by call ID can start over without holding up the next server.
 
@@ -89,6 +100,7 @@ An answer that ended with an error or was stopped goes to no model again, so its
 - **It says who it is.** The SDK names itself in every request, and Loft adds its own name. Nothing pretends to be another program.
 - **Its record** is stored line by line in `plugin_claude.entries`. A program can end at any time while it rests, and the next one gets the lines back, exactly as it wrote them.
 - **Loft writes some lines itself**, for results that came late. That form isn't public, so the SDK's version is pinned. To take another one, change it in `pnpm-workspace.yaml`, `plugins/claude/program` and `builds.ts`, and run the plugin's tests with the real program.
+- **Notes between calls are words of the agent.** The API sends a summary of them as thinking, and nothing in the block says so ([progress updates](https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates/reference)). But they come behind the thoughts, right before a call. So `answerBuffer.ts` takes the last of two blocks of thinking there for a note, except before `say` and `finish`. A block alone may be either, and stays a thought.
 - **Tools keep a prefix**, `mcp__loft__bash`. Without it, Anthropic takes the requests for those of another app.
 
 A person can also run it as a Claude Code they've signed in to, on a server of theirs. Then the record stays in its folder there, and Loft keeps only the names of the lines. The program tells the model a few facts about its own machine, which can't be turned off. So Loft adds that its tools work elsewhere.

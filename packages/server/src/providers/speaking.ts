@@ -3,6 +3,7 @@ import type { ModelFacts } from "@loft/domain/Model";
 import type { Protocol, Provider } from "@loft/domain/Provider";
 
 import type { Known } from "./known.ts";
+import { writesTranscripts } from "./named.ts";
 
 /** `v1` or `v1beta` at the end of an address. */
 const VERSION = /\/v\d+(?:alpha|beta)?$/;
@@ -18,6 +19,7 @@ export const addressFor = (protocol: Protocol, baseUrl: string): string => {
     case "openai-responses":
     case "openai-completions":
     case "openai-images":
+    case "openai-transcriptions":
       return VERSION.test(baseUrl) ? baseUrl : `${baseUrl}/v1`;
     case "google":
       return baseUrl.endsWith("/v1") || !VERSION.test(baseUrl) ? `${baseUrl.replace(VERSION, "")}/v1beta` : baseUrl;
@@ -50,6 +52,10 @@ export const protocolOf = (
   id: string,
   { spoken, facts, isOfService }: Pick<Known, "spoken" | "isOfService"> & { readonly facts: Pick<ModelFacts, "makes"> },
 ): Protocol => {
+  // Only this way takes them, whatever is said of the provider and whoever made them.
+  if (writesTranscripts(id)) {
+    return "openai-transcriptions";
+  }
   if (!makesImages(facts)) {
     return protocol ?? spoken?.protocol ?? guessProtocol(baseUrl, id);
   }

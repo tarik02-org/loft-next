@@ -13,6 +13,7 @@ A plugin can bring accounts, machines, storage and passwords. Loft takes care of
 | prices and sizes of models          | `Models.add`                       | `plugins/models-dev`    |
 | limits of a plan                    | [`Limits`](#limits)                | `plugins/cpa`           |
 | a way to have a model make images   | [`Generators`](#images)            | `plugins/openai-images` |
+| a way to have speech written down   | [`Generators`](#speech)            | `plugins/speech`        |
 
 ## Equipment
 
@@ -143,6 +144,24 @@ Generators.add({
 - **Say the shape in the prompt too** if the service may ignore the field. Loft looks at what came, and tells the agent where it is something else.
 - **Say what made it** in `model`, if the service tells.
 - **For another way of asking**, add a word to `Protocol` in `domain`.
+
+## Speech
+
+```ts
+Generators.add({
+  makes: "transcript",
+  protocols: ["openai-transcriptions"],
+  make: ({ provider, model, recording, names, instructions, before }) => …, // answers with the text, or fails with `NotMade`
+});
+```
+
+A plugin is asked for models that hear and are spoken to in one of its protocols, and for all of `openai-transcriptions`, which do nothing else. A service with a way of its own, such as ElevenLabs, needs a word in `Protocol` of `domain`, and to be named in `SpeechModelsLive.ts`.
+
+- **Ask once**, as with images.
+- **`names`** may come up, the likeliest first. Pass on as many as the service takes.
+- **`instructions`** are the person's own. They count more than rules of the plugin.
+- **What was said is data.** A model that hears must not answer it.
+- **Nothing of it goes into a log** or an error.
 
 ## Limits
 

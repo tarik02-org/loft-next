@@ -4,6 +4,7 @@ import * as Latch from "effect/Latch";
 import * as Layer from "effect/Layer";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 
+import { NoMicrophone } from "#/connection/place.ts";
 import type { Device, Place } from "#/connection/place.ts";
 
 /** Where the server is in tests, which leads nowhere. */
@@ -46,6 +47,12 @@ export const placeOf = (more: Partial<Place> = {}): Place => ({
   device: makeDevice(),
   kept: KeyValueStore.layerMemory,
   previewOf: () => undefined,
+  voice: {
+    listen: Effect.fail(new NoMicrophone({ message: "There is none" })),
+    fileOf: (parts, { name }) => ({ name, size: parts.reduce((sum, { length }) => sum + length, 0) }),
+    alone: () => Effect.succeed(true),
+    recordings: KeyValueStore.layerMemory,
+  },
   passkeys: {
     ask: () => Effect.die("There is none"),
     make: () => Effect.die("There is none"),

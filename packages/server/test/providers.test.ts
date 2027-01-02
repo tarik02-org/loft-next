@@ -226,6 +226,18 @@ it.live("has no image made to check a provider, also where its model is spoken t
   }),
 );
 
+it.live("has what only writes down speech asked in the way of these, and says no word to it", () =>
+  Effect.gen(function* () {
+    const { apis, providers } = yield* begun();
+    apis.models = ["gpt-transcribe", "gpt-live-transcribe", "tts-1"];
+    yield* providers.save(NAME, input(apis.url, { protocol: "anthropic-messages" }));
+    expect((yield* openedAs(providers, NAME))?.models).toMatchObject([
+      { id: "gpt-transcribe", protocol: "openai-transcriptions", baseUrl: `${apis.url}/v1`, takes: ["audio"] },
+    ]);
+    expect(yield* providers.check(NAME)).toEqual({ listed: 1, problem: null, probes: [] });
+  }),
+);
+
 it.live("knows what a catalog says for as long as that is there", () =>
   Effect.gen(function* () {
     const { apis, providers } = yield* begun();

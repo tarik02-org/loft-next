@@ -16,7 +16,7 @@ You can set this for everything, for a kind or for one thing, in **Settings → 
 
 ## Add something to a thread
 
-**Equipment**, under the message field, shows what the thread has. Choose something there to add it to this thread. **Add to project** gives it to all threads of the project.
+The button under the message field shows where the thread works, and how many other things it has. Choose something in its menu to add it to this thread: an [environment](environments.md#use-one-in-a-thread), a server, a skill or an account. **Add to project** gives it to all threads of the project.
 
 You can also name it in your message: `@grafana` adds the server, `$release-notes` calls the skill.
 

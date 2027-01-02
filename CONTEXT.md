@@ -24,6 +24,7 @@ One name for each thing, in the app, its messages, the command line and the docs
 - **Chat**: a channel, group or direct message in a service such as Slack, and never a **thread**. _Avoid_: conversation, place
 - **View**: what of an **agent**'s work **threads** show. You set it everywhere, for a **zone** or for a **project**. _Avoid_: look, layout, detail level
 - **Stash**: messages put aside to send later. _Avoid_: drafts
+- **Dictation**: speaking into the message field in place of typing. What is recorded for it is a **recording**, and what becomes of that is just text. _Avoid_: voice input, transcript
 - **Problem**: something in Loft or its settings that gets in the way of **agents**. Each **thread** that tells of it adds a **report**. _Avoid_: issue, bug, feedback
 - **Tour**: a few **stops** that each point at a part of the app. _Avoid_: onboarding, guide, wizard
 - **Craft**: a page that an **agent** has made to show you something. _Avoid_: artifact

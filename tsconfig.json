@@ -29,6 +29,7 @@
     { "path": "plugins/chat" },
     { "path": "plugins/s3" },
     { "path": "plugins/slack" },
+    { "path": "plugins/speech" },
     { "path": "plugins/ssh" },
     { "path": "plugins/telegram" },
     { "path": "plugins/usage" },

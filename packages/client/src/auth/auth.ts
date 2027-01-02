@@ -12,6 +12,7 @@ import { here } from "#/connection/place.ts";
 
 import { forgetUnstarted } from "#/drafts/unstarted.ts";
 import { forgetUnsent } from "#/message/unsent.ts";
+import { forgetRecordings } from "#/speech/dictationsHere.ts";
 import { forgetKeptViews } from "#/views/ownedViews.ts";
 
 /** That it is the person who asks, for what a browser that is signed in may not have by that alone. */
@@ -23,7 +24,14 @@ export const useSignOut = () =>
     onSuccess: () => {
       setSignedIn(false);
       forgetKeptViews();
-      return run(Effect.all([forgetUnsent, forgetUnstarted, Effect.flatMap(here, ({ onSignedOut }) => onSignedOut)]));
+      return run(
+        Effect.all([
+          forgetUnsent,
+          forgetUnstarted,
+          forgetRecordings,
+          Effect.flatMap(here, ({ onSignedOut }) => onSignedOut),
+        ]),
+      );
     },
   });
 

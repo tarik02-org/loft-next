@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/domain" },
+    { "path": "../../packages/engine" },
+    { "path": "../../packages/plugin" },
+    { "path": "../../packages/utils" }
+  ]
+}

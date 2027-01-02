@@ -4,13 +4,15 @@ import type * as Thread from "@loft/domain/Thread";
 import { ownName } from "./isolation.ts";
 import type { Assistant } from "./said.ts";
 
+/** In the order in which the model wrote them. */
+type Block = Exclude<Assistant["message"]["content"][number], { readonly type: "tool_use" }>;
+
 /** What was said and is not told yet. */
 interface Unfinished {
   /** The API's ID of the answer, whose parts come one by one. */
   readonly answerId: string;
   readonly uuid: string;
-  readonly text: string;
-  readonly thinking: string;
+  readonly blocks: ReadonlyArray<Block>;
 }
 /** All of an answer up to its next calls, which is one thing that was said, by the name of its last line. */
 interface Finished {
@@ -19,6 +21,27 @@ interface Finished {
 }
 
 const NOTHING = { text: "", thinking: "" };
+
+/** With these calls the agent speaks itself, and a note before one would say the same once more. */
+const SPEAKS: ReadonlySet<string> = new Set(["say", "finish"]);
+
+/**
+ * What the agent says and what it thinks in the blocks before its next calls.
+ *
+ * Claude writes notes to the person while it works: what it found, and what it does next. The API sends these progress
+ * updates as thinking, and nothing in the block says so. But it puts them behind the thoughts, right before the call
+ * that they introduce: so of two blocks of thinking before a call, the last is a note. One alone may be either, and is
+ * taken for a thought.
+ * https://platform.claude.com/docs/en/build-with-claude/thinking/progress-updates/reference
+ */
+const wordsIn = (blocks: ReadonlyArray<Block>, [next]: ReadonlyArray<Thread.ToolCall> = []) => {
+  const text = blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
+  const thoughts = blocks.flatMap((block) => (block.type === "thinking" ? [block.thinking] : []));
+  const lastTwo = blocks.slice(-2).filter(({ type }) => type === "thinking");
+  const hasNote = lastTwo.length === 2 && next !== undefined && !SPEAKS.has(next.name);
+  const note = hasNote ? (thoughts.pop() ?? "") : "";
+  return { text: [text, note].filter((words) => words !== "").join("\n\n"), thinking: thoughts.join("") };
+};
 
 /** Puts answers together from their parts, and knows the calls in them that have no result yet. */
 export const makeAnswerBuffer = () => {
@@ -32,7 +55,8 @@ export const makeAnswerBuffer = () => {
     if (unfinished === undefined) {
       return [];
     }
-    const { uuid, text, thinking } = unfinished;
+    const { uuid, blocks } = unfinished;
+    const { text, thinking } = wordsIn(blocks, toolCalls);
     unfinished = undefined;
     const stopped = isStopped ? { stopped: true as const } : {};
     return text === "" && thinking === "" && toolCalls.length === 0
@@ -57,14 +81,8 @@ export const makeAnswerBuffer = () => {
     line: ({ uuid, message, aborted = false }: Assistant): ReadonlyArray<Finished> => {
       coming = NOTHING;
       const before = unfinished?.answerId === message.id ? [] : finish();
-      const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
-      const thinking = message.content.flatMap((block) => (block.type === "thinking" ? [block.thinking] : [])).join("");
-      unfinished = {
-        answerId: message.id,
-        uuid,
-        text: `${unfinished?.text ?? ""}${text}`,
-        thinking: `${unfinished?.thinking ?? ""}${thinking}`,
-      };
+      const said = message.content.filter((block) => block.type !== "tool_use");
+      unfinished = { answerId: message.id, uuid, blocks: [...(unfinished?.blocks ?? []), ...said] };
       const toolCalls = message.content.flatMap((block) =>
         block.type === "tool_use"
           ? [{ callId: CallId.make(block.id), name: ownName(block.name), arguments: block.input }]
@@ -88,8 +106,9 @@ export const makeAnswerBuffer = () => {
     },
     /** What comes in, and is not told yet. */
     partial: (): Thread.AssistantItem | null => {
-      const text = `${unfinished?.text ?? ""}${coming.text}`;
-      const thinking = `${unfinished?.thinking ?? ""}${coming.thinking}`;
+      const said = wordsIn(unfinished?.blocks ?? []);
+      const text = `${said.text}${coming.text}`;
+      const thinking = `${said.thinking}${coming.thinking}`;
       return text === "" && thinking === "" ? null : { _tag: "Assistant", text, thinking, toolCalls: [], error: null };
     },
   };

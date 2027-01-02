@@ -83,10 +83,11 @@ export const makeRoomKeeper = Effect.fn("makeRoomKeeper")(function* (
     const asleep = own.filter((record) => phase(record).asleep && sizes.has(record.id));
     // Git said nothing of some, and others came to be known since.
     const known = Map.groupBy(yield* ask(checkouts.at(asleep.map(({ id }) => id))), (one) => one.environmentId);
+    const settingsOf = yield* limits.settingsOfMany;
     const sleeping = yield* Effect.forEach(
       asleep,
       Effect.fnUntraced(function* (record): Effect.fn.Return<Sleeping> {
-        const settings = yield* limits.settingsOf(record);
+        const settings = yield* settingsOf(record);
         const next = nextOf(record, settings, provider.can);
         return {
           record,

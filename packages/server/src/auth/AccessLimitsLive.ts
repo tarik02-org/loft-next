@@ -23,7 +23,7 @@ export const makeAccessLimits = Effect.fn("makeAccessLimits")(function* () {
     const { fitting } = yield* query(
       heldApart(sql`
         SELECT id::text, limits FROM ${all}
-        WHERE id = ANY(${uuids(ids)}::text[]::uuid[]) AND (expires_at IS NULL OR expires_at > ${yield* now})
+        WHERE id = ANY(${uuids(ids)}::uuid[]) AND (expires_at IS NULL OR expires_at > ${yield* now})
           AND NOT ${isOffIn(sql)}
       `),
     );

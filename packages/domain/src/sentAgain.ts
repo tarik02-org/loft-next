@@ -252,6 +252,8 @@ export const SENT_AGAIN = {
   "skills.servers": "read",
   "skills.setScope": "same",
   "skills.write": "once",
+  "speech.models": "read",
+  "speech.write": "once",
   "storages.add": "once",
   "storages.change": "same",
   "storages.list": "read",

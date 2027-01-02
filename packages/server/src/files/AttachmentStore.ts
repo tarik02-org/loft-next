@@ -76,6 +76,8 @@ export class AttachmentStore extends Context.Service<
     readonly claim: (id: AttachmentId, projectId: ProjectId) => Stored<void>;
     /** What another project has too is its own from then on. */
     readonly removeOf: (id: ProjectId) => Stored<void>;
+    /** One that is in no project. */
+    readonly removeOne: (id: AttachmentId) => Stored<void>;
     /** Those that were not sent in this time, and that nobody has in a message that they write. */
     readonly removeUnsent: (after: Duration.Duration) => Stored<void>;
     /** Those of so many days have no bytes any more, but for projects that are pinned. */

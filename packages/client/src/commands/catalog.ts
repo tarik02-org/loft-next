@@ -57,6 +57,13 @@ const OWN = {
   "project.rename": { title: "Rename…", group: PROJECTS, keys: [] },
   "project.move": { title: "Move into a project…", group: PROJECTS, keys: [] },
   "composer.focus": { title: "Go to the message field", group: MESSAGES, keys: ["Mod+I"] },
+  "message.dictate": {
+    title: "Dictate, or have it written down",
+    group: MESSAGES,
+    words: "voice microphone speak speech record transcribe",
+    keys: ["Mod+Shift+L"],
+    where: "elsewhere",
+  },
   // Only in the message field.
   "message.stash": {
     title: "Move the message to the stash, or take one out",

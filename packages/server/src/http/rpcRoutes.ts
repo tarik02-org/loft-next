@@ -31,6 +31,7 @@ import { projectCommandRpcs } from "../commandFiles/rpcs.ts";
 import { folderRpcs } from "../folders/rpcs.ts";
 import { searchRpcs } from "../search/rpcs.ts";
 import { skillRpcs } from "../skills/rpcs.ts";
+import { speechRpcs } from "../speech/rpcs.ts";
 import { storageRpcs } from "../storages/rpcs.ts";
 import { diagnosticsRpcs } from "../telemetry/rpcs.ts";
 import { updateRpcs } from "../updates/rpcs.ts";
@@ -77,6 +78,7 @@ const Everything = Layer.mergeAll(
   secretRpcs,
   settingsRpcs,
   skillRpcs,
+  speechRpcs,
   storageRpcs,
   subscriptionRpcs,
   terminalRpcs,

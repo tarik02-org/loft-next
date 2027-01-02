@@ -229,6 +229,16 @@ export const attachmentStoreContract = <E, R>(
       }),
     );
 
+    it.effect("forgets one alone that was not sent, and none of a project", () =>
+      Effect.gen(function* () {
+        const [store, ground] = [yield* AttachmentStore, yield* AttachmentGround];
+        const ids = [yield* addHere(), yield* addHere(), yield* addHere({ projectId: yield* ground.project })] as const;
+        yield* store.removeOne(ids[0]);
+        yield* store.removeOne(ids[2]);
+        expect((yield* store.some(ids)).map(({ id }) => id).toReversed()).toEqual([ids[1], ids[2]]);
+      }),
+    );
+
     it.effect("lets go of the bytes of old ones, by when they came or were copied, and of none that is pinned", () =>
       Effect.gen(function* () {
         const [store, ground] = [yield* AttachmentStore, yield* AttachmentGround];

@@ -52,7 +52,7 @@ interface HandingOn {
 /** What came of work that somebody asked for, with what it hands on. */
 export type Reported = Omit<Thread.ReportItem, "_tag" | keyof Along> & HandingOn;
 /** A person's message, with what it hands on. */
-export type SentMessage = Omit<Thread.SendMessage, "forwards" | "folders"> & {
+export type SentMessage = Omit<Thread.SendMessage, "folders"> & {
   readonly folders?: ReadonlyArray<MeantFolder>;
 } & HandingOn & {
     readonly key?: string;

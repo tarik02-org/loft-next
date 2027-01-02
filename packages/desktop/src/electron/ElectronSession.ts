@@ -13,7 +13,7 @@ export class NotForgotten extends Schema.TaggedError<NotForgotten>()("NotForgott
 export class ElectronSession extends Context.Service<
   ElectronSession,
   {
-    /** Has its pages get only permissions that are allowed. Electron waits for the answer, so it is no effect. */
+    /** Has its pages get only permissions that are allowed, by the names of Electron and `MICROPHONE`. Electron waits for the answer, so it is no effect. */
     readonly guard: (
       partition: string,
       isAllowed: (permission: string, asking: string, isWholePage: boolean) => boolean,

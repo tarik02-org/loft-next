@@ -24,7 +24,7 @@ export type AgentProtocol = typeof AgentProtocol.Type;
 export const isAgentProtocol = Schema.is(AgentProtocol);
 
 /** How models are spoken to. A gateway may speak several. Another way to have something made is a word here. */
-export const Protocol = Schema.Literals([...AgentProtocol.literals, "openai-images"]);
+export const Protocol = Schema.Literals([...AgentProtocol.literals, "openai-images", "openai-transcriptions"]);
 export type Protocol = typeof Protocol.Type;
 
 const TokenCount = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100_000_000 }));
@@ -80,7 +80,7 @@ export type ProviderModel = typeof ProviderModel.Type;
 export const Provider = Schema.Struct({
   name: GivenProviderName,
   baseUrl: Schema.String,
-  /** The one that all of its models are spoken to in, but for those that make images; without it, that is found for each. */
+  /** The one that all of its models are spoken to in, but for those that make images or write down speech; without it, that is found for each. */
   protocol: Schema.NullOr(AgentProtocol),
   /** Its key; none where it asks for none, or where a variable has it. */
   credential: Schema.NullOr(SharedCredentialRef),

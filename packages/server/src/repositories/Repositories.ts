@@ -74,6 +74,8 @@ export class Repositories extends Context.Service<
      * looks often: git is not asked for each. Nothing if it was never known.
      */
     readonly head: (checkout: Pick<CheckoutThere, "environmentId" | "path">) => Effect.Effect<Head | undefined>;
+    /** How it stood when somebody last asked for `head`: nobody is asked now, and no sandbox woken. */
+    readonly lastHead: (checkout: Pick<CheckoutThere, "environmentId" | "path">) => Effect.Effect<Head | undefined>;
     /** Looks for checkouts there, in its own time, and remembers them. */
     readonly notice: (id: ProjectId, trace: Trace) => Effect.Effect<void>;
     /** Waits until it was looked at all that was noticed of the project so far. */

@@ -4,6 +4,7 @@ import { useChange } from "#/queries/change.ts";
 import { toldBy } from "#/queries/followChanges.ts";
 import type { EngineInfo } from "@loft/domain/Engine";
 import type { ImageModel } from "@loft/domain/imageModels";
+import type { SpeechModel } from "@loft/domain/speechModels";
 import type * as Profile from "@loft/domain/Profile";
 import type { HealthKey } from "@loft/domain/ProviderHealth";
 import type * as Provider from "@loft/domain/Provider";
@@ -33,6 +34,13 @@ export const useImageModels = () =>
   NO_IMAGE_MODELS;
 
 const NO_IMAGE_MODELS: ReadonlyArray<ImageModel> = [];
+
+/** What can write down speech, whether it may be used somewhere or not. */
+export const useSpeechModels = () =>
+  useQuery({ ...toldBy([...KEYS.models, "speech"]), queryFn: () => ask(loft["speech.models"]()) }).data ??
+  NO_SPEECH_MODELS;
+
+const NO_SPEECH_MODELS: ReadonlyArray<SpeechModel> = [];
 
 /** Services that are well known, to begin with. */
 export const useProviderPresets = () =>

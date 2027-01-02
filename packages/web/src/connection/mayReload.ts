@@ -1,5 +1,6 @@
 import { hasValues } from "@loft/client/message/messageSecrets";
 import { uploadsHere } from "@loft/client/message/uploads";
+import { dictationsHere } from "@loft/client/speech/dictationsHere";
 import { unsavedHere } from "@loft/client/unsaved/unsaved";
 
 import { hasTouchedWithin } from "@loft/client/waking/acting";
@@ -38,6 +39,7 @@ const isTyped = () => {
 
 export const mayReload = (): boolean =>
   !uploadsHere.isBusy() &&
+  !dictationsHere.isBusy() &&
   !unsavedHere.isAny() &&
   !hasValues() &&
   !isAnyOpen() &&
