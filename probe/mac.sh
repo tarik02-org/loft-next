@@ -19,7 +19,7 @@ make() { # dir version sign id
   plutil -replace CFBundleName -string Probe$4 $a/Contents/Info.plist
   plutil -replace CFBundleShortVersionString -string $2 $a/Contents/Info.plist
   xattr -cr $a
-  if [ $3 = adhoc ]; then $RC sign $a >/dev/null 2>&1; else $RC sign --p12-file $C/loft.p12 --p12-password-file $C/password $a 2>&1 | tail -1; fi
+  if [ $3 = adhoc ]; then $RC sign $a >/dev/null 2>&1; else $RC sign --pem-file $C/loft.pem --timestamp-url none $a 2>&1 | tail -1; fi
   codesign --verify --deep $a; echo "$1 verify $?"
 }
 make a1 1.0.0 adhoc A; make a2 2.0.0 adhoc A; make s1 1.0.0 cert S; make s2 2.0.0 cert S; make m1 1.0.0 adhoc M; make m2 2.0.0 cert M; make m3 3.0.0 cert M

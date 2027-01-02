@@ -182,7 +182,7 @@ A workflow that calls `publish.yml` or `programs.yml` needs `secrets: inherit`. 
 
 ### The certificate of the app for Macs
 
-macOS remembers what a person has allowed an app, such as the microphone, by who signed it. Without a certificate that is the hash of the app, so each version would be asked about again. `publish.yml` signs the app again with a certificate that Loft has made itself, if the environment `signing` has one: `LOFT_MAC_CERTIFICATE` (PKCS #12 in Base64) and `LOFT_MAC_CERTIFICATE_PASSWORD`. Everywhere else, also in previews and forks, the app has none.
+macOS remembers what a person has allowed an app, such as the microphone, by who signed it. Without a certificate that is the hash of the app, so each version would be asked about again. `publish.yml` signs the app again with a certificate that Loft has made itself, if the environment `signing` has one: `LOFT_MAC_CERTIFICATE`, the private key and the certificate as PEM. Everywhere else, also in previews and forks, the app has none.
 
 Apple doesn't know this certificate, so it changes nothing about the first start. Nobody has to trust it either: whether an update is from Loft says the Ed25519 key.
 
@@ -192,13 +192,11 @@ Apple doesn't know this certificate, so it changes nothing about the first start
   openssl req -x509 -newkey rsa:3072 -sha256 -days 7300 -nodes -keyout key.pem -out certificate.pem \
     -subj "/CN=Loft" -addext "basicConstraints=critical,CA:false" \
     -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning"
-  openssl rand -base64 32 | tr -d '\n' > password
-  openssl pkcs12 -export -inkey key.pem -in certificate.pem -name Loft -out loft.p12 -passout file:password
-  base64 -i loft.p12 | gh secret set LOFT_MAC_CERTIFICATE --env signing --repo tarik02-org/loft
-  gh secret set LOFT_MAC_CERTIFICATE_PASSWORD --env signing --repo tarik02-org/loft < password
+  cat key.pem certificate.pem > loft-mac.pem
+  gh secret set LOFT_MAC_CERTIFICATE --env signing --repo tarik02-org/loft < loft-mac.pem
   ```
 
-  Keep `loft.p12` and the password in the vault.
+  Keep `loft-mac.pem` in the vault.
 
 - **If it's lost or stolen**, make a new one. People are asked for the microphone once more, and nothing else happens. With a stolen one, somebody can make an app that macOS takes for Loft, but only on a Mac where its person starts that app.
 
