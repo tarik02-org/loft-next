@@ -43,7 +43,6 @@ jobs:
         run: node packages/ci/src/main.ts sign-desktop
         env:
           LOFT_MAC_CERTIFICATE: ${{ secrets.LOFT_MAC_CERTIFICATE }}
-          LOFT_MAC_CERTIFICATE_PASSWORD: ${{ secrets.LOFT_MAC_CERTIFICATE_PASSWORD }}
 
       - name: Sign
         run: node packages/ci/src/main.ts sign-release && cp signed/* release

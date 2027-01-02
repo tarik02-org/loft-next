@@ -9,7 +9,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import * as Base64 from "effect/encoding/Base64";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -50,9 +49,8 @@ const hasChromiumLicenses = Effect.fnUntraced(function* (folder: string) {
   }
 });
 
-/** Of the environment `signing` at GitHub: a certificate that Loft has made itself, as PKCS #12 in Base64. */
+/** Of the environment `signing` at GitHub: a certificate that Loft has made itself: its private key and itself, as PEM. */
 const CERTIFICATE = "LOFT_MAC_CERTIFICATE";
-const CERTIFICATE_PASSWORD = "LOFT_MAC_CERTIFICATE_PASSWORD";
 
 const unpackMac = (archive: string, folder: string) =>
   Effect.tryPromise({
@@ -94,22 +92,15 @@ const checkMac = Effect.fn("Desktop.checkMac")(function* (signed: string, archiv
 const certificateOptions = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const [certificate, password] = yield* Effect.all([
-    Config.Redacted(CERTIFICATE).pipe(Config.withDefault(Redacted.make(""))),
-    Config.Redacted(CERTIFICATE_PASSWORD).pipe(Config.withDefault(Redacted.make(""))),
-  ]);
+  const certificate = yield* Config.Redacted(CERTIFICATE).pipe(Config.withDefault(Redacted.make("")));
   if (Redacted.value(certificate).trim() === "") {
     return undefined;
   }
 
-  const folder = yield* fs.makeTempDirectoryScoped({ prefix: "loft-certificate-" });
-  const [file, passwordFile] = [path.join(folder, "certificate.p12"), path.join(folder, "password")];
-  const bytes = yield* Effect.fromResult(Base64.decode(Redacted.value(certificate).replaceAll(/\s/g, ""))).pipe(
-    Effect.catchTag("EncodingError", () => packageBroken(`${CERTIFICATE} is not Base64`)),
-  );
-  yield* fs.writeFile(file, bytes, { mode: 0o600 });
-  yield* fs.writeFileString(passwordFile, Redacted.value(password), { mode: 0o600 });
-  return ["--p12-file", file, "--p12-password-file", passwordFile];
+  const file = path.join(yield* fs.makeTempDirectoryScoped({ prefix: "loft-certificate-" }), "certificate.pem");
+  yield* fs.writeFileString(file, Redacted.value(certificate), { mode: 0o600 });
+  // A time from Apple's server would only matter once the certificate is over, and nobody could publish without it.
+  return ["--pem-file", file, "--timestamp-url", "none"];
 });
 
 /** Signs the app with all that is in it, and packs what comes of that. */
