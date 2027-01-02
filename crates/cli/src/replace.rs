@@ -216,6 +216,10 @@ impl Replace {
     }
 }
 
+/// What the installer ends with then, by `packages/desktop/build/installer.nsh`. It has changed nothing.
+#[cfg(windows)]
+const APP_IS_OPEN: i32 = 32;
+
 #[cfg(windows)]
 impl Replace {
     fn put(&self) -> Result<bool> {
@@ -224,8 +228,7 @@ impl Replace {
         if ended.success() {
             return Ok(true);
         }
-        // By `packages/desktop/build/installer.nsh`, if the app is open. Then it has changed nothing.
-        if ended.code() == Some(2) {
+        if ended.code() == Some(APP_IS_OPEN) {
             return Ok(false);
         }
         self.take_back()?;
@@ -278,6 +281,7 @@ fn patiently(path: &Path, does: impl Fn() -> std::io::Result<()>) -> Result<()> 
 // On a Mac only the system starts an app, and on Windows only its installer puts one in place. Both are tried with the
 // real app.
 #[cfg(all(test, target_os = "linux"))]
+#[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
 
