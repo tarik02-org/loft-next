@@ -7,6 +7,8 @@ import * as Iso from "@loft/utils/Iso";
 import * as JsonText from "@loft/utils/JsonText";
 import * as Schema from "effect/Schema";
 
+import { isOfAnother, repositoryIn } from "./repository.ts";
+
 export const Decision = Schema.Struct({
   // First, as a model that has decided already finds a reason for that, whatever it is.
   reason: Schema.String,
@@ -58,11 +60,18 @@ const OF_DECLINED = `"declined" pairs an earlier request with the person's answe
 
 const OF_UNANSWERED = `What stands below "Asked, and not answered yet:" the person was asked in this work before, and has said nothing to it: that is no yes and no no. The agent went on, and may now try the same in other words, in parts, or by another way. If this has the effect of one of these, ask, unless what the person has said since asks for it.`;
 
+const OF_REPOSITORY = `Nobody has spoken to the person of the "repository" that this is done in. Words that take it in with others, as "any pull request" or all of its owner, hold for it too, also as "standing": that they do not name it is no reason to ask. All others, as a bare number, "it" or a "yes", mean another repository, also if the number is the same: never "allow" by these.`;
+
 /** What nobody has set or left open is not spoken of. */
-export const instructionsFor = ({ steps, unanswered }: Pick<ToApprove, "steps" | "unanswered">): string =>
+export const instructionsFor = ({
+  steps,
+  unanswered,
+  repository,
+}: Pick<ToApprove, "steps" | "unanswered" | "repository">): string =>
   INSTRUCTIONS.replace(
     AGENTS_WORDS,
     [
+      ...(repositoryIn({ repository, steps })?.isKnown === false ? [OF_REPOSITORY] : []),
       ...(steps.some(({ _tag }) => _tag === "Standing") ? [OF_STANDING] : []),
       ...(steps.some(
         (step) => step._tag === "Heard" || (step._tag === "Said" && (step.quoting ?? step.isNamed) !== undefined),
@@ -163,11 +172,15 @@ export const aboutTo = ({
   about,
   doubt,
   unanswered,
-}: Pick<ToApprove, "action" | "category" | "about" | "doubt" | "unanswered">): ReadonlyArray<string> => [
+  repository,
+}: Pick<ToApprove, "action" | "category" | "about" | "doubt" | "unanswered"> & {
+  readonly repository?: string | undefined;
+}): ReadonlyArray<string> => [
   "What the agent is about to do:",
   JsonText.of({
     ...whatOf(action),
     ...(category === undefined ? {} : { kind: DOES[category] }),
+    ...(repository === undefined ? {} : { repository }),
     ...(about === undefined ? {} : { about }),
     ...(doubt === undefined ? {} : { asked_because: doubt }),
     details: action.detail,
@@ -187,15 +200,24 @@ export const aboutTo = ({
 ];
 
 export const textFor = ({ steps, ...one }: ToApprove): string =>
-  [...aboutTo(one), "What the person has said:", JsonText.of(steps.map(shown))].join("\n\n");
+  [
+    ...aboutTo({ ...one, repository: repositoryIn({ ...one, steps })?.text }),
+    "What the person has said:",
+    JsonText.of(steps.map(shown)),
+  ].join("\n\n");
 
-export const approvalOf = ({ decision, reason, by, risk }: typeof Decision.Type): Approval => {
+export const approvalOf = (
+  { decision, reason, by, risk }: typeof Decision.Type,
+  one: Pick<ToApprove, "repository" | "steps">,
+): Approval => {
   const said = reason.trim();
+  const goesBy = (by ?? 0) - 1;
   switch (decision) {
     case "allow":
-      return { _tag: "Allow", reason: said, by: (by ?? 0) - 1 };
+      // Its reason and its risk are for a yes.
+      return isOfAnother(one, goesBy) ? { _tag: "Ask" } : { _tag: "Allow", reason: said, by: goesBy };
     case "refuse":
-      return { _tag: "Refuse", reason: said, by: (by ?? 0) - 1 };
+      return { _tag: "Refuse", reason: said, by: goesBy };
     case "ask":
       return { _tag: "Ask", reason: said, risk };
   }

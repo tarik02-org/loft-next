@@ -56,6 +56,22 @@ export interface Asking extends Pick<Tool.ToolCall, "callId"> {
   readonly isForOutside: boolean;
 }
 
+export interface RepositoryMeant {
+  /** As its host has it: `acme/app`. */
+  readonly name: string;
+  /** Of the pull request or the issue there. */
+  readonly number: number;
+  /** Whether the project has it checked out. */
+  readonly isOfProject: boolean;
+  /**
+   * Whether the thread is about this very pull request or issue, and about none of that number elsewhere. Never so if the
+   * project has only others checked out: an agent that mixes them up may have linked it.
+   */
+  readonly isOfThread: boolean;
+  /** What else the project has checked out. */
+  readonly others: ReadonlyArray<string>;
+}
+
 /** What the person is shown of a call beside what it is given. */
 export interface Shown {
   /** What it is about, in a line, where the call does not name it: the title of a pull request. */
@@ -64,6 +80,8 @@ export interface Shown {
   readonly doubt?: string | undefined;
   /** What goes out with it, for the person to look at. */
   readonly pictures?: ReadonlyArray<PictureSent> | undefined;
+  /** The repository that it is done in, where the words of a call may mean another one: an approver is told of it. */
+  readonly repository?: RepositoryMeant | undefined;
 }
 type Showing = Effect.Effect<Shown, Tool.ToolFailure, Caller>;
 

@@ -56,6 +56,7 @@ export const pullTools = Tools.addMade(
       outgoing,
       picturing,
       showsIn,
+      whereIs,
       areUseful,
       comment,
       given,
@@ -324,7 +325,11 @@ export const pullTools = Tools.addMade(
           shows: Effect.fnUntraced(function* ({ pull, account }) {
             const { threadId } = yield* Caller;
             const read = yield* using(meant.item(pull, "pull", account), (ref) => reading.pull(ref, threadId));
-            return { about: `${read.title} (${read.head} → ${read.base})`, doubt: mergesToo(read, yield* naming) };
+            return {
+              about: `${read.title} (${read.head} → ${read.base})`,
+              doubt: mergesToo(read, yield* naming),
+              ...(yield* whereIs(read.ref)),
+            };
           }),
           run: Effect.fnUntraced(function* ({ pull, account, method, commit }) {
             const { threadId } = yield* Caller;

@@ -8,6 +8,7 @@ import type { OfTool, Word } from "@loft/domain/Permission";
 import type { FolderAsk, Installed, Letter, PictureSent, SignUpAsk } from "@loft/domain/Request";
 import type * as Thread from "@loft/domain/Thread";
 import type * as Tool from "@loft/engine/Tool";
+import type { RepositoryMeant } from "@loft/plugin/server/PluginTool";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 
@@ -73,6 +74,8 @@ export interface Intended extends Action {
   readonly forwards?: ReadonlyArray<Citation> | undefined;
   /** What goes out with it, for them to look at. */
   readonly pictures?: ReadonlyArray<PictureSent> | undefined;
+  /** What an approver is told of where it is done. */
+  readonly repository?: RepositoryMeant | undefined;
   /** Set for what the person is asked about each time, whatever anybody allows. */
   readonly isAlwaysAsked?: true | undefined;
   /** Set for what cannot be done in a sandbox: it is refused where commands are to run in one. */
