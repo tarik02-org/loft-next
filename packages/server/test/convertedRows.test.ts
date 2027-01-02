@@ -45,6 +45,10 @@ const asIds = rows(Schema.Struct({ id: Schema.String }));
 
 const pending = (profileId: string, target: string) => [{ pending: { id: "wait", target, profileId } }];
 
+/** A call as it was before `status`, and what was said with it. */
+const ends = (given: object, called = "finish") => ({ callId: "b", name: called, arguments: given });
+const said = (...toolCalls: ReadonlyArray<object>) => ["Assistant", { text: "It is over", toolCalls }] as const;
+
 const DATABASES = [
   ["PostgreSQL", DatabaseTest],
   ["PGlite", PgliteClient.layer({})],
@@ -59,8 +63,6 @@ for (const [name, database] of DATABASES) {
         const time = yield* now;
         const thread = yield* threadRow(sql);
         const look = { callId: "a", name: "bash", arguments: { command: "finish", status: "completed" } };
-        const ends = (given: object, called = "finish") => ({ callId: "b", name: called, arguments: given });
-        const said = (...toolCalls: ReadonlyArray<object>) => ["Assistant", { text: "It is over", toolCalls }] as const;
         const items = [
           said(look, ends({ status: "completed", keep_running: ["call-1"] })),
           ["ToolResult", { callId: "b", name: "finish", text: "The answer is given.", isError: false }],

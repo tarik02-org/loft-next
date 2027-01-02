@@ -7,8 +7,8 @@ const ENDED = "Your turn has ended without `status`.";
 const READ = `${ENDED} What you wrote has been read, so do not write it again. Call \`status\` with the \`state\` alone.`;
 const UNSAID = `${ENDED} Nothing that you wrote has reached anyone. Call \`status\` with your whole answer in \`answer\`.`;
 
-/** With one of these a turn ends, or else its agent has not said how things stand. */
-export const ENDS_WITH = ["ToolResult", ...Thread.MESSAGE_KINDS] as const;
+/** What is looked at to see how a turn ended: the result of `status` is the last of these, if it did with that. */
+export const ENDS_WITH = ["Assistant", "ToolResult", ...Thread.MESSAGE_KINDS] as const;
 export const isStatusSaid = (content: Thread.ItemContent): boolean =>
   content._tag === "ToolResult" && content.name === STATUS_TOOL && !content.isError;
 

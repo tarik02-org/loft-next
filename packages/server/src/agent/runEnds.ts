@@ -24,6 +24,8 @@ import { LiveThreads } from "./LiveThreads.ts";
 import { Subagents } from "./Subagents.ts";
 
 type Writer = Pick<KeptLease, "guarded">;
+/** The last of a turn: `status`, its result, and a call beside it. */
+const LOOKED_AT = 4;
 
 /** How runs end: what the thread shows then, and who hears of it. Of several, the last one on a session says so. */
 export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
@@ -95,19 +97,13 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
   const resultOf = Effect.fnUntraced(function* (
     thread: Pick<Thread.Thread, "id" | "parent" | "startedBy">,
     ended: "done" | "failed" | "idle" | "stopped",
+    last: ReadonlyArray<Thread.Item>,
   ) {
     if (ended !== "done") {
       return ended === "stopped" ? ("stopped" as const) : undefined;
     }
 
-    const [last] = yield* history.itemsBefore(thread.id, Number.MAX_SAFE_INTEGER, {
-      kinds: ["User", "Wake", "Assistant"],
-      most: 1,
-    });
-    const isSaid = last?.content._tag === "Assistant" && last.content.toolCalls.length > 0;
-    const state = isSaid
-      ? finishedIn([last, ...(yield* history.itemsAfter(thread.id, last.position))])?.state
-      : undefined;
+    const state = finishedIn(last)?.state;
     if (isTasked(thread) || state === "blocked") {
       return state === "blocked" || state === "done" ? state : undefined;
     }
@@ -124,10 +120,6 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
    * its answer, and only if nothing is to come. Answers whether it goes on with that.
    */
   const askStatus = Effect.fnUntraced(function* (id: Thread.ThreadId, lease: Writer) {
-    const [last] = yield* history.itemsBefore(id, Number.MAX_SAFE_INTEGER, { kinds: ENDS_WITH, most: 1 });
-    if (last !== undefined && isStatusSaid(last.content)) {
-      return false;
-    }
     const thread = yield* Effect.orDie(threads.meta(id));
     const running = thread.engine === null ? undefined : yield* engines.find(thread.engine);
     if (isTasked(thread) || running?.engine.can.streamCalls !== true) {
@@ -170,11 +162,16 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
     if ((yield* pending(inbox, id)).some(beginsTurn)) {
       return false;
     }
-    if (ended === "done" && (yield* askStatus(id, lease))) {
+    const last =
+      ended === "done"
+        ? yield* history.itemsBefore(id, Number.MAX_SAFE_INTEGER, { kinds: ENDS_WITH, most: LOOKED_AT })
+        : [];
+    const isSaid = last.slice(-1).some(({ content }) => isStatusSaid(content));
+    if (ended === "done" && !isSaid && (yield* askStatus(id, lease))) {
       return false;
     }
     const { thread, answered } = yield* report(id, state, lease);
-    const result = !answered && ended === "done" ? undefined : yield* resultOf(thread, ended);
+    const result = !answered && ended === "done" ? undefined : yield* resultOf(thread, ended, last);
     const isAtRest = yield* lease.guarded(threads.rest(id, state, () => isWorking(id), result));
     if (isAtRest) {
       yield* sayState(id, state);

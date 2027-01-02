@@ -203,9 +203,7 @@ export const makeHistory = Effect.fn("makeHistory")(function* () {
   const heardInLastTurn: History["Service"]["heardInLastTurn"] = Effect.fn("History.heardInLastTurn")(function* (id) {
     const first = yield* turns.workOf(id);
     const heard =
-      first === undefined
-        ? []
-        : yield* items.read({ threadId: id }, { after: first - 1, kinds: ["User", "Wake"] });
+      first === undefined ? [] : yield* items.read({ threadId: id }, { after: first - 1, kinds: ["User", "Wake"] });
     return heard.filter(({ content }) => !Thread.isStatusAsked(content));
   }, ask);
 

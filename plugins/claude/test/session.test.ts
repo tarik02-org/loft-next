@@ -271,6 +271,14 @@ describe.skipIf(!hasProgram)("tools", () => {
   );
 });
 
+/** What the agent said, also with a call. */
+const answersIn = ({ events }: ReturnType<typeof makeKept>) =>
+  events.flatMap((event) =>
+    event._tag === "Item" && event.content._tag === "Assistant"
+      ? [{ ...event.content, answer: event.content.toolCalls[0]?.arguments["answer"] }]
+      : [],
+  );
+
 describe.skipIf(!hasProgram)("a stop", () => {
   it.live("gives up messages that were not taken, for good", () =>
     Effect.gen(function* () {
@@ -350,12 +358,6 @@ describe.skipIf(!hasProgram)("a stop", () => {
   describe("in the middle of a call with which the agent answers", () => {
     const answer = "The tide is high. ".repeat(30);
     const status = answering(STATUS_TOOL, { text: "", endsTurn: true });
-    const saidIn = ({ events }: ReturnType<typeof makeKept>) =>
-      events.flatMap((event) =>
-        event._tag === "Item" && event.content._tag === "Assistant"
-          ? [{ ...event.content, answer: event.content.toolCalls[0]?.arguments["answer"] }]
-          : [],
-      );
     const beginning = expect.stringMatching(/^(The tide is high\. ){2}/);
 
     it.live("keeps what was seen of it", () =>
@@ -364,14 +366,15 @@ describe.skipIf(!hasProgram)("a stop", () => {
           Effect.gen(function* () {
             const kept = makeKept();
             const { submit, session } = yield* talk(yield* engineOf(), kept, { tools: [status] });
-            yield* (yield* Api).halt;
+            const goesOn = yield* (yield* Api).halt;
             yield* submit(call(STATUS_TOOL, { answer }));
             yield* until("the beginning of the answer", () =>
-              kept.lives.some(({ partial }) => `${partial?.toolCalls[0]?.arguments["answer"]}`.includes("high")),
+              kept.lives.some(({ partial }) => JSON.stringify(partial).includes("high")),
             );
             yield* session.stop.pipe(waitFor("the stop"));
             yield* until("the end", () => kept.ends().length === 1);
-            return saidIn(kept);
+            yield* goesOn;
+            return answersIn(kept);
           }),
         );
         expect(said).toMatchObject([{ answer: beginning, stopped: true }]);
@@ -387,7 +390,7 @@ describe.skipIf(!hasProgram)("a stop", () => {
             const kept = makeKept();
             const { say } = yield* talk(yield* engineOf(), kept, { tools: [status] });
             yield* say(call(STATUS_TOOL, { answer }));
-            return saidIn(kept);
+            return answersIn(kept);
           }),
         );
         // The program lets the model go on, which hears that its call could not be read.
@@ -403,7 +406,7 @@ describe.skipIf(!hasProgram)("a stop", () => {
             const kept = makeKept();
             const { say } = yield* talk(yield* engineOf(), kept, { tools: [status] });
             yield* say(call(STATUS_TOOL, { answer }));
-            return saidIn(kept);
+            return answersIn(kept);
           }),
         );
         expect(said).toMatchObject([{ answer }]);

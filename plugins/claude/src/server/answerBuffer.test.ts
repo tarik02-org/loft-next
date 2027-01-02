@@ -69,7 +69,7 @@ it("shows what the agent says with a call while it is written, and of other call
   const begins = (name: string) => buffer.blockBegins({ type: "tool_use", id: "c1", name: `mcp__loft__${name}` });
   begins("status");
   expect(buffer.partial()).toBeNull();
-  buffer.grows({ input: '{"status":"completed","answer":"The ti' });
+  buffer.grows({ input: '{"state":"done","answer":"The ti' });
   expect(buffer.partial()).toEqual(ending({ state: "done", answer: "The ti" }));
   buffer.grows({ input: "de\\" });
   expect(buffer.partial()).toEqual(ending({ state: "done", answer: "The tide" }));
