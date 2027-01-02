@@ -1,5 +1,4 @@
 // @module-tag database
-import { ask } from "@loft/database/Store";
 import { waitUntil } from "@loft/domain/testing/waiting";
 import * as Effect from "effect/Effect";
 import { expect, layer } from "@effect/vitest";
@@ -380,6 +379,22 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "2 minutes" })((it)
           expect(notesAfterMove[0]?.cleared).toBeUndefined();
           expect(notesAfterMove[0]?.text).toContain("Parent B rule.");
           expect(notesAfterMove[0]?.text).toContain("Use tabs.");
+          // It stands before the message in the thread, as the agent has it.
+          const said = yield* history.itemsAfter(created.id, 0);
+          const moved = said.findLast(({ content }) => content._tag === "User");
+          expect(said[said.findIndex((item) => item === moved) - 1]?.content._tag).toBe("Instructions");
+          const heard = yield* gateway.lastMessage;
+          expect(heard.indexOf("Parent B rule.")).toBeGreaterThan(-1);
+          expect(heard.indexOf("Parent B rule.")).toBeLessThan(heard.indexOf("after move"));
+
+          // Another version of the message has it once, and not also from the one that was left.
+          yield* threads.edit(created.id, {
+            position: moved?.position ?? 0,
+            message: { text: "after move, again", attachmentIds: [] },
+          });
+          yield* runner.wake(created.id);
+          yield* quiet(created.id, 0);
+          expect(yield* instructionNotes(created.id)).toHaveLength(1);
 
           // Clear all instructions -> pending has cleared: true; next turn delivers a cleared note.
           yield* configure(parentB.id, { settings: {} });
@@ -422,13 +437,8 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "2 minutes" })((it)
 
           const afterStop = yield* pendingInstructionsOf(stopThread.id);
           expect(afterStop?.text).toContain("Rule 2.");
-          expect(afterStop?.carrier).toBeUndefined();
-          // It goes again, and no engine has it yet.
-          const inbox = yield* ThreadInbox;
-          const held = (yield* pending(inbox, stopThread.id)).map(({ id }) => id);
-          yield* ask(inbox.letGo(held));
-          expect((yield* pendingInstructionsOf(stopThread.id))?.carrier).toBe(held[0]);
-          yield* ask(inbox.setAside(held));
+          // It goes before the next one.
+          expect(afterStop?.carrier).toBe(onItsWay?.carrier);
           expect(yield* instructionNotes(stopThread.id)).toEqual([]);
 
           yield* say(stopThread.id, "?");

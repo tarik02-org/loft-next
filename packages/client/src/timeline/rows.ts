@@ -14,9 +14,9 @@ import { endedOf } from "@loft/utils/unfinishedMarkdown";
 import type { Entry, Message, Shown, Woken } from "#/timeline/entry.ts";
 import { changedFiles } from "#/timeline/changedFiles.ts";
 import { endsTurn } from "#/timeline/folds.ts";
-import type { PendingNote } from "#/timeline/pendingInstructions.ts";
 import { deedOf, opensByItself, sightOf } from "#/timeline/inSight.ts";
 import type { Sight } from "#/timeline/inSight.ts";
+import type { PendingRow } from "#/timeline/pendingPlace.ts";
 import { isByItself } from "#/timeline/pluginCalls.ts";
 import { goesOnNow } from "#/timeline/row.ts";
 import type { QuietTurn } from "#/timeline/quiet.ts";
@@ -136,19 +136,19 @@ const WRITING: Row = {
  * While the thread waits until its conversation is summed up, which may take a model some time, or until its agent can
  * begin: the line for what goes on now says that. Without one it has its own, at the end.
  */
-function withSumming(rows: ReadonlyArray<Row>, others: ReadonlyArray<Row>, { live, running }: Pending) {
+function withSumming(rows: ReadonlyArray<Row>, { live, running }: Pending) {
   const now = rows.findLast(goesOnNow);
   const isStarting = live.summingUpSince === undefined;
   const since = live.summingUpSince ?? live.startingSince;
   if (since === undefined || (isStarting && !running)) {
-    return [...rows, ...others];
+    return rows;
   }
   if (now === undefined && isStarting) {
-    return [...rows, ...others, { ...STARTING, id: RowId.ACTIVITY, since, expanded: false, holds: [] }];
+    return [...rows, { ...STARTING, id: RowId.ACTIVITY, since, expanded: false, holds: [] }];
   }
   if (now === undefined) {
     const own: Row = { ...SUMMING_UP, id: RowId.SUMMING_UP, since, isToStop: !running, expanded: false, holds: [] };
-    return [...rows, ...others, own];
+    return [...rows, own];
   }
   const { id, groupId, expanded, holds } = now;
   const summing: Row = {
@@ -159,26 +159,24 @@ function withSumming(rows: ReadonlyArray<Row>, others: ReadonlyArray<Row>, { liv
     expanded,
     holds,
   };
-  return [...rows.map((row) => (row === now ? summing : row)), ...others];
+  return rows.map((row) => (row === now ? summing : row));
 }
 
 /** With messages that no agent has taken yet, at the end right above the composer. */
 export const withSent = (rows: ReadonlyArray<Row>, sent: ReadonlyArray<Row>): ReadonlyArray<Row> => [...rows, ...sent];
 
 /**
- * With all that is not in the conversation yet. A handover is above the message that it is for, where its note comes;
- * while the agent works that is only the one after, so it is at the very end. Updated instructions are under the message
- * that goes to the agent with them, as their note will be.
+ * With all that is not in the conversation yet. What goes with a message is above that, where its note comes: a handover,
+ * and updated instructions. It is at the very end before there is such a message.
  */
 export function withPending(rows: ReadonlyArray<Row>, pending: Pending): ReadonlyArray<Row> {
-  const { turns, handover, instructions, live } = pending;
-  const isLater = handover?.since === undefined && turns.at(-1)?.state === "running";
-  const [above, later] = handover === undefined ? [[], []] : isLater ? [[], [handover]] : [[handover], []];
-  const isUnder = instructions?.under !== undefined;
-  const sent = isUnder
-    ? pending.sent.flatMap((row) => (row.id === instructions.under ? [row, instructions.note] : [row]))
-    : pending.sent;
-  const below = instructions === undefined || isUnder ? later : [...later, instructions.note];
+  const { sent, coming, live } = pending;
+  const ids = new Set(sent.map(({ id }) => id));
+  const rowsAbove = (id: string | undefined) => coming.flatMap(({ row, above }) => (above === id ? [row] : []));
+  const comes = [
+    ...sent.flatMap((message) => rowsAbove(message.id).concat(message)),
+    ...coming.flatMap(({ row, above }) => (above !== undefined && ids.has(above) ? [] : [row])),
+  ];
 
   if (pending.running && live.retry !== undefined) {
     const now = rows.findLast(goesOnNow);
@@ -187,16 +185,12 @@ export function withPending(rows: ReadonlyArray<Row>, pending: Pending): Readonl
         ? { ...THINKING, id: RowId.ACTIVITY, retry: live.retry, expanded: false, holds: [] }
         : { ...now, retry: live.retry };
     const waiting = now === undefined ? [...rows, retry] : rows.map((row) => (row === now ? retry : row));
-    return [...waiting, ...above, ...sent, ...below];
+    return [...waiting, ...comes];
   }
 
-  const comes = [...above, ...sent];
-  return comes.length === 0 &&
-    below.length === 0 &&
-    live.summingUpSince === undefined &&
-    live.startingSince === undefined
+  return comes.length === 0 && live.summingUpSince === undefined && live.startingSince === undefined
     ? rows
-    : withSumming(withSent(rows, comes), below, pending);
+    : withSumming(withSent(rows, comes), pending);
 }
 
 /** What waits for the person, as rows: last what an agent does not go on without. */
@@ -220,11 +214,10 @@ export const withAsked = (rows: ReadonlyArray<Row>, asked: ReadonlyArray<RowOf<"
   asked.length === 0 ? rows : [...rows.filter(({ kind }) => kind !== "request"), ...asked];
 
 interface Pending {
-  readonly turns: ReadonlyArray<Pick<Thread.Turn, "state">>;
   /** Messages that no agent has taken yet. */
   readonly sent: ReadonlyArray<Row>;
-  readonly handover: RowOf<"handover"> | undefined;
-  readonly instructions?: PendingNote | undefined;
+  /** What goes with one of them, or with the next one. */
+  readonly coming: ReadonlyArray<PendingRow>;
   readonly live: Thread.Live;
   readonly running: boolean;
 }

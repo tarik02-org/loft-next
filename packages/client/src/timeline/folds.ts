@@ -31,8 +31,7 @@ export const endsTurn = (row: Row) =>
   (row.kind === "user" && !row.steer) ||
   row.kind === "working" ||
   row.kind === "request" ||
-  row.kind === "gap" ||
-  row.id === RowId.PENDING_INSTRUCTIONS;
+  row.kind === "gap";
 
 type Header = RowOf<"turn-fold" | "working" | "news">;
 /** What says how long a turn took, or takes, or what it was woken by, and unfolds it. */

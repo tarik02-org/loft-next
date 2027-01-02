@@ -7,6 +7,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { MarkColumn } from "./Mark.ts";
+import { canWake } from "./throttled.ts";
 import type { TokenId } from "@loft/domain/Auth";
 import type { Mark } from "./Mark.ts";
 
@@ -238,3 +239,7 @@ export class ThreadInbox extends Context.Service<
 
 export const pending = (inbox: ThreadInbox["Service"], id: ThreadId) =>
   Effect.map(ask(inbox.waiting(id)), ({ fitting }) => fitting);
+
+/** What goes with the next message that an agent is handed goes with this one; nothing if none waits. */
+export const nextToGo = (inbox: ThreadInbox["Service"], id: ThreadId) =>
+  Effect.map(pending(inbox, id), (all) => all.find(({ message }) => canWake(message))?.id);

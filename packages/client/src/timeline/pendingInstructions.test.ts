@@ -13,7 +13,8 @@ import { waitingRows, withPending } from "#/timeline/rows.ts";
 const SAID: PendingInstructions = { text: "Use tabs.", cleared: false };
 const SPOKEN = turnOf([userAt(1, "hi"), itemAt(2, says("Yes"))]);
 const WORKING = turnOf([userAt(1, "hi")], { state: "running" });
-const NOTE = itemAt(4, { _tag: "Instructions", text: SAID.text });
+const NOTE = itemAt(3, { _tag: "Instructions", text: SAID.text });
+const TOLD = turnOf([...SPOKEN.items, NOTE]);
 
 const message = (id: string, isHeld?: true): Thread.WaitingMessage => ({
   id,
@@ -43,7 +44,7 @@ const makeShown = () => {
       expanded: new Set(),
     });
     const instructions = noteOf(said, { turns, sent, expanded: false });
-    return withPending(rows, { turns, sent, live, running, handover: undefined, instructions });
+    return withPending(rows, { sent, coming: instructions === undefined ? [] : [instructions], live, running });
   };
 };
 const words = (rows: ReadonlyArray<Row>) => rows.map((row) => (row.kind === "user" ? row.text : row.kind));
@@ -52,34 +53,43 @@ const unheard = (...ids: ReadonlyArray<string>) =>
   waiting(...ids.map((id) => message(id))).map(({ waits: _waits, ...row }) => row);
 const noteIn = (rows: ReadonlyArray<Row>) => rows.find(({ kind }) => kind === "note");
 
-it("stands at the end, and under the message that goes to the agent with it", () => {
+it("stands at the end, and above the message that goes to the agent with it", () => {
   const shown = makeShown();
   expect(words(shown([SPOKEN], SAID))).toEqual(["hi", "assistant", "note"]);
   expect(makeShown()([WORKING], SAID).at(-1)).toMatchObject({ kind: "note", isPending: true });
-  const held = shown([SPOKEN], SAID, waiting(message("held", true)));
-  expect(held.at(-1)).toMatchObject({ kind: "note", isPending: true });
 
-  const sent = shown([SPOKEN], SAID, [...waiting(message("held", true)), ...unheard("one", "two")]);
-  expect(words(sent).slice(2)).toEqual(["held", "one", "note", "two"]);
+  const sent = shown([SPOKEN], SAID, unheard("one", "two"));
+  expect(words(sent).slice(2)).toEqual(["note", "one", "two"]);
   expect(noteIn(sent)).toMatchObject({ isPending: false });
   // The server tells of the message a moment before it says what goes with that.
-  const known = waiting(message("held", true), message("one"), message("two"));
-  expect(words(shown([SPOKEN], SAID, known)).slice(2)).toEqual(["held", "one", "note", "two"]);
-  expect(words(shown([SPOKEN], { ...SAID, carrier: "held" }, known)).slice(2)).toEqual(["held", "note", "one", "two"]);
+  const known = waiting(message("one"), message("two"));
+  expect(words(shown([SPOKEN], SAID, known)).slice(2)).toEqual(["note", "one", "two"]);
 });
 
-it("is under no message that the server knows, unless it says that it is the one", () => {
+it("stays above one that is held, which goes before the next one", () => {
+  const shown = makeShown();
+  const carried = { ...SAID, carrier: "held" };
+  const held = waiting(message("held", true));
+  const rest = shown([SPOKEN], carried, held);
+  expect(words(rest).slice(2)).toEqual(["note", "held"]);
+  expect(noteIn(rest)).toMatchObject({ isPending: true });
+  const sent = shown([SPOKEN], carried, [...held, ...unheard("one")]);
+  expect(words(sent).slice(2)).toEqual(["note", "held", "one"]);
+  expect(noteIn(sent)).toMatchObject({ isPending: false });
+});
+
+it("is above no message that the server knows, unless it says that it is the one", () => {
   const shown = makeShown();
   const both = waiting(message("one"), message("two"));
-  const before = shown([WORKING], SAID, both);
-  expect(words(before).slice(-3)).toEqual(["one", "two", "note"]);
+  const before = shown([WORKING], SAID, both.slice(0, 1));
+  expect(words(before).slice(-2)).toEqual(["one", "note"]);
   expect(noteIn(before)).toMatchObject({ isPending: true });
-  expect(words(shown([WORKING], { ...SAID, carrier: "one" }, both)).slice(-3)).toEqual(["one", "note", "two"]);
 
-  const next = shown([WORKING], { ...SAID, text: "Use spaces." }, both);
-  expect(words(next).slice(-3)).toEqual(["one", "two", "note"]);
-  const report = makeShown()([WORKING], { ...SAID, carrier: "a report" }, unheard("one"));
-  expect(words(report).slice(-2)).toEqual(["one", "note"]);
+  // Where it stands, it stays: the message comes below it.
+  const sent = shown([WORKING], SAID, [...both.slice(0, 1), ...unheard("two")]);
+  expect(words(sent).slice(-3)).toEqual(["one", "note", "two"]);
+  expect(words(shown([WORKING], { ...SAID, carrier: "two" }, both)).slice(-3)).toEqual(["one", "note", "two"]);
+  expect(words(makeShown()([WORKING], { ...SAID, carrier: "one" }, both)).slice(-3)).toEqual(["note", "one", "two"]);
 });
 
 it("is the same row once the agent has it, open if it was, and folds away if it is taken back", () => {
@@ -91,15 +101,15 @@ it("is the same row once the agent has it, open if it was, and folds away if it 
   };
   const pending = named(shown([SPOKEN], SAID));
   const sent = named(shown([SPOKEN], SAID, unheard("one")));
-  const taken = [SPOKEN, turnOf([userAt(3, "one"), NOTE], { ordinal: 2, state: "running" })];
+  const taken = [TOLD, turnOf([userAt(4, "one")], { ordinal: 2, state: "running" })];
   const done = named(shown(taken, SAID));
   expect(pending.name).toBeDefined();
   expect([sent.name, done.name]).toEqual([pending.name, pending.name]);
   expect(done.gone).toEqual([]);
-  expect(done.stored).toEqual([["pending-instructions", "4"]]);
+  expect(done.stored).toEqual([["pending-instructions", "3"]]);
 
   const again = named(shown(taken, { ...SAID, text: "Use spaces." }));
-  expect(again.of.get("4")).toBe(pending.name);
+  expect(again.of.get("3")).toBe(pending.name);
   expect(named(shown(taken, null)).gone.map(({ row }) => row.id)).toEqual(["pending-instructions"]);
 });
 
@@ -114,7 +124,7 @@ it("keeps its name when a note of long ago is read", () => {
 });
 
 it("is there until the note of it is, whichever the server tells first", () => {
-  const taken = [SPOKEN, turnOf([userAt(3, "one"), NOTE], { ordinal: 2, state: "running" })];
+  const taken = [TOLD, turnOf([userAt(4, "one")], { ordinal: 2, state: "running" })];
   const sent = unheard("one");
 
   const shown = makeShown();
@@ -122,19 +132,19 @@ it("is there until the note of it is, whichever the server tells first", () => {
   shown([SPOKEN], SAID, sent);
   expect(notes(shown([SPOKEN], undefined, sent))).toEqual(["pending-instructions"]);
   expect(notes(shown([SPOKEN], null, sent))).toEqual(["pending-instructions"]);
-  expect(notes(shown(taken, null))).toEqual(["4"]);
-  expect(notes(shown(taken, null, waiting(message("two"))))).toEqual(["4"]);
+  expect(notes(shown(taken, null))).toEqual(["3"]);
+  expect(notes(shown(taken, null, waiting(message("two"))))).toEqual(["3"]);
 
   const late = makeShown();
   late([SPOKEN], SAID);
-  expect(notes(late(taken, SAID))).toEqual(["4"]);
-  expect(notes(late(taken, { ...SAID, text: "Use spaces." }))).toEqual(["4", "pending-instructions"]);
+  expect(notes(late(taken, SAID))).toEqual(["3"]);
+  expect(notes(late(taken, { ...SAID, text: "Use spaces." }))).toEqual(["3", "pending-instructions"]);
 
   // It was read before the thread was here as far as the server has it.
   const behind = makeShown();
   behind([SPOKEN], SAID);
   behind(taken, SAID);
-  expect(notes(behind(taken, { ...SAID }))).toEqual(["4", "pending-instructions"]);
+  expect(notes(behind(taken, { ...SAID }))).toEqual(["3", "pending-instructions"]);
 
   const gone = makeShown();
   gone([SPOKEN], SAID, sent);

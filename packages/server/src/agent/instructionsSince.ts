@@ -15,7 +15,7 @@ import * as Schema from "effect/Schema";
 import { Contexts } from "../context/Contexts.ts";
 import { INSTRUCTIONS_PREFIX } from "../context/part.ts";
 import type { Part } from "../context/part.ts";
-import { pending, ThreadInbox } from "../history/ThreadInbox.ts";
+import { nextToGo, ThreadInbox } from "../history/ThreadInbox.ts";
 import { Projects } from "../projects/Projects.ts";
 import { Threads } from "../threads/Threads.ts";
 
@@ -142,8 +142,6 @@ export const pendingInstructionsOf: (
     return null;
   }
 
-  // Held ones go along once another one goes, and before it.
-  const waiting = (yield* pending(inbox, threadId)).filter(({ isThrottled }) => !isThrottled);
-  const next = waiting.some(({ isHeld }) => !isHeld) ? waiting[0] : undefined;
-  return { text, cleared: instructions.length === 0, ...(next && { carrier: next.id }) };
+  const next = yield* nextToGo(inbox, threadId);
+  return { text, cleared: instructions.length === 0, ...(next !== undefined && { carrier: next }) };
 });

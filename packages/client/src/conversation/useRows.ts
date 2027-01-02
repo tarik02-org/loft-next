@@ -19,6 +19,7 @@ import { makeTimeline } from "#/timeline/makeTimeline.ts";
 import { makeNames, makePlaces, makeStored, renamed } from "#/timeline/names.ts";
 import { pendingHandover } from "#/timeline/pendingHandover.ts";
 import { makePendingNote } from "#/timeline/pendingInstructions.ts";
+import { makeAbove } from "#/timeline/pendingPlace.ts";
 import { usePluginCalls } from "#/timeline/pluginCalls.ts";
 import { usePluginNews } from "#/timeline/pluginNews.ts";
 import * as RowId from "#/timeline/rowId.ts";
@@ -65,6 +66,7 @@ export function useRows(
   const [storedOf] = useState(makeStored);
   const [joinedOf] = useState(makeJoined);
   const [instructionsOf] = useState(makePendingNote);
+  const [aboveOf] = useState(makeAbove);
   const threadId = useThreadId();
   const sent = useSent(threadId);
   const told = useThreadView(thread, (view) => view.waiting);
@@ -92,6 +94,7 @@ export function useRows(
   const preview = useHandoverPreview(threadId);
   // By hand: a row that is another one is measured again.
   const handover = useMemo(() => pendingHandover(preview, live, turns), [preview, live, turns]);
+  const handoverAbove = aboveOf(preview?.carrier, handover === undefined ? [] : notTaken);
   const hasTurn = turns.some(({ ordinal }) => ordinal > 0);
   const said = usePendingInstructions(threadId, hasTurn ? [instructionsRevision(turns), String(running)] : undefined);
   const instructions = instructionsOf(said, {
@@ -99,6 +102,10 @@ export function useRows(
     sent: notTaken,
     expanded: expanded.has(RowId.PENDING_INSTRUCTIONS),
   });
+  const coming = [
+    ...(handover === undefined ? [] : [{ row: handover, above: handoverAbove }]),
+    ...(instructions === undefined ? [] : [instructions]),
+  ];
   const waits = useWaits().map(({ threadId: id }) => id);
   const ownWaits = useWaitsOf(threadId);
   const asked = useMemo(() => askedRows(requests, subagents), [requests, subagents]);
@@ -119,7 +126,7 @@ export function useRows(
       expanded: open,
     });
     const stored = eachReasonOnce(all, saidBelow, open);
-    return withAsked(withPending(stored, { turns, sent: notTaken, handover, instructions, live, running }), asked);
+    return withAsked(withPending(stored, { sent: notTaken, coming, live, running }), asked);
   };
   const found = rowsWith(expanded);
   // What was there when it was opened does not come any more, unless it was started a moment ago.

@@ -36,7 +36,12 @@ const goesOn = () => false;
 const played = (options: {
   readonly steer?: boolean;
   readonly configured?: "now" | "later";
-  readonly beside?: { readonly missed?: string; readonly equipment?: string; readonly context?: string };
+  readonly beside?: {
+    readonly missed?: string;
+    readonly equipment?: string;
+    readonly before?: string;
+    readonly context?: string;
+  };
   readonly untold?: string;
 }) => {
   const { steer = true, configured = "now", beside = {}, untold } = options;
@@ -79,6 +84,7 @@ const played = (options: {
       instructed: () => Effect.void,
       news: () =>
         Effect.succeed({
+          before: beside.before,
           text: beside.context,
           instructions: undefined,
           told: note(`told ${beside.context ?? "nothing"}`),
@@ -108,12 +114,12 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
     () =>
       Effect.gen(function* () {
         const { session, done, texts } = played({
-          beside: { missed: "MISSED", equipment: "EQUIPMENT", context: "CONTEXT" },
+          beside: { missed: "MISSED", equipment: "EQUIPMENT", before: "INSTRUCTIONS", context: "CONTEXT" },
           untold: "NEWS",
         });
         expect(yield* handOver(session, user("the message itself"))).toEqual({ isStale: false, waiting: 0 });
         const [text = ""] = texts;
-        const places = ["MISSED", "the message itself", "EQUIPMENT", "CONTEXT", "NEWS"].map((part) =>
+        const places = ["MISSED", "INSTRUCTIONS", "the message itself", "EQUIPMENT", "CONTEXT", "NEWS"].map((part) =>
           text.indexOf(part),
         );
         expect(places).not.toContain(-1);

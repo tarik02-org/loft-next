@@ -68,6 +68,11 @@ const clickFound = async (what: string, find: () => HTMLElement | undefined) => 
 };
 
 const note = () => app.rowSaying("Instructions updated");
+const isAboveMessage = () => {
+  const message = app.rowSaying("go on");
+  const place = message && note()?.compareDocumentPosition(message);
+  return place !== undefined && (place & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+};
 const pressNote = () =>
   clickFound("the row of the instructions", () => note()?.querySelector<HTMLElement>("[role=button]") ?? undefined);
 
@@ -105,6 +110,7 @@ it("keeps the row, open as it was, from before a message until the agent has it"
   await app.sees("Waits");
   expect(app.count("Instructions updated")).toBe(1);
   expect(note()?.querySelector("[role=button]")).toBe(line);
+  expect(isAboveMessage()).toBe(true);
 
   // The server may say that nothing is pending any more before the thread has the note of it.
   const asked = questions;
@@ -118,6 +124,7 @@ it("keeps the row, open as it was, from before a message until the agent has it"
   expect(app.count("Instructions updated")).toBe(1);
   expect(app.count("Use the Coast style.")).toBe(1);
   expect(note()?.querySelector("[role=button]")).toBe(line);
+  expect(isAboveMessage()).toBe(true);
 });
 
 it("renders an expandable delivered timeline note and shows pending state in the Context tab", async () => {

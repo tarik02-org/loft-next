@@ -14,7 +14,9 @@ import { fromTo, takesOf } from "#/timeline/handoverWords.ts";
 import { timelineRows } from "#/timeline/makeTimeline.ts";
 import { makeNames } from "#/timeline/names.ts";
 import { pendingHandover, wayBack } from "#/timeline/pendingHandover.ts";
-import { withPending } from "#/timeline/rows.ts";
+import { makeAbove } from "#/timeline/pendingPlace.ts";
+import type { RowOf } from "#/timeline/row.ts";
+import { waitingRows, withPending } from "#/timeline/rows.ts";
 
 const CLAUDE = EngineId.make("claude");
 const PREVIEW: HandoverPreview = {
@@ -61,7 +63,7 @@ const shown = (
   turns: ReadonlyArray<Thread.Turn>,
   preview: HandoverPreview | null,
   live = NOTHING_LIVE,
-  sent: ReadonlyArray<typeof SENT> = [],
+  sent: ReadonlyArray<RowOf<"user">> = [],
 ) => {
   const running = turns.at(-1)?.state === "running";
   const rows = timelineRows({
@@ -73,7 +75,9 @@ const shown = (
     look: USUAL_LOOK,
     expanded: new Set(),
   });
-  return withPending(rows, { turns, sent, live, running, handover: pendingHandover(preview, live, turns) });
+  const row = pendingHandover(preview, live, turns);
+  const coming = row === undefined ? [] : [{ row, above: makeAbove()(preview?.carrier, sent) }];
+  return withPending(rows, { sent, coming, live, running });
 };
 const kinds = (...of: Parameters<typeof shown>) => shown(...of).map(({ kind }) => kind);
 
@@ -102,6 +106,19 @@ it("stands over the message that it is for, and at the end while the agent works
   expect(kinds([SPOKEN], PREVIEW, MAKING, [SENT])).toEqual(["user", "assistant", "handover", "user"]);
   expect(kinds([WORKING], PREVIEW).at(-1)).toBe("handover");
   expect(kinds([WORKING], PREVIEW).length).toBeGreaterThan(2);
+
+  // The agent before has the first one, and the second waits for the other agent.
+  const content: Thread.UserItem = { _tag: "User", text: "go on" };
+  const both = waitingRows(
+    [
+      { id: "one", at: 5, content },
+      { id: "two", at: 6, content },
+    ],
+    true,
+  );
+  expect(kinds([WORKING], PREVIEW, NOTHING_LIVE, both).slice(-3)).toEqual(["user", "user", "handover"]);
+  const carried = { ...PREVIEW, carrier: "two" };
+  expect(kinds([WORKING], carried, NOTHING_LIVE, both).slice(-3)).toEqual(["user", "handover", "user"]);
 });
 
 it("has the note take its place, and folds away if it is taken back", () => {

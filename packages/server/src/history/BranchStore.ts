@@ -64,7 +64,7 @@ export class BranchStore extends Context.Service<
     readonly showing: (id: ThreadId, position: number) => Stored<ShownOn | undefined>;
     /**
      * The last position before a message that the thread shows: where its branch begins, if nothing was said there before
-     * it. Nothing if the thread shows no such message.
+     * it. Updated instructions that came with the message are no such thing. Nothing if the thread shows no such message.
      */
     readonly beginningOf: (id: ThreadId, position: number) => Stored<number | undefined>;
     /** Deletes what no thread shows any more, with its items, turns and contents. Within a transaction. */

@@ -802,7 +802,9 @@ export function makeConversations(names: ReadonlyArray<string>) {
       const all = waiting.get(id) ?? [];
       // As the server does, which tells of what was taken before it says what still waits.
       waiting.set(id, []);
-      change(id, state, [...all.map(({ content }) => content), ...more]);
+      const updated = more.filter(({ _tag }) => _tag === "Instructions");
+      const rest = more.filter(({ _tag }) => _tag !== "Instructions");
+      change(id, state, [...updated, ...all.map(({ content }) => content), ...rest]);
     },
     /** It is stopped before it has any of that. */
     stopBefore: (id: string) => {
