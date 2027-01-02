@@ -88,6 +88,8 @@ export const makeProjectsHere = Effect.gen(function* () {
       defaults: Effect.sync(() => ({ settings: around.settings, presets: [] })),
       policies: Effect.sync(() => policies),
       environments: Effect.sync(environments),
+      environmentsAmong: ({ ids, names }) =>
+        Effect.sync(() => environments().filter((one) => ids.includes(one.id) || names.includes(one.name))),
       environment: (id) =>
         Effect.suspend(() => {
           const found = environments().find((one) => one.id === id);
