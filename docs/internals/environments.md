@@ -92,6 +92,14 @@ A sandbox also goes when its project is deleted for good, unless the person kept
 
 An archive has the folders of the machine's spec that are there, encrypted in parts of 8 MB. The bytes go through Loft, so the environment never gets a key to the storage.
 
+**What the image has packs them** (`packFolder.sh`, `unpackFolder.sh`): `tar`, with `zstd` on all processors if it is there, or else `gzip` on one, which takes several times as long.
+
+- **Nothing is written to the disk of the machine** but what is unpacked, as it may be full.
+- **Loft asks for each 8 MB**, as the connection holds nobody back: with a slow storage, all of the archive would end up in Loft's memory. What comes beyond that fails the archive, as anything may run in a sandbox. On the way back, the machine says when it has taken as much.
+- **An archive is whole** if `tar` and all after it ended well, something came of it, and each part could be read back. Only then the machine goes.
+- **Its first bytes say what packed it**, also of those from before there was `zstd`. If the image has none by now, Loft unpacks that itself and hands on the plain `tar`.
+- **How large it gets is known only at its end.** If Loft's own disk gets too full on the way, the rest is only counted, so that the machine isn't woken again before there is room for all of it.
+
 **A template that follows a tag** has its image by the digest of the index, which is good for all processors, and beside it the tag of that build if the label `org.opencontainers.image.version` names one. `TemplateImagesLive.ts` asks for the digest alone, by `HEAD`, which Docker Hub counts as no download. What a registry has said is only in memory. If it doesn't answer or refuses the login, the list of updates says that, and not that there is nothing newer.
 
 **To its template of now.** A machine keeps what its template said when it was made (`from_template`), so Loft can tell what the person changed of this one from what the template changed since (`templateUpdate.ts`). Folders change in place: they only say what the next archive takes. What can't change in place is made anew: the machine is archived as always, with its old and its new folders, and takes its new spec at the moment it is (`renewing`). So wherever a server stops, there's a whole machine or a whole archive.
@@ -105,8 +113,9 @@ An archive has the folders of the machine's spec that are there, encrypted in pa
 - **The queue of many machines** (`machineQueue.ts`) holds up sleeping archives and renews while `roomKeeper` is making room, and runs them one at a time when `roomKeeper` is stuck. Above the lower mark it does neither, whatever `making_room` says, if the largest few that sleep there fit together; `roomKeeper` never picks one that waits in the queue.
 - **The room is known late** on some file systems, so nothing is decided for a minute after each.
 - **Every three are looked at together.** If less than a quarter of what they took is free, more would go in vain for an hour. What others took meanwhile counts as made free, as people go on working and sandboxes fall asleep. Those whose time is over go on, one at a time.
+- **What a server left** that was killed in the middle of an archive is removed before the next try, as it takes the room of that.
 - **Before one is woken**, also when its time is over, a few bytes are written to the storage for archives. Waking it ends its programs, which would be for nothing if the storage is away.
-- **Loft's own disk** keeps a reserve that only uploads and the database may use (`Blobs.hasRoom`). It is asked with 1 GB before one is woken, as nobody knows yet how large its archive is, or with the size of one that did not fit, and for what is still to come before each part.
+- **Loft's own disk** keeps a reserve that only uploads and the database may use (`Blobs.hasRoom`). It is asked with 1 GB before one is woken, as nobody knows yet how large its archive is, or with the size of one that did not fit, and before each part.
 - **Its programs end before `tar` runs** (`endPrograms`). They come back with the memory, and one that had little left would read the same from its disk again and again.
 - **It is woken with its memory**, although all that runs in it ends. Going by the disk alone takes microsandbox as long, as it unpacks the whole file either way. And what was written in the last seconds may be only in the memory: a commit from then was broken without it.
 - **One that fails sleeps on.** It isn't tried again and again as others are, as each try takes that much room.

@@ -179,6 +179,16 @@ export const makeMachineSteps = Effect.fn("makeMachineSteps")(function* (limits:
     const { id, state } = record;
     const folders = foldersToKeep(record);
     yield* mayWake(record, provider);
+    // If this server stood still, another one may have archived it by now.
+    const isAsItWas = Effect.map(
+      records.get(id),
+      (now) => now?.leaving === record.leaving && now.ref === ref && now.archive?.id === record.archive?.id,
+    );
+    // What a server left that was killed in the middle of one takes the room of the next.
+    yield* Effect.ignore(archives.clear(id, yield* blobs.fresh, record.archive ?? undefined, isAsItWas), {
+      log: "Warn",
+      message: "What was left of an earlier archive is still there",
+    });
     if (state === "cold") {
       // Its programs end, which is not to be in vain.
       yield* archives.check(id);

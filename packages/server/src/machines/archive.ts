@@ -9,7 +9,7 @@ import * as Base64 from "effect/encoding/Base64";
 
 import { Blobs } from "../blobs/Blobs.ts";
 import type { BlobProblem } from "@loft/plugin/server/StorageKinds";
-import { makeSealedBlobs, PART, PARTS_AT_ONCE } from "../blobs/sealedBlobs.ts";
+import { makeSealedBlobs, PARTS_AT_ONCE } from "../blobs/sealedBlobs.ts";
 import type { SealedStore } from "../blobs/sealedBlobs.ts";
 import { makeKeys } from "../secrets/keys.ts";
 import type { Workplace } from "../environments/workplaces.ts";
@@ -22,6 +22,8 @@ export const archivePlace = (id: EnvironmentId) => `machine-archive:${id}`;
 
 /** Hardly one is larger. How large one becomes is known only once its machine is awake. */
 const LARGE = 1024 ** 3;
+/** Of one folder, which is half a terabyte. Whatever runs in a sandbox could go on for ever. */
+const MOST_PARTS = 2 ** 16;
 
 const inFolder = (id: EnvironmentId, archive: Pick<Archive, "id">) => `${folderOf(id)}${archive.id}/`;
 const nameOf = (id: EnvironmentId, archive: Pick<Archive, "id">, folder: number, part: number) =>
@@ -65,15 +67,18 @@ export const makeArchives = Effect.fn("makeArchives")(function* () {
     return (yield* sha256(bytes)) === expected ? bytes : yield* notBack("a part of it is another one");
   });
 
-  /** Removes all in a folder of a storage, but for what is in `kept`. */
-  const empty = Effect.fnUntraced(function* (storage: StorageId, folder: string, kept?: string) {
+  /** Removes all in a folder of a storage, but for what is in `kept`, if that may still be once it is known what it is. */
+  const empty = Effect.fnUntraced(function* (
+    storage: StorageId,
+    folder: string,
+    kept?: string,
+    mayStill: Effect.Effect<boolean> = Effect.succeed(true),
+  ) {
     const store = blobs.at(storage);
-    const names = yield* store.list(folder);
-    yield* Effect.forEach(
-      names.filter((name) => kept === undefined || !name.startsWith(kept)),
-      store.remove,
-      { concurrency: PARTS_AT_ONCE, discard: true },
-    );
+    const names = (yield* store.list(folder)).filter((name) => kept === undefined || !name.startsWith(kept));
+    if (names.length > 0 && (yield* mayStill)) {
+      yield* Effect.forEach(names, store.remove, { concurrency: PARTS_AT_ONCE, discard: true });
+    }
   });
 
   return {
@@ -103,29 +108,38 @@ export const makeArchives = Effect.fn("makeArchives")(function* () {
       const store = yield* storeOf(id, made);
       const present = yield* Effect.filter(folders, (folder) => isThere(at, folder));
       let total = 0;
-      const storeAll = Effect.forEach(
-        present,
-        Effect.fnUntraced(function* (folder, index) {
-          const { size, read, forget } = yield* packFolder(at, folder);
-          total += size;
-          sizes.set(id, total);
-          const parts = yield* Effect.forEach(
-            Array.from({ length: Math.ceil(size / PART) }, (_, number) => number),
-            Effect.fnUntraced(function* (number) {
-              const offset = number * PART;
-              const length = Math.min(PART, size - offset);
-              const bytes = yield* read(offset, length);
-              const hash = yield* sha256(bytes);
-              const name = nameOf(id, made, index, number);
-              yield* Effect.andThen(blobs.hasRoom(storage, size - offset), store.put(name, bytes)).pipe(
-                Effect.catchTag("BlobProblem", (problem: BlobProblem) => notStored(problem.detail, problem)),
-              );
-              return { size: length, sha256: hash };
+      /** Why the rest is only counted: once it is known how large it is, no machine is woken in vain again. */
+      let noRoom: BlobProblem | undefined;
+      const storeAll = Effect.forEach(present, (folder, index) =>
+        packFolder(at, folder).pipe(
+          Stream.zipWithIndex,
+          Stream.mapEffect(
+            Effect.fnUntraced(function* ([bytes, number]) {
+              if (number >= MOST_PARTS) {
+                return yield* notStored("a folder is too large");
+              }
+              total += bytes.length;
+              sizes.set(id, total);
+              if (noRoom === undefined) {
+                yield* Effect.catchTag(blobs.hasRoom(storage, bytes.length), "BlobProblem", (problem) =>
+                  Effect.sync(() => {
+                    noRoom = problem;
+                  }),
+                );
+              }
+              if (noRoom === undefined) {
+                yield* store.put(nameOf(id, made, index, number), bytes);
+              }
+              return { size: bytes.length, sha256: yield* sha256(bytes) };
             }),
             { concurrency: PARTS_AT_ONCE },
-          ).pipe(Effect.ensuring(forget));
-          return { folder, parts };
-        }),
+          ),
+          Stream.runCollect,
+          Effect.map((parts) => ({ folder, parts })),
+        ),
+      ).pipe(
+        Effect.tap(() => noRoom ?? Effect.void),
+        Effect.catchTag("BlobProblem", (problem) => notStored(problem.detail, problem)),
       );
       return yield* storeAll.pipe(
         Effect.map((saved): Archive => ({ ...made, folders: saved })),
@@ -161,8 +175,8 @@ export const makeArchives = Effect.fn("makeArchives")(function* () {
     }),
     /** Removes all that was ever stored of a machine there, but for `kept`. */
     clear: Effect.fn("Archives.clear")(
-      (id: EnvironmentId, storage: StorageId, kept?: Pick<Archive, "id">) =>
-        empty(storage, folderOf(id), kept === undefined ? undefined : inFolder(id, kept)),
+      (id: EnvironmentId, storage: StorageId, kept?: Pick<Archive, "id">, mayStill?: Effect.Effect<boolean>) =>
+        empty(storage, folderOf(id), kept === undefined ? undefined : inFolder(id, kept), mayStill),
       Effect.catchTag(
         "BlobProblem",
         (cause) =>
