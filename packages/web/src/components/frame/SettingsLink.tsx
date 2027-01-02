@@ -11,7 +11,7 @@ import { useIsPhone } from "@loft/ui/useIsPhone";
 import { unheard } from "@loft/utils/answering";
 import { Link, linkOptions, useNavigate } from "@tanstack/react-router";
 import { createContext, useContext } from "react";
-import type { MouseEventHandler, ReactNode } from "react";
+import type { MouseEventHandler, ReactNode, Ref } from "react";
 
 import { partKey } from "#/components/frame/page.ts";
 import { PARTS } from "#/components/projects/parts.ts";
@@ -24,6 +24,7 @@ export const ALL_SETTINGS = "all";
 type Section = SettingsPageId | typeof ALL_SETTINGS;
 
 interface SettingsLinkProps {
+  readonly ref?: Ref<HTMLAnchorElement> | undefined;
   readonly section: Section;
   readonly projectId?: ProjectId | undefined;
   /** The key of what to show on that page. */

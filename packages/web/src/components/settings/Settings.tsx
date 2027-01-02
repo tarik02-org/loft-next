@@ -45,6 +45,7 @@ import { ListHead, NARROW, PageHead } from "#/components/settings/SettingsHead.t
 import { PresetBar } from "#/components/settings/PresetDialog.tsx";
 import { PresetPlace, useChosenPlace, useChosenPreset, presetPlace } from "#/components/settings/place.tsx";
 import { SettingsNav } from "#/components/settings/SettingsNav.tsx";
+import { Tour } from "#/components/onboarding/Tour.tsx";
 import { SettingsPages } from "#/components/settings/SettingsPages.tsx";
 import { useSettingsSearch } from "#/components/settings/useSettingsSearch.ts";
 import { useKeptSearch } from "@loft/client/finding/keptSearch";
@@ -218,6 +219,16 @@ export function SettingsWindow({
     onClose();
   };
 
+  const close = () => {
+    // A field is saved when it is left, and one that disappears with the dialog never is.
+    flushSync(() => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    });
+    leavePage(onClose);
+  };
+
   return (
     <DialogPrimitive.Root
       open={open}
@@ -227,13 +238,7 @@ export function SettingsWindow({
           search("");
           return;
         }
-        // A field is saved when it is left, and one that disappears with the dialog never is.
-        flushSync(() => {
-          if (document.activeElement instanceof HTMLElement) {
-            document.activeElement.blur();
-          }
-        });
-        leavePage(onClose);
+        close();
       }}
       onOpenChangeComplete={(isShown) => {
         if (!isShown) {
@@ -348,6 +353,7 @@ export function SettingsWindow({
               </LeavingContext>
               <UnsavedAsked />
             </UnsavedContext>
+            <Tour isInSettings onEscape={close} />
           </DialogPrimitive.Popup>
         </DialogPrimitive.Viewport>
       </DialogPrimitive.Portal>

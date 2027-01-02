@@ -12,6 +12,7 @@ import { useContext } from "react";
 import type { ComponentType } from "react";
 
 import { Choices, Connecting, PageConnections } from "#/components/connections/AddTo.tsx";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import type { Selection } from "#/components/connections/AddTo.tsx";
 import type { KnownService } from "#/components/connections/KnownConnections.tsx";
 import type { Kind } from "#/components/connections/kinds.ts";
@@ -46,7 +47,7 @@ export function Rows({ title, rows, overview = false }: RowsProps) {
   const openItem = useContext(OpenConnectionItemContext);
   const place = useContext(PlaceContext);
   return (
-    <SettingsSection compact id={overview ? title : null} title={title} count={rows.length}>
+    <SettingsSection ref={SPOTS.connections.ref} compact id={overview ? title : null} title={title} count={rows.length}>
       {rows.length === 0 && <Empty>None in this zone.</Empty>}
       {rows.map(({ service, item }) => (
         <SettingsRow
@@ -85,7 +86,11 @@ function KindPage({ title, ...selection }: Selection & { readonly title: string 
     case "Choices":
       return <Choices title={title} {...selection} />;
     case "Service":
-      return <ServicePage key={way.known.service.name} {...way.known} />;
+      return (
+        <div ref={SPOTS.connections.ref} className="flex flex-col gap-8">
+          <ServicePage key={way.known.service.name} {...way.known} />
+        </div>
+      );
     case "Rows":
       return <Rows title={title} rows={rows} />;
   }

@@ -25,6 +25,8 @@ import { namingNow } from "@loft/client/finding/renaming";
 import { useZoneForNew } from "@loft/client/finding/shownZone";
 
 import { bannersOf } from "#/components/banners/drawn.tsx";
+import { TourChip } from "#/components/onboarding/TourChip.tsx";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { Composer } from "#/components/composer/Composer.tsx";
 import { SkillCalls } from "#/components/editor/SkillCalls.tsx";
 import { canMention, suggested } from "@loft/client/message/mentionable";
@@ -247,6 +249,7 @@ function StartPage({
       className={isPhone ? "relative flex size-full min-h-0 flex-col" : "m-auto w-full px-(--workspace-gutter) pb-28"}
     >
       {isPhone && isWithoutTabs && <NewHead draft={id} />}
+      {isPhone && isWithoutTabs && <TourChip className="mx-3 mt-2" />}
       {leaving !== undefined && (
         <Leaving sent={leaving} field={field} title={heading} message={leavingMessage} isWithoutTabs={isWithoutTabs} />
       )}
@@ -260,7 +263,14 @@ function StartPage({
         )}
       </div>
       <div
-        ref={field}
+        ref={(element) => {
+          field.current = element;
+          const unmark = isWithoutTabs ? SPOTS.composer.ref(element) : undefined;
+          return () => {
+            field.current = null;
+            unmark?.();
+          };
+        }}
         inert={isCreating}
         className={
           !isPhone

@@ -38,6 +38,7 @@ import {
 import { useAuthStatus } from "@loft/client/auth/entering";
 import { useNewTlsKey, useServerKey } from "@loft/client/queries/credentials";
 import { hasPasskeys } from "#/connection/passkeys.ts";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import type { OwnPage } from "#/components/frame/page.ts";
 import { LimitsFields } from "#/components/programs/LimitsFields.tsx";
 import { WaitingPrograms } from "#/components/programs/WaitingPrograms.tsx";
@@ -143,6 +144,7 @@ function Passkeys() {
   const now = useNow();
   return (
     <Things
+      ref={SPOTS.passkeys.ref}
       {...PARTS.passkeys}
       {...(hasPasskeys
         ? {}

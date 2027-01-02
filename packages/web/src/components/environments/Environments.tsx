@@ -3,6 +3,7 @@ import { ENVIRONMENTS } from "@loft/domain/TurnedOff";
 import { useTurnedOff } from "@loft/plugin/kit/TurnedOff";
 import { computerState, updateWord } from "@loft/client/equipment/computers";
 import { UpdateButton } from "#/components/environments/ComputerUpdate.tsx";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { ComputerDialog } from "#/components/environments/ComputerDialog.tsx";
 import { ENV, refOf } from "@loft/domain/Equipment";
 import type { Environment, Target } from "@loft/domain/Environment";
@@ -160,6 +161,7 @@ function Environments() {
     <VitalsContext value={vitals}>
       <WaitingComputers />
       <Things
+        ref={SPOTS.environments.ref}
         compact
         id={null}
         title="Environments"

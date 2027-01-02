@@ -218,6 +218,7 @@ const OWN = {
   "settings.open": { title: "Settings", inMenu: "Settings…", group: APP, keys: ["Mod+,"] },
   "updates.open": { title: "Updates…", group: APP, words: "newer version what's new", keys: [] },
   "diagnostics.open": { title: "Diagnostics", group: APP, words: "log problem help", keys: [] },
+  "tour.look": { title: "Show me around", group: APP, words: "help tour guide where learn", keys: [] },
   "docs.open": { title: "Documentation", group: APP, words: "help guide manual", keys: [] },
   "settings.search": { title: "Search settings", group: APP, keys: ["/", "Mod+F"], where: "settings" },
 } as const satisfies Readonly<Record<string, Listed>>;

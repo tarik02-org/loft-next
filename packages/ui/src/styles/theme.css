@@ -471,6 +471,18 @@
   }
 }
 
+/* A corner of the ring of a spotlight: a quarter of its line, and the shade outside of that. `--middle` is that of the circle. */
+@utility ring-corner {
+  width: var(--corner);
+  height: var(--corner);
+  background: radial-gradient(
+    circle at var(--middle),
+    transparent calc(var(--corner) - 2.25px),
+    var(--primary) calc(var(--corner) - 1.75px) calc(var(--corner) - 0.25px),
+    rgb(0 0 0 / var(--shade)) calc(var(--corner) + 0.25px)
+  );
+}
+
 /* For what lies over something: a ground that lets a little of it through, `/(--glass-opacity)`, and this. */
 @utility glass {
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));

@@ -68,6 +68,7 @@
     "./drafts/useStash": "./src/drafts/useStash.ts",
     "./drafts/useVersions": "./src/drafts/useVersions.ts",
     "./drafts/versions": "./src/drafts/versions.ts",
+    "./drafts/starting": "./src/drafts/starting.ts",
     "./drafts/stash": "./src/drafts/stash.ts",
     "./drafts/threadDrafts": "./src/drafts/threadDrafts.ts",
     "./drafts/sendLeft": "./src/drafts/sendLeft.ts",

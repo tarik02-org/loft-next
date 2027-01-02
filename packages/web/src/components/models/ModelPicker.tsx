@@ -36,6 +36,7 @@ import { InThisTurn } from "#/components/levels/InThisTurn.tsx";
 import { LevelPicker } from "#/components/levels/LevelPicker.tsx";
 import { LimitSign, LimitsOfModels, withLimits } from "#/components/models/LimitsOfModels.tsx";
 import { EngineMark, ProviderMark, SpeedMark } from "#/components/models/marks.tsx";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { ModelSheet } from "#/components/phone/ModelSheet.tsx";
 import { useConversation } from "#/dock/panel.ts";
 
@@ -217,7 +218,9 @@ export function ModelPicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<ComposerControl {...look} />}>{shown}</PopoverTrigger>
+      <PopoverTrigger ref={isOfMessage ? SPOTS.model.ref : undefined} render={<ComposerControl {...look} />}>
+        {shown}
+      </PopoverTrigger>
       <PopoverPopup padding="none" align={isOfMessage ? "end" : "start"} side={side}>
         {content}
         {footer}
