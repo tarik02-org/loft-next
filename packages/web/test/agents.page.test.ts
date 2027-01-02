@@ -261,6 +261,8 @@ it("opens over its list, which stays, and goes back to it step by step without l
   expect(oneHere("main [aria-label='Agents']")).toBe(list);
 
   await app.fill("When to use it", "Reads the charts");
+  // As the pointer does that presses what comes next.
+  app.leaveField();
   await app.press("Change where it is available");
   await app.until("one above the other", () => dialogs().length === 2);
   app.key("Escape");
