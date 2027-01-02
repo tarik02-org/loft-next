@@ -65,6 +65,7 @@
     "./foldMotion": "./src/motion/foldMotion.ts",
     "./glideRow": "./src/motion/glideRow.ts",
     "./intoSight": "./src/scroll/intoSight.ts",
+    "./article": "./src/rows/article.tsx",
     "./appearance": "./src/page/appearance.ts",
     "./wornMarks": "./src/page/wornMarks.ts",
     "./ColorField": "./src/base/ColorField.tsx",

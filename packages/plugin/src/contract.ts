@@ -101,6 +101,7 @@ export const CONTRACT = {
     "AnchoredScroll",
     "ansi",
     "appearance",
+    "article",
     "badge",
     "button",
     "Choice",

@@ -4,14 +4,13 @@ import { SHOWN_HERE } from "@loft/plugin/client/change";
 import { useViewRef } from "@loft/plugin/client/view";
 import { useStart } from "@loft/plugin/client/start";
 import { useTabs } from "@loft/plugin/client/Tabs";
-import { AnchoredScroll } from "@loft/ui/AnchoredScroll";
-import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
+import { Article, ArticleBody, ArticleScroll, Fact, Facts } from "@loft/ui/article";
+import type { ArticleHandle } from "@loft/ui/article";
 import { Problem } from "@loft/ui/notes";
 import { Tip } from "@loft/ui/Tip";
 import { Anchor } from "@loft/ui/anchor";
 import { Button } from "@loft/ui/button";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSearchInput, MenuSeparator, MenuTrigger } from "@loft/ui/menu";
-import { useMovingTitle } from "@loft/ui/movingTitle";
 import { OPENS } from "@loft/ui/opens";
 import { useSettledDown } from "@loft/ui/useSettledDown";
 import { cn } from "@loft/ui/utils";
@@ -32,7 +31,6 @@ import { useEditing } from "../client/editing.ts";
 import { shortNameOf } from "../contract/Forge.ts";
 import type { Issue, ItemRef, RelatedIssue } from "../contract/Forge.ts";
 import { Conversation, OrderRow } from "./Conversation.tsx";
-import { Fact, Facts } from "./Facts.tsx";
 import { Description, Head } from "./Head.tsx";
 import { ItemBar } from "./ItemBar.tsx";
 import { LabelPicker, PeoplePicker } from "./Pickers.tsx";
@@ -80,8 +78,7 @@ function IssuePage({ issue, project, shown, open, isFetching, onRefresh }: Issue
   const move = useMove();
   const assign = useAssign();
   const kept = useViewRef("scroll", Anchor);
-  const title = useMovingTitle();
-  const scroll = useRef<AnchoredScrollHandle>(null);
+  const scroll = useRef<ArticleHandle>(null);
   const editing = useEditing(issue);
   const { mayEdit, mayManage } = useRights(issue);
   const doings = useDoings(issue, {
@@ -95,11 +92,10 @@ function IssuePage({ issue, project, shown, open, isFetching, onRefresh }: Issue
   const { labels, assignees, type, priority, parent, relations = [], body, entries } = issue;
   const refusal = move.error ?? assign.error;
   return (
-    <div className="flex h-full min-w-0 flex-col bg-background">
+    <Article>
       <ItemBar
         item={issue}
         project={project}
-        titleRef={title.barRef}
         isFetching={isFetching}
         onRefresh={onRefresh}
         doings={doings}
@@ -114,13 +110,8 @@ function IssuePage({ issue, project, shown, open, isFetching, onRefresh }: Issue
           }}
         />
       </ItemBar>
-      <AnchoredScroll
-        kept={kept}
-        handle={scroll}
-        className="[container:item/size] min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
-        contentClassName="grid min-h-full grid-cols-1 grid-rows-[auto_auto_1fr] @min-[44rem]/item:grid-cols-[minmax(0,1fr)_13rem] @min-[44rem]/item:grid-rows-[auto_1fr]"
-      >
-        <Head item={issue} titleRef={title.pageRef} editing={mayEdit ? editing : undefined} />
+      <ArticleScroll kept={kept} handle={scroll}>
+        <Head item={issue} editing={mayEdit ? editing : undefined} />
         <Facts>
           <Fact
             label="Assignees"
@@ -160,7 +151,7 @@ function IssuePage({ issue, project, shown, open, isFetching, onRefresh }: Issue
           )}
           <Speakers of={of} />
         </Facts>
-        <div className="max-w-5xl min-w-0 space-y-4 px-4 pt-3 pb-6">
+        <ArticleBody>
           <Problem error={refusal} />
           {editing.edit === undefined && <Description text={body} />}
           {relations.length > 0 && (
@@ -176,9 +167,9 @@ function IssuePage({ issue, project, shown, open, isFetching, onRefresh }: Issue
             </section>
           )}
           <Conversation of={of} entries={entries} />
-        </div>
-      </AnchoredScroll>
-    </div>
+        </ArticleBody>
+      </ArticleScroll>
+    </Article>
   );
 }
 

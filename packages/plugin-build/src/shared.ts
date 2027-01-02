@@ -86,6 +86,7 @@ const LATER = new Set([
   "@loft/domain/treeOrder",
   "@loft/ui/anchor",
   "@loft/ui/AnchoredScroll",
+  "@loft/ui/article",
   "@loft/ui/choosing",
   "@loft/ui/CodeEditor",
   "@loft/ui/CodePiece",

@@ -2,15 +2,13 @@ import type { ThreadId } from "@loft/domain/Thread";
 import { useBringThreads, useThreads } from "@loft/plugin/client/known";
 import { useGoTo } from "@loft/plugin/client/GoTo";
 import { useStart } from "@loft/plugin/client/start";
-import { Tip } from "@loft/ui/Tip";
-import { OPENS } from "@loft/ui/opens";
+import { Fact, FactButton } from "@loft/ui/article";
 import { useNow } from "@loft/ui/useNow";
 import * as Elapsed from "@loft/utils/Elapsed";
 import { BellRingIcon } from "lucide-react";
 
 import { useLinksTo, useSpeakers } from "../client/coding.ts";
 import type { ItemRef } from "../contract/Forge.ts";
-import { Fact } from "./Facts.tsx";
 
 const MOST = 8;
 
@@ -46,21 +44,18 @@ export function Speakers({ of }: { readonly of: ItemRef }) {
           at === undefined ? "" : `Last ${Elapsed.ago(at, now)}`,
         ];
         return (
-          <Tip key={id} says={says.filter((line) => line !== "").join("\n")}>
-            <button
-              {...OPENS}
-              type="button"
-              className="inline-flex h-5 max-w-48 min-w-0 cursor-pointer items-center gap-1 rounded-md border border-border/60 px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => {
-                start(goTo.thread(id));
-              }}
-            >
-              <span className="truncate">{title}</span>
-              {link?.isWatched === true && (
-                <BellRingIcon aria-label="Woken by it" className="size-3 shrink-0 text-muted-foreground" />
-              )}
-            </button>
-          </Tip>
+          <FactButton
+            key={id}
+            tip={says.filter((line) => line !== "").join("\n")}
+            onPress={() => {
+              start(goTo.thread(id));
+            }}
+          >
+            <span className="truncate">{title}</span>
+            {link?.isWatched === true && (
+              <BellRingIcon aria-label="Woken by it" className="size-3 shrink-0 text-muted-foreground" />
+            )}
+          </FactButton>
         );
       })}
       {shown.length > MOST && <span className="text-muted-foreground">and {shown.length - MOST} more</span>}

@@ -1,12 +1,9 @@
-import type { ChangesOf } from "@loft/domain/LineComment";
 import { fileId } from "@loft/domain/FilePlace";
 import type { ProjectId } from "@loft/domain/Project";
-import { RepositoryId, Since } from "@loft/domain/Repository";
-import { ViewScope, useView } from "@loft/plugin/client/view";
+import type { Since } from "@loft/domain/Repository";
+import { ViewScope } from "@loft/plugin/client/view";
 import { useEnvironments } from "@loft/plugin/client/known";
-import { useWanted } from "@loft/plugin/client/wanted";
 import { carry } from "@loft/plugin/kit/carried";
-import { LINES } from "@loft/plugin/client/lineComments";
 import { EnvironmentNotice } from "@loft/plugin/kit/EnvironmentNotice";
 import { useGoTo } from "@loft/plugin/client/GoTo";
 import { useLines } from "@loft/plugin/web/Lines";
@@ -24,23 +21,19 @@ import { Said } from "@loft/ui/parts";
 import { useIsPhone } from "@loft/ui/useIsPhone";
 import { cn } from "@loft/ui/utils";
 import * as PosixPath from "@loft/utils/PosixPath";
-import * as Schema from "effect/Schema";
 import { ArrowRightIcon, ChevronDownIcon, RefreshCwIcon } from "lucide-react";
-import { useContext, useEffect, useEffectEvent } from "react";
+import { useContext } from "react";
 import type { ReactNode } from "react";
 
 import type { Changes, Checkout } from "../Changes.ts";
-import { useCheckouts } from "../client/changes.ts";
 import { picturesThere } from "../client/changedPictures.ts";
 import { carriedChanges } from "../client/changesShown.ts";
 import { ChangesPane } from "@loft/plugin/kit/ChangesPane";
 import { useCheckoutChanges } from "../client/checkoutChanges.ts";
+import { isSince, SCOPES, useWhichChanges } from "../client/whichChanges.ts";
 
-const SCOPES: Readonly<Record<Since, string>> = { branch: "Changes", commit: "Uncommitted" };
 /** With a library that is not small. */
 const loadReader = bring(() => import("@loft/ui/patch").then(({ loadedFrom }) => loadedFrom));
-const isSince = Schema.is(Since);
-const Chosen = Schema.NullOr(RepositoryId);
 
 interface ChangesTabProps {
   readonly projectId: ProjectId;
@@ -52,22 +45,8 @@ interface ChangesTabProps {
 export function ChangesTab({ projectId, shown }: ChangesTabProps) {
   const goTo = useGoTo();
   const start = useStart();
-  const checkouts = useCheckouts(projectId, shown);
-  const [chosen, setChosen] = useView("repository", Chosen, null);
-  const [since, setSince] = useView("since", Since, "commit");
-  const all = checkouts.data ?? [];
-  const current = all.find(({ id }) => id === chosen) ?? all[0];
   const { wanted: wantedLines } = useLines();
-  const wanted = useWanted(wantedLines, LINES)?.of;
-  const choose = useEffectEvent((of: ChangesOf | undefined, known: typeof checkouts.data) => {
-    if (of?._tag === "Repository" && known?.some(({ id }) => id === of.id) === true) {
-      setChosen(of.id);
-      setSince(of.since);
-    }
-  });
-  useEffect(() => {
-    choose(wanted, checkouts.data);
-  }, [wanted, checkouts.data]);
+  const { checkouts, all, current, since, setChosen, setSince } = useWhichChanges(projectId, shown, wantedLines);
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
       {current === undefined && checkouts.isPending ? (

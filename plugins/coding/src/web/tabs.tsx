@@ -2,6 +2,7 @@ import { ProjectId } from "@loft/domain/Project";
 import type { FoundPage, MentionLook } from "@loft/plugin/web/Mentions";
 import { makeTab } from "@loft/plugin/web/Tab";
 import type { TabLabel } from "@loft/plugin/web/Tab";
+import { ArticleOutline } from "@loft/ui/article";
 import { later } from "@loft/ui/later";
 import { ChangesOutline, CodeOutline } from "@loft/ui/Outline";
 import * as PosixPath from "@loft/utils/PosixPath";
@@ -28,7 +29,6 @@ import type { CommitRef, FileRef, ItemRef, ShownForge } from "../contract/Forge.
 import { CHANGES, COMMIT, commitOfMention, mentionOf, mentionOfCommit, refOfMention } from "../mention.ts";
 import { CHANGES_LABEL, ChangesLabel } from "./ChangesLabel.tsx";
 import { ItemChoices } from "./ItemChoices.tsx";
-import { ItemOutline } from "./ItemOutline.tsx";
 import { PicturesOf } from "./PicturesOf.tsx";
 import { COMMIT_LOOK, StateIcon, lookOf } from "./presentation.tsx";
 import { WaitingPulls } from "./WaitingPulls.tsx";
@@ -52,7 +52,7 @@ export const makeTabs = (coding: Coding) => {
   const item = makeTab(ITEM, {
     render: ({ params, project, shown, become }) =>
       inTab(
-        <ItemOutline />,
+        <ArticleOutline />,
         <PicturesOf of={params}>
           <ItemTab
             key={JSON.stringify(params)}
@@ -66,7 +66,7 @@ export const makeTabs = (coding: Coding) => {
       ),
     page: ({ params, become }) =>
       inTab(
-        <ItemOutline />,
+        <ArticleOutline />,
         <PicturesOf of={params}>
           <ItemTab key={JSON.stringify(params)} of={params} project={undefined} shown open={ITEM.at} become={become} />
         </PicturesOf>,
@@ -105,7 +105,7 @@ export const makeTabs = (coding: Coding) => {
   const commit = makeTab(COMMIT_TAB, {
     render: ({ params, shown, become }) =>
       inTab(
-        <ItemOutline />,
+        <ArticleOutline />,
         <CommitTab
           key={JSON.stringify(params)}
           of={params}
@@ -118,7 +118,7 @@ export const makeTabs = (coding: Coding) => {
       ),
     page: ({ params, become }) =>
       inTab(
-        <ItemOutline />,
+        <ArticleOutline />,
         <CommitTab
           key={JSON.stringify(params)}
           of={params}

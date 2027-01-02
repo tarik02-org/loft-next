@@ -1,7 +1,7 @@
 import { useView } from "@loft/plugin/client/view";
 import { useMessage } from "@loft/plugin/client/Message";
 import { useStart } from "@loft/plugin/client/start";
-import { FoldChevron } from "@loft/ui/FoldChevron";
+import { Card, FoldLine, Talk } from "@loft/ui/article";
 import { Badge } from "@loft/ui/badge";
 import { Button } from "@loft/ui/button";
 import { MenuCheckboxItem } from "@loft/ui/menu";
@@ -56,7 +56,7 @@ function EntryCard({ of, entry }: EntryCardProps) {
     );
   }
   return (
-    <div className="rounded-lg border border-border">
+    <Card>
       <CommentRow of={of} comment={comment}>
         {verdict !== undefined && (
           <Badge size="sm" variant={REVIEWED_BADGES[verdict]}>
@@ -76,7 +76,7 @@ function EntryCard({ of, entry }: EntryCardProps) {
           </Button>
         )}
       </CommentRow>
-    </div>
+    </Card>
   );
 }
 
@@ -96,23 +96,20 @@ export function Conversation({ of, entries, renderThread }: ConversationProps) {
   const draw = (entry: Entry) =>
     entry._tag === "Discussion" ? renderThread?.(entry) : <EntryCard key={keyOf(entry)} of={of} entry={entry} />;
   return (
-    <section aria-label="Comments" data-anchor="comments" className="space-y-3">
+    <Talk>
       {inOrder.filter((entry) => !isAside(entry)).map(draw)}
       {aside.length > 0 && (
-        <button
-          type="button"
-          aria-expanded={areAllShown}
-          className="flex cursor-pointer items-center gap-1 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => {
+        <FoldLine
+          isOpen={areAllShown}
+          onPress={() => {
             setAreAllShown(!areAllShown);
           }}
         >
-          <FoldChevron isOpen={areAllShown} className="size-3.5" />
           {namedAside(aside)}
-        </button>
+        </FoldLine>
       )}
       {areAllShown && inOrder.filter(isAside).map(draw)}
       <CommentForm of={of} placeholder="Leave a comment" />
-    </section>
+    </Talk>
   );
 }

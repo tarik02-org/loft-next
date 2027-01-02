@@ -2,7 +2,7 @@ import type { Project } from "@loft/domain/Project";
 import { useGoTo } from "@loft/plugin/client/GoTo";
 import { useThreads } from "@loft/plugin/client/known";
 import { useStart } from "@loft/plugin/client/start";
-import { Tip } from "@loft/ui/Tip";
+import { ArticleBar } from "@loft/ui/article";
 import { Button } from "@loft/ui/button";
 import { copyText } from "@loft/ui/copying";
 import {
@@ -18,7 +18,6 @@ import {
   MenuTrigger,
 } from "@loft/ui/menu";
 import { Spinner } from "@loft/ui/spinner";
-import { useIsPhone } from "@loft/ui/useIsPhone";
 import { cn } from "@loft/ui/utils";
 import {
   EllipsisIcon,
@@ -28,7 +27,7 @@ import {
   RefreshCwIcon,
   SquarePenIcon,
 } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 
 import { useForgeOf, useLink, useLinksIn, useWatch } from "../client/coding.ts";
 import { isOver, isPull, shortNameOf } from "../contract/Forge.ts";
@@ -42,8 +41,6 @@ interface ItemBarProps {
   readonly item: Pull | Issue;
   /** None on a page of its own. */
   readonly project: Project | undefined;
-  /** The place of the title in the bar, which `useMovingTitle` moves from the page to here. */
-  readonly titleRef: Ref<HTMLSpanElement>;
   readonly isFetching: boolean;
   readonly onRefresh: () => void;
   /** What only some have, before the menu. */
@@ -55,36 +52,25 @@ interface ItemBarProps {
 }
 
 /** The only thing that stays while one reads: which one it is, and all that can be done with it as a whole. */
-export function ItemBar({ item, project, titleRef, isFetching, onRefresh, children, doings, rows }: ItemBarProps) {
+export function ItemBar({ item, project, isFetching, onRefresh, children, doings, rows }: ItemBarProps) {
   const { ref, url, title, state } = item;
   const { forge } = useForgeOf(ref);
-  const isPhone = useIsPhone();
   const look = lookOf(ref, state, isPull(item) ? undefined : item.status);
   return (
-    <div className="@container/bar relative z-10 flex h-10 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-xs max-md:h-12 max-md:pe-0.5 max-md:text-sm">
-      <StateIcon look={look} className="size-3.5" />
-      <span className="hidden min-w-0 shrink-0 truncate text-muted-foreground @min-[44rem]/bar:inline">
-        {ref.repository}
-      </span>
-      {isPhone ? (
-        // Its name is over the tab there, and its title on the page.
-        <span className="flex-1" />
-      ) : (
-        <>
-          <PageLink
-            url={url}
-            title={`Open on ${forge?.name ?? "its host"}`}
-            className={cn("shrink-0 font-medium tabular-nums underline-offset-2 hover:underline", look.tone)}
-          >
-            {shortNameOf(ref, forge)}
-          </PageLink>
-          <span ref={titleRef} className="flex min-w-0 flex-1">
-            <Tip says={title} whenCut>
-              <span className="min-w-0 origin-top-left truncate font-semibold">{title}</span>
-            </Tip>
-          </span>
-        </>
-      )}
+    <ArticleBar
+      sign={<StateIcon look={look} className="size-3.5" />}
+      place={ref.repository}
+      name={
+        <PageLink
+          url={url}
+          title={`Open on ${forge?.name ?? "its host"}`}
+          className={cn("shrink-0 font-medium tabular-nums underline-offset-2 hover:underline", look.tone)}
+        >
+          {shortNameOf(ref, forge)}
+        </PageLink>
+      }
+      title={title}
+    >
       {children}
       <ItemMenu
         item={item}
@@ -94,7 +80,7 @@ export function ItemBar({ item, project, titleRef, isFetching, onRefresh, childr
         doings={doings}
         rows={rows}
       />
-    </div>
+    </ArticleBar>
   );
 }
 
