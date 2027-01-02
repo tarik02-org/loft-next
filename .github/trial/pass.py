@@ -1,4 +1,4 @@
-# pass.py <pattern>: hands on the entries of a tar that match, as they are, sparse maps and all
+# pass.py <pattern> <GB>: hands on the entries of a tar that match and are that large, as they are, sparse maps and all
 import sys,re
 i,o=sys.stdin.buffer,sys.stdout.buffer; pat=re.compile(sys.argv[1]); name=None; before=[]
 num=lambda b: int.from_bytes(b[1:],'big') if b[0]&0x80 else int(b.rstrip(b'\0 ') or b'0',8)
@@ -17,11 +17,12 @@ while True:
         if kind==b'x':
             m=re.search(rb'path=([^\n]*)\n',b); name=m.group(1).decode() if m else name
         continue
-    n=name or (h[345:500].rstrip(b'\0')+b'/'+h[:100].rstrip(b'\0')).decode().lstrip('/')
-    keep=o.write if pat.search(n) else None
+    n=name or h[:100].split(b'\0')[0].decode()
+    real=num(h[483:495]) if kind==b'S' else size
+    keep=o.write if pat.search(n) and real==int(sys.argv[2])<<30 else None
     if keep:
         for b in [*before,h]: keep(b)
-        print(n,size,num(h[483:495]) if kind==b'S' else '',file=sys.stderr)
+        print(n,size,real,file=sys.stderr)
     if kind==b'S' and h[482]:
         while True:
             b=i.read(512)

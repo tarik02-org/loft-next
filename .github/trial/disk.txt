@@ -11,7 +11,7 @@ disks() { case $1 in *.zst) zstd -dc $1;; *) cat $1;; esac | tar tv | grep '/lay
 asleep() { # <box> <file> [flush]
   timeout 60 $M exec -u root $1 -- bash -c "$LET_GO" < /dev/null; sleep 10; $M pause $1 -q ${3:+--guest-flush $3} || return 1
   $M snap create --full --sandbox $1 -f --plain-tar -q -o $2 || return 1; $M remove -f $1 -q; }
-only() { python3 $T/pass.py 'layers/.*\.raw$'; }
+only() { python3 $T/pass.py 'layers/.*\.raw$' 32; }
 
 echo "== 0 a disk of somebody else, by --mount-disk"
 truncate -s 2G own.raw; mkfs.ext4 -q own.raw
@@ -45,8 +45,8 @@ t "disk to sleep, flushed" asleep disk disk.msb required; size "disk" disk.msb; 
 t "disk, zstd -1" zstd -q -f -T0 -1 disk.msb -o disk.zst; size "disk, zstd -1" disk.zst
 
 echo "== 3 packed on the host, of the file of a sleeping one"
-t "its data disk out of the plain file, zstd -1" bash -o pipefail -c "python3 $T/pass.py 'layers/.*\.raw$' < disk.msb | zstd -q -T0 -1 > data.1"; cat out.txt; size "data, zstd -1" data.1
-t "its data disk out of the packed file, zstd -3" bash -o pipefail -c "zstd -dc disk.zst | python3 $T/pass.py 'layers/.*\.raw$' | zstd -q -T0 -3 > data.3"; size "data, zstd -3" data.3
+t "its data disk out of the plain file, zstd -1" bash -o pipefail -c "python3 $T/pass.py 'layers/.*\.raw$' 32 < disk.msb | zstd -q -T0 -1 > data.1"; cat out.txt; size "data, zstd -1" data.1
+t "its data disk out of the packed file, zstd -3" bash -o pipefail -c "zstd -dc disk.zst | python3 $T/pass.py 'layers/.*\.raw$' 32 | zstd -q -T0 -3 > data.3"; size "data, zstd -3" data.3
 back() { rm -rf back; mkdir back; zstd -dc $1 | tar xS -C back && mv $(find back -type f) $2; }
 t "back to a disk" back data.3 data.raw; size "disk" data.raw
 cp --sparse=always data.raw check.raw; e2fsck -fn check.raw 2>&1 | tail -4; e2fsck -fp check.raw; mkdir -p m; sudo mount -o loop check.raw m; sudo python3 $T/look.py m/work | sha256sum; sudo git -c safe.directory='*' -C m/work/loft log -1 --format=%H; df -m m | tail -1; sudo umount m
@@ -79,7 +79,7 @@ rm -f *.raw *.msb data.*; $M volume rm d3 d4 d2
 
 echo "== 7 small"
 t "make" made small "--mount-named s1:/data:kind=disk,size=32G"; bound small; x small 'cd ~/work && git clone -q --depth 1 https://github.com/sindresorhus/p-limit'
-t "to sleep" asleep small small.msb required; t "packed" bash -o pipefail -c "python3 $T/pass.py 'layers/.*\.raw$' < small.msb | zstd -q -T0 -3 > data.3"; size "small data" data.3; t "a new one until a command ran" fresh two d2 $IMAGE2; $M remove -f two -q
+t "to sleep" asleep small small.msb required; t "packed" bash -o pipefail -c "python3 $T/pass.py 'layers/.*\.raw$' 32 < small.msb | zstd -q -T0 -3 > data.3"; size "small data" data.3; t "a new one until a command ran" fresh two d2 $IMAGE2; $M remove -f two -q
 
 echo "== 8 an owned one"
 t "make" made owned "--mount-owned /data:kind=disk,size=32G"; bound owned; x owned 'head -c 1500000000 /dev/urandom > ~/work/a; sync'
