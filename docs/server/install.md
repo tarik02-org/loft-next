@@ -138,7 +138,7 @@ The link is valid for an hour. A new password signs out all devices. Passkeys an
 
 ## Health
 
-`GET /api/health` needs no sign-in. It answers `200` when Loft is ready, and `503` when the database doesn't answer or the server is stopping. The image checks it every 30 seconds.
+`GET /api/health` needs no sign-in. It answers `200` when Loft is ready, and `503` when the database doesn't answer or the server is stopping. The image checks it every 30 seconds. [Several servers](configuration.md#without-the-database) lead their pages to each other by it.
 
 ## Stop it
 
@@ -151,6 +151,6 @@ When Loft is told to stop, no agent starts another step, and answers that models
 | Commands in the workspace, or on the server itself in a container | get the same minute, then they end, and the agent is told |
 | Calls of MCP servers, and of plugins' tools that change something | get the same minute, then they end, and the agent is told |
 
-If Loft is killed earlier, nothing is lost except the answer that was being written.
+If Loft is killed earlier or crashes, nothing is lost except the answer that was being written. Loft asks the agent once to go on, and the thread says so. If the server stops again before anything came of it, the thread waits for **Continue**.
 
 `LOFT_STOP_PATIENCE` changes the minute. If you make it longer, change the 90 seconds, too. [An update](updates.md) waits for up to half an hour instead.

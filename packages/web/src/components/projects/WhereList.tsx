@@ -1,16 +1,13 @@
-import { byId } from "@loft/domain/projectTree";
-import { Button } from "@loft/ui/button";
 import { useNow } from "@loft/ui/useNow";
 import { useSettledDown } from "@loft/ui/useSettledDown";
 import { SearchField, SearchList, SearchRow, SearchRows } from "@loft/ui/SearchList";
 import { cn } from "@loft/ui/utils";
-import { ChevronDownIcon, FolderKanbanIcon, MessageSquareIcon } from "lucide-react";
+import { FolderKanbanIcon, MessageSquareIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useWhereFound } from "@loft/client/finding/useWhereFound";
 import type { WhereOptions } from "@loft/client/finding/useWhereFound";
 import type { Where } from "@loft/client/projects/projectChoices";
-import { fullName } from "@loft/client/projects/threadList";
 
 /** The same as somebody else may have kept it. */
 type Chosen = { readonly kind: Where["kind"]; readonly id: string };
@@ -83,24 +80,5 @@ export function WhereList({ value, label = LABEL, onPick, className, ...options 
         {isNothing && <p className="px-2 py-6 text-center text-sm text-muted-foreground">No results</p>}
       </SearchRows>
     </SearchList>
-  );
-}
-
-interface WhereButtonProps extends Pick<WhereListProps, "value" | "threads" | "all"> {
-  readonly onClick: () => void;
-}
-
-/** What was chosen, to be pressed for another choice. */
-export function WhereButton({ value, threads, all, onClick }: WhereButtonProps) {
-  const thread = value?.kind === "thread" ? threads.find(({ id }) => id === value.id) : undefined;
-  const project = value?.kind === "project" ? all.find(({ id }) => id === value.id) : undefined;
-  const shown = thread?.title ?? (project === undefined ? "" : fullName(byId(all), project.id));
-  const Icon = ICONS[value?.kind ?? "thread"];
-  return (
-    <Button variant="outline" className="w-full justify-start" aria-label={`To: ${shown}`} onClick={onClick}>
-      <Icon />
-      <span className="min-w-0 flex-1 truncate text-start font-normal">{shown}</span>
-      <ChevronDownIcon />
-    </Button>
   );
 }

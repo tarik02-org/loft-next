@@ -34,7 +34,7 @@ import { modelIn } from "@loft/client/models/modelChoice";
 import { EquipmentMenu } from "#/components/equipment/EquipmentMenu.tsx";
 import type { ProjectNaming } from "#/components/home/ProjectStart.tsx";
 import { ProjectStart } from "#/components/home/ProjectStart.tsx";
-import { EquipmentPickers } from "#/components/equipment/pickers.tsx";
+import { PlacePickers } from "#/components/equipment/pickers.tsx";
 import { useMainFolders } from "@loft/client/folders/mainFolders";
 import type { MainFolders } from "@loft/client/folders/mainFolders";
 import { useOpenSettings } from "#/components/frame/SettingsLink.tsx";
@@ -246,24 +246,22 @@ function StartPage({
           }
           context={
             <>
-              <EquipmentPickers
-                value={equipped}
-                {...(isWithoutTabs && naming === undefined
-                  ? { naming: { next: () => composer.current?.element() } }
-                  : {})}
-                zoneId={zoneId}
-                {...(project === undefined ? {} : { projectId: project.id })}
-                folders={folders}
-                onChange={equip}
-              />
+              {project === undefined && isWithoutTabs && naming === undefined && (
+                <PlacePickers
+                  value={equipped}
+                  naming={{ next: () => composer.current?.element() }}
+                  zoneId={zoneId}
+                  onChange={equip}
+                />
+              )}
               <EquipmentMenu
                 at={at}
+                value={equipped}
+                folders={folders}
                 settings={settings}
                 isBusy={isBusy}
+                onChange={equip}
                 onSay={onSay}
-                onAttach={(environmentId) => {
-                  equip({ ...equipped, environmentIds: [...equipped.environmentIds, environmentId] });
-                }}
               />
               {missed.length > 0 && (
                 <span role="status" className="shrink-0 px-1 text-xs whitespace-nowrap text-warning-foreground">

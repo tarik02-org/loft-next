@@ -36,7 +36,7 @@ export const makeContactRows = Effect.fn("makeContactRows")(function* () {
     all: contacts(sql`true`),
     /** They stay as they are until the transaction ends. */
     lock: (contactIds: ReadonlyArray<ContactId>) =>
-      contacts(sql`c.id = ANY(${uuids(contactIds)}::text[]::uuid[])`, sql`FOR UPDATE`),
+      contacts(sql`c.id = ANY(${uuids(contactIds)}::uuid[])`, sql`FOR UPDATE`),
     /** What those are a part of now; nothing for one that is gone. */
     rootOf: (contactId: ContactId) =>
       sql`WITH RECURSIVE ${roots(sql)} SELECT root::text AS id FROM roots WHERE id = ${uuid(contactId)}`.pipe(

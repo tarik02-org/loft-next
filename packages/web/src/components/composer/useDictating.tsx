@@ -2,6 +2,7 @@ import { useCommands } from "@loft/client/commands/offers";
 import { useShortcuts, withKeys } from "@loft/client/commands/context";
 import type { SpeechChoice } from "@loft/client/choosing/useSpeechChoice";
 import { speechOffered } from "@loft/client/models/speechChoices";
+import type { Taken } from "@loft/client/speech/dictations";
 import { useDictation } from "@loft/client/speech/useDictation";
 import { hideEvident } from "@loft/domain/evidentSecret";
 import type { ModelId } from "@loft/domain/Model";
@@ -44,6 +45,10 @@ interface DictatingOptions extends SpeaksTo {
   /** What the message is kept by until it is sent. */
   readonly draft: string;
   readonly isDisabled: boolean;
+  /** Takes what is written out of the field, to be sent with what is said. */
+  readonly take: () => Taken;
+  /** Whether sending it so is offered. */
+  readonly canSend: boolean;
   readonly editor: RefObject<EditorHandle | null>;
   /** All of the field, with its buttons. */
   readonly around: RefObject<HTMLElement | null>;
@@ -72,6 +77,8 @@ export function useDictating({
   speech,
   onBegin,
   isDisabled,
+  take,
+  canSend,
   editor,
   around,
 }: DictatingOptions): Dictating {
@@ -80,7 +87,7 @@ export function useDictating({
   const isShown = useInFront();
   const { chosen } = speech;
   const offered = speechOffered(speech.offers);
-  const { current, waiting, begin, end, drop, again } = useDictation({
+  const { current, waiting, begin, end, send, drop, again } = useDictation({
     key,
     name: draft,
     isShown,
@@ -92,6 +99,7 @@ export function useDictating({
       // All of it is looked through first: of a secret that is cut, nobody could tell what it is.
       before: Excerpt.clipEnd(hideEvident(editor.current?.before() ?? ""), MOST_AROUND),
     }),
+    take,
     insert: (text) => {
       editor.current?.insertText(text);
       if (isShown && !bringsKeyboard()) {
@@ -102,6 +110,7 @@ export function useDictating({
   const canBegin = current === undefined && speech.order.length > 0;
   const speak = () => {
     onBegin?.();
+    speech.settle();
     begin();
   };
   const press = () => {
@@ -170,14 +179,20 @@ export function useDictating({
   return {
     isHeld,
     bar:
-      current !== undefined &&
-      (current.phase._tag === "Opening" || current.phase._tag === "Listening" || current.phase._tag === "Writing") ? (
+      current !== undefined && current.phase._tag !== "Failed" && current.phase._tag !== "Left" ? (
         <DictationBar
           state={current.phase}
           longest={LONGEST_RECORDING}
           endSays={withKeys("Write it down", keys)}
           heldBy={holding.by}
           onEnd={end}
+          onSend={
+            canSend
+              ? () => {
+                  send(current.id);
+                }
+              : undefined
+          }
           onDrop={() => {
             drop(current.id);
           }}
@@ -209,18 +224,21 @@ export function useDictating({
     ) : null,
     banners: waiting.map(({ id, seconds, phase: how }): Banner => {
       const isFailed = how._tag === "Failed";
+      const isUnsent = isFailed && how.wanted === "Sending";
       return {
         id: `recording ${id}`,
         tone: isFailed ? "error" : "info",
         icon: isFailed ? <MicOffIcon /> : <MicIcon />,
         title: isFailed
-          ? "Couldn't write down what you said"
+          ? isUnsent
+            ? "Couldn't send what you said"
+            : "Couldn't write down what you said"
           : `A recording of ${Elapsed.clock(seconds)} isn't written down yet`,
         detail: isFailed ? how.detail : undefined,
         role: isFailed ? "alert" : "status",
         actions: (
           <>
-            {isFailed && offered.length > 1 && (
+            {isFailed && !isUnsent && offered.length > 1 && (
               <MenuButton
                 align="end"
                 side="top"
@@ -236,15 +254,28 @@ export function useDictating({
                 <ChevronDownIcon />
               </MenuButton>
             )}
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                again(id);
-              }}
-            >
-              {isFailed ? "Try again" : "Write it down"}
-            </Button>
+            {!isUnsent && (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  again(id);
+                }}
+              >
+                {isFailed ? "Try again" : "Write it down"}
+              </Button>
+            )}
+            {(isUnsent || !isFailed) && canSend && (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  send(id);
+                }}
+              >
+                {isUnsent ? "Try again" : "Send as audio"}
+              </Button>
+            )}
           </>
         ),
         dismiss: {

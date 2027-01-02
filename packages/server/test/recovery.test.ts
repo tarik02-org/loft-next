@@ -7,6 +7,7 @@ import type { Engine, EngineEvent, EngineSession, LateResult } from "@loft/engin
 import * as Tool from "@loft/engine/Tool";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
+import { ModelId } from "@loft/domain/Model";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -265,23 +266,36 @@ it.effect("runs calls one after another as the engine did, and only those beside
   }),
 );
 
-it.effect("gives a turn up in which the server has stopped three times already", () =>
+it.effect("asks once more only if the agent has got further, and three times in a turn at most", () =>
   Effect.gen(function* () {
-    const turn = [says("m", "tea"), RESTART, RESTART];
-    const third = yield* begun(turn);
-    const fourth = yield* begun([...turn, RESTART, calls(["c1", "boil"])], {
-      session: { carryOn: Effect.succeed(true), finish: () => Effect.succeed(true) },
-    });
-    yield* third.recovery;
-    yield* fourth.recovery;
-    expect(third.asked).toMatchObject([{ key: "restart:turn:2" }]);
-    expect([fourth.asked, fourth.ran]).toEqual([[], []]);
+    const further = [calls(["c0", "boil"]), result("c0", "hot")];
+    const session = { carryOn: Effect.succeed(true), finish: () => Effect.succeed(true) };
+    const second = yield* begun([says("m", "tea"), RESTART, ...further]);
+    const stuck = yield* begun([says("m", "tea"), ...further, RESTART], { session });
+    // A person asked for it, or another model took over: that was no server's end.
+    for (const more of [{ after: "failed" as const }, { insteadOf: ModelId.make("demo/other") }]) {
+      const begins = { ...RESTART, content: { _tag: "Restart", calls: [], said: [], ...more } } as const;
+      const once = yield* begun([begins]);
+      yield* once.recovery;
+      expect(once.asked).toHaveLength(1);
+    }
+    const fourth = yield* begun(
+      [says("m", "tea"), RESTART, ...further, RESTART, ...further, RESTART, calls(["c1", "boil"])],
+      { session },
+    );
+    for (const { recovery } of [second, stuck, fourth]) {
+      yield* recovery;
+    }
+    expect(second.asked).toMatchObject([{ key: "restart:turn:1" }]);
+    for (const { asked, ran, recorded } of [stuck, fourth]) {
+      expect([asked, ran]).toEqual([[], []]);
+      expect(recorded.at(-1)).toMatchObject({
+        _tag: "Ended",
+        state: "failed",
+        reason: expect.stringContaining("stopped again"),
+      });
+    }
     expect(fourth.results()).toEqual([`late:c1: ${Tool.CUT_OFF} failed`]);
-    expect(fourth.recorded.at(-1)).toMatchObject({
-      _tag: "Ended",
-      state: "failed",
-      reason: expect.stringContaining("stopped several times"),
-    });
   }),
 );
 

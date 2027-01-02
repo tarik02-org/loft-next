@@ -38,20 +38,18 @@ export function useReferring() {
     const hasPlace = source !== undefined && others.length === 0;
     const found: Effect.Effect<Reference, Reason> =
       source === undefined ? notDone("It is still being said") : findReference({ threadId, ...source, ...selected });
-    const placed = parts.flatMap(({ source: from, selected: words }) =>
-      from === undefined ? [] : [{ threadId, ...from, ...words }],
-    );
     return {
-      forward: placed.length === parts.length && {
+      forward: parts.every((one) => one.source !== undefined) && {
         label: "Forward…",
         icon: ForwardIcon,
-        onSelect: () => {
-          start(
-            Effect.forEach(placed, findReference, { concurrency: "unbounded" }).pipe(
-              Effect.map(forward),
-              orTell("Couldn't forward this"),
-            ),
-          );
+        onSelect: (pressed) => {
+          const { currentTarget: element } = pressed ?? {};
+          const menu = element?.closest('[role="menu"]');
+          if (menu !== null && menu !== undefined) {
+            forward(parts, { anchor: menu.getBoundingClientRect() });
+          } else if (element instanceof HTMLElement) {
+            forward(parts, { anchor: element });
+          }
         },
       },
       cite: {

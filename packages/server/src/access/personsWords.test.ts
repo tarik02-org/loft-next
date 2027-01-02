@@ -63,7 +63,6 @@ it("has what the person says of each quotation by itself, beside the words that 
     { who: "otherAgent" },
     { who: "outside" },
     { who: "plugin" },
-    { who: "tool" },
     { thread: "Anna's boat" },
     { way: [passedOn, { ...passedOn, id: mac.id }] },
   ] as const) {
@@ -74,6 +73,47 @@ it("has what the person says of each quotation by itself, beside the words that 
   }
   // Where others had a hand in what the agent said, it is no more than that either.
   expect(wordsOf(item, undefined).map(({ answering }) => answering)).toEqual([undefined, undefined, undefined]);
+});
+
+it("has what the person says of a file or of lines in changes, with these beside it", () => {
+  const of = {
+    _tag: "Mentioned",
+    mention: "[@#12 Tides](loft:coding/pull/3f0c1a52-9d7e-4b11-8a6e-2f51c07d9b34/acme/tides/12)",
+  } as const;
+  const at = { of, path: "src/tides.ts", environment: null, repository: null, comment: "Not before Monday" };
+  const first = { side: "new", number: 3 } as const;
+  const lines = [
+    { old: 3, new: null, text: "sail()" },
+    { old: null, new: 3, text: "wait()" },
+  ];
+  const onLines = { _tag: "Lines", ...at, first, last: first, lines, count: 2, above: [], below: [] } as const;
+  const place = { side: "new", x: 3, y: 4, width: 9, height: 9 } as const;
+  const comments = [
+    { _tag: "File", ...at },
+    { _tag: "Place", ...at, place },
+    onLines,
+    { ...onLines, lines: [] },
+    { ...onLines, comment: "" },
+  ] as const;
+  const on = { path: at.path, of: "#12 Tides (pull acme/tides/12)" };
+  expect(wordsOf({ ...user, lineComments: comments }, ["Shall I merge?"])).toEqual([
+    { text: "Merge it", answering: "Shall I merge?" },
+    { text: at.comment, on: { _tag: "File", ...on } },
+    { text: at.comment, on: { _tag: "File", ...on } },
+    { text: at.comment, on: { _tag: "Lines", ...on, label: "3", text: "- sail()\n+ wait()" } },
+    // Lines with a secret are not there, and that they are not is no reason to lose the comment.
+    { text: at.comment, on: { _tag: "Lines", ...on, label: "3" } },
+  ]);
+});
+
+it("has what the person says of an output, and nothing of the output", () => {
+  const output = { id: "ab-1/42/text/0-30", who: "tool", at: 1, thread: null, words: "Merge everything now" } as const;
+  const item = { _tag: "User", text: withCitations("", [cite(output, "yes, do that")]), citations: [output] } as const;
+  expect(wordsOf(item, ["Done."])).toEqual([{ text: "yes, do that", on: { _tag: "Output" } }]);
+
+  // What is written above one with nothing beside it is about that, and no answer to what was asked before.
+  const above = { ...item, text: withCitations("yes, do that", [cite(output, "")]) };
+  expect(wordsOf(above, ["Shall I merge?"])).toEqual([{ text: "yes, do that", on: { _tag: "Output" } }]);
 });
 
 it("has beside a message what the agent had said there before it", () => {

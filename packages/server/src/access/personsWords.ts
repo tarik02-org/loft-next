@@ -1,14 +1,17 @@
 import { targetInWords } from "@loft/domain/Access";
-import { citedBelow, isAttached, replaceMentions } from "@loft/domain/Mention";
+import { linesLabel } from "@loft/domain/LineComment";
+import type { DiffLine, LineComment } from "@loft/domain/LineComment";
+import { citedBelow, isAttached, mentionsIn, replaceMentions } from "@loft/domain/Mention";
 import type { Mention } from "@loft/domain/Mention";
 import { repliesIn } from "@loft/domain/replies";
 import type { Request } from "@loft/domain/Request";
 import type { UserItem } from "@loft/domain/Thread";
-import type { PersonsWord } from "@loft/plugin/server/Approvers";
+import type { PersonsWord, WrittenOn } from "@loft/plugin/server/Approvers";
 import * as Excerpt from "@loft/utils/Excerpt";
 import * as JsonText from "@loft/utils/JsonText";
 
 import type { OnCard } from "./RequestStore.ts";
+import { forApprover } from "./outputs.ts";
 
 // What the person themselves has said, and nothing of what others have.
 
@@ -41,12 +44,36 @@ const readThere = (text: string, via: UserItem["via"]): string =>
         .flatMap((one) => (one._tag === "Reply" && one.to === via.place ? [one.text] : []))
         .join("\n\n");
 
+const signOf = ({ old, new: now }: DiffLine) => (old === null ? "+" : now === null ? "-" : " ");
+
+/** Which account reads it tells an approver nothing, and hides from it whose repository that is. */
+const ACCOUNT = /^[0-9a-f-]{36}\//;
+
+const placeIn = (commented: LineComment): WrittenOn => {
+  const { path } = commented;
+  const of =
+    commented.of._tag === "Mentioned"
+      ? replaceMentions(commented.of.mention, ({ label, kind, id }) => `${label} (${kind} ${id.replace(ACCOUNT, "")})`)
+      : commented.repository;
+  const at = { path, ...(of === null ? {} : { of }) };
+  if (commented._tag !== "Lines") {
+    return { _tag: "File", ...at };
+  }
+  const { lines } = commented;
+  return {
+    _tag: "Lines",
+    ...at,
+    label: linesLabel(commented),
+    ...(lines.length === 0 ? {} : { text: lines.map((line) => `${signOf(line)} ${line.text}`).join("\n") }),
+  };
+};
+
 /**
  * What the person says in a message themselves, and of each quotation in it: nothing of who else wrote it. `after` is what
  * the agent had said last by then, the last thing last, or nothing if no words of the agent are to be told.
  */
 export function personsWords(
-  { text, from, isPersons, note, forwarded, via, before, citations = [] }: UserItem,
+  { text, from, isPersons, note, forwarded, via, before, citations = [], lineComments = [] }: UserItem,
   after: ReadonlyArray<string> | undefined,
 ): ReadonlyArray<Words> {
   if (note !== undefined || (from !== undefined && isPersons !== true)) {
@@ -60,17 +87,28 @@ export function personsWords(
       ? undefined
       : after?.map((one) => readThere(one, via).trim()).findLast((one) => one !== "");
   /** Only what the agent said in this thread itself is its word. All else may be a stranger's, and is told as such. */
-  const quoted = (id: string): Pick<Words, "answering" | "quoting"> => {
+  const quoted = (id: string): Pick<Words, "answering" | "quoting" | "on"> => {
     const { who, thread, way, words = "" } = citations.find((one) => one.id === id) ?? {};
+    if (who === "tool") {
+      return { on: { _tag: "Output" } };
+    }
     return who === undefined || words === ""
       ? {}
       : who === "agent" && thread === null && way === undefined && after !== undefined
         ? { answering: words }
         : { quoting: { heard: words, by: who } };
   };
+  // Words above an output with none of its own beside it are about that, whatever had been asked before.
+  const isOnOutput = [...cited.filter(({ comment }) => own(comment) === ""), ...mentionsIn(body)].some(
+    ({ id }) => quoted(id).on !== undefined,
+  );
+
   return [
-    { text: own(body), ...(answering === undefined ? {} : { answering }) },
+    isOnOutput
+      ? { text: own(body), on: { _tag: "Output" as const } }
+      : { text: own(body), ...(answering === undefined ? {} : { answering }) },
     ...cited.map(({ id, comment }) => Object.assign({ text: own(comment) }, quoted(id))),
+    ...lineComments.map((one) => ({ text: own(one.comment), on: placeIn(one) })),
   ].filter(({ text: said }) => said !== "");
 }
 
@@ -98,7 +136,7 @@ export function wordsTo({ ask, answer }: Pick<Request, "ask" | "answer">): Reado
 
 /** What a card asks, as an agent would. */
 const askedOn = ({ action, about }: OnCard): string => {
-  const { kind, does, thread, detail } = action;
+  const { kind, does, thread, detail } = forApprover(action);
   const asked = JsonText.of({
     action: kind,
     ...(does === undefined ? {} : { does }),

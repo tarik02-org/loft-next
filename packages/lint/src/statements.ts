@@ -72,7 +72,34 @@ export const wholeIds = defineRule({
             context.report({
               node: part,
               message:
-                "This reads the whole table. Compare the ID itself: `id = ${uuid(id)}`, or `id = ANY(${uuids(ids)}::text[]::uuid[])`, of @loft/database/Store.",
+                "This reads the whole table. Compare the ID itself: `id = ${uuid(id)}`, or `id = ANY(${uuids(ids)}::uuid[])`, of @loft/database/Store.",
+            });
+          }
+        }
+      },
+    };
+  },
+});
+
+/** An array of strings that goes by way of `text[]`, such as `${ids}::text[]::uuid[]`. */
+const BY_TEXT = /^::text\[\]::\w+\[\]/;
+
+/** A parameter takes the type of its first cast. A second one is work for PostgreSQL, which does it for each row it looks at. */
+export const castOnce = defineRule({
+  create(context) {
+    if (!isOfToday(fileOf(context))) {
+      return {};
+    }
+    return {
+      TaggedTemplateExpression({ tag, quasi }) {
+        if (tag.type !== "Identifier" || tag.name !== "sql") {
+          return;
+        }
+        for (const part of quasi.quasis.slice(1)) {
+          if (BY_TEXT.test(part.value.raw)) {
+            context.report({
+              node: part,
+              message: "PostgreSQL casts this array again for each row. Strings can be cast at once: `${ids}::uuid[]`.",
             });
           }
         }

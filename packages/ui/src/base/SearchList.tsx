@@ -64,7 +64,19 @@ export const SearchField = ({ onKeyDown, ...props }: Autocomplete.Input.Props) =
 );
 
 /** Around the rows, and what is scrolled. */
-export const SearchRows = Autocomplete.List;
+export const SearchRows = ({ onKeyDown, ...props }: Autocomplete.List.Props) => (
+  <Autocomplete.List
+    {...props}
+    onKeyDown={(event) => {
+      onKeyDown?.(event);
+      // On a button beside a row it would choose the highlighted row instead.
+      if (event.key === "Enter" && event.target instanceof HTMLButtonElement) {
+        event.preventBaseUIHandler();
+      }
+    }}
+  />
+);
+
 /**
  * It chooses with `onClick`, also by Enter. The one that Enter chooses has `data-highlighted`. The field tells screen
  * readers which one that is by its ID, so a tooltip around the row may not give it another one.

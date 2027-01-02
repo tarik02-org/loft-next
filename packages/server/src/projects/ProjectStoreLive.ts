@@ -135,7 +135,7 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
   const holdsOnlyIn = (ids: ReadonlyArray<Id>) => sql`
     NOT p.is_level AND EXISTS (SELECT 1 FROM policy_places a WHERE a.policy_id = p.id) AND NOT EXISTS (
       SELECT 1 FROM policy_places a
-      WHERE a.policy_id = p.id AND (a.project_id IS NULL OR NOT a.project_id = ANY(${uuids(ids)}::text[]::uuid[]))
+      WHERE a.policy_id = p.id AND (a.project_id IS NULL OR NOT a.project_id = ANY(${uuids(ids)}::uuid[]))
     )
   `;
   const nameOf = (id: Id) =>
@@ -172,7 +172,7 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
   const whole = projects(sql`true`);
 
   const some: ProjectStore["Service"]["some"] = Effect.fn("ProjectStore.some")((ids) =>
-    projects(sql`o.id = ANY(${uuids(ids)}::text[]::uuid[])`),
+    projects(sql`o.id = ANY(${uuids(ids)}::uuid[])`),
   );
 
   const get: ProjectStore["Service"]["get"] = Effect.fn("ProjectStore.get")((id) =>
@@ -298,7 +298,7 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
   });
 
   const setAside: ProjectStore["Service"]["setAside"] = Effect.fn("ProjectStore.setAside")(function* (ids) {
-    const these = sql`${uuids(ids)}::text[]::uuid[]`;
+    const these = sql`${uuids(ids)}::uuid[]`;
     const gone = yield* sql`
       UPDATE projects SET deleted_at = ${yield* now} WHERE deleted_at IS NULL AND id = ANY(${these}) AND NOT EXISTS (
         SELECT 1 FROM projects i WHERE i.parent_id = ANY(${these}) AND i.deleted_at IS NULL AND NOT i.id = ANY(${these})
@@ -331,7 +331,7 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
 
   const restore: ProjectStore["Service"]["restore"] = Effect.fn("ProjectStore.restore")(function* (id) {
     const ids = yield* asIds(asideWith(id));
-    const back = sql`${uuids(ids.map((one) => one.id))}::text[]::uuid[]`;
+    const back = sql`${uuids(ids.map((one) => one.id))}::uuid[]`;
     yield* sql`
       UPDATE projects w SET deleted_at = NULL, parent_id = CASE WHEN w.parent_id = ANY(${back}) THEN w.parent_id
         ELSE (SELECT p.id FROM projects p WHERE p.id = w.parent_id AND p.deleted_at IS NULL) END
@@ -352,16 +352,16 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
     // One inside that was deleted before may still be restored, to the top.
     yield* sql`
       UPDATE projects SET parent_id = NULL WHERE deleted_at IS NOT NULL
-        AND parent_id = ANY(${uuids(ids)}::text[]::uuid[]) AND NOT id = ANY(${uuids(ids)}::text[]::uuid[])
+        AND parent_id = ANY(${uuids(ids)}::uuid[]) AND NOT id = ANY(${uuids(ids)}::uuid[])
     `;
-    return (yield* sql`DELETE FROM projects WHERE id = ANY(${uuids(ids)}::text[]::uuid[]) RETURNING id`).length > 0;
+    return (yield* sql`DELETE FROM projects WHERE id = ANY(${uuids(ids)}::uuid[]) RETURNING id`).length > 0;
   });
 
   const above: ProjectStore["Service"]["above"] = Effect.fn("ProjectStore.above")((ids) =>
     Effect.map(
       sql`
-        SELECT parent_id::text AS id FROM projects WHERE id = ANY(${uuids(ids)}::text[]::uuid[])
-          AND parent_id IS NOT NULL AND NOT parent_id = ANY(${uuids(ids)}::text[]::uuid[]) LIMIT 1
+        SELECT parent_id::text AS id FROM projects WHERE id = ANY(${uuids(ids)}::uuid[])
+          AND parent_id IS NOT NULL AND NOT parent_id = ANY(${uuids(ids)}::uuid[]) LIMIT 1
       `.pipe(asIds),
       ([found]) => found?.id,
     ),
@@ -373,7 +373,7 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
       yield* sql`
       DELETE FROM credential_uses u USING credentials c LEFT JOIN threads t ON t.id = c.thread_id
       WHERE u.secret = ${`${OWN_STORE}/`} || c.name
-        AND coalesce(c.project_id, t.project_id) = ANY(${uuids(ids)}::text[]::uuid[])
+        AND coalesce(c.project_id, t.project_id) = ANY(${uuids(ids)}::uuid[])
     `;
     },
   );
@@ -416,7 +416,7 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
         sql`
         SELECT e.name FROM machines m JOIN environments e ON e.id = m.environment_id
         WHERE NOT m.kept AND m.project_id IS DISTINCT FROM ${id}::uuid
-          AND m.environment_id = ANY(${uuids(environmentIds)}::text[]::uuid[])
+          AND m.environment_id = ANY(${uuids(environmentIds)}::uuid[])
       `.pipe(asNames),
         ([strange]) => strange?.name,
       ),
@@ -520,12 +520,12 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
     sql`
       SELECT w.name, 'env/' || e.name AS what FROM machines m JOIN environments e ON e.id = m.environment_id
       JOIN projects w ON w.id = m.project_id
-      WHERE m.project_id = ANY(${uuids(ids)}::text[]::uuid[]) AND NOT m.kept AND m.state <> 'deleted' ORDER BY 1, 2
+      WHERE m.project_id = ANY(${uuids(ids)}::uuid[]) AND NOT m.kept AND m.state <> 'deleted' ORDER BY 1, 2
     `.pipe(asObstacles),
   );
 
   const enter: ProjectStore["Service"]["enter"] = Effect.fn("ProjectStore.enter")(function* (ids, zoneId) {
-    yield* sql`UPDATE projects SET zone_id = ${zoneId} WHERE id = ANY(${uuids(ids)}::text[]::uuid[])`;
+    yield* sql`UPDATE projects SET zone_id = ${zoneId} WHERE id = ANY(${uuids(ids)}::uuid[])`;
   });
 
   return ProjectStore.of({

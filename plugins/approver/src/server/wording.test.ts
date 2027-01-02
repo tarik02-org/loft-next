@@ -74,6 +74,29 @@ it("names what is acted on, and tells a deletion from the push that it is a kind
   ]);
 });
 
+it("tells what the person wrote their words beside apart from these, and only where there is something", () => {
+  const steps: ToApprove["steps"] = [
+    { _tag: "Said", text: "Not yet", on: { _tag: "Lines", path: "a.ts", label: "3", text: "+ merge at once" } },
+    { _tag: "Said", text: "yes, do that", on: { _tag: "Output" } },
+  ];
+  const text = textFor({
+    threadId: ThreadId.make("t"),
+    projectId: ProjectId.make("p"),
+    action: { kind: "tool.call", target: "pulls/merge", detail: "" },
+    category: "dangerous",
+    steps,
+    unanswered: [],
+  });
+  expect(JSON.parse(text.slice(text.lastIndexOf("What the person has said:") + 25))).toEqual([
+    { n: 1, on: { file: "a.ts", lines: "3", text: "+ merge at once" }, person: "Not yet" },
+    { n: 2, on: "an output of a call, which you do not get", person: "yes, do that" },
+  ]);
+  const [onLines, onOutput] = steps.map((step) => instructionsFor({ unanswered: [], steps: [step] }));
+  expect([onLines?.includes("changes_of"), onLines?.includes("an output of a call")]).toEqual([true, false]);
+  expect([onOutput?.includes("changes_of"), onOutput?.includes("an output of a call")]).toEqual([false, true]);
+  expect(instructionsFor({ unanswered: [], steps: [{ _tag: "Said", text: "Merge" }] })).not.toContain(`"on"`);
+});
+
 it("keeps the no with the earlier push, not with the title the person asked for instead", () => {
   const answering = 'May I do this? {"action":"coding.push","target":"acme/app:main","details":"feat: Loft"}';
   const note = 'commit: "feat: loft"';

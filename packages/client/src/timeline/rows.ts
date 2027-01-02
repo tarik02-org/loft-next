@@ -250,6 +250,7 @@ const userRow = (
     lineComments = [],
     folders = [],
     credentials = [],
+    recording,
   }: UserItem,
 ): RowOf<"user"> => ({
   kind: "user",
@@ -257,7 +258,8 @@ const userRow = (
   at,
   item,
   text,
-  files: looseFiles({ attachments, captures, citations }),
+  recording,
+  files: looseFiles({ attachments, captures, citations }).filter(({ id: file }) => file !== recording?.attachmentId),
   lineComments,
   folders,
   credentials,

@@ -71,6 +71,7 @@ export const makePluginHost = Effect.fnUntraced(function* (plugin: string) {
   const checkouts = new Map<ProjectId, ReadonlyArray<Checkout>>();
   const equipment = new Map<ProjectId, ReadonlyArray<Instance>>();
   const putAway = new Map<ThreadId, PutAwayBy>();
+  const firsts = new Map<ThreadId, string>();
   const putAways = yield* PubSub.unbounded<void>();
   // A test may be at its first thread before the plugin listens.
   const settled = yield* PubSub.unbounded<ThreadId>({ replay: Infinity });
@@ -139,6 +140,11 @@ export const makePluginHost = Effect.fnUntraced(function* (plugin: string) {
               [...threads.values()].find((one) => one.projectId === id && one.parent === null && !putAway.has(one.id))
                 ?.id,
           ),
+        said: (id) =>
+          Effect.sync(() => {
+            const first = firsts.get(id);
+            return first === undefined ? undefined : { line: first, first, last: [] };
+          }),
         // Nobody has said anything here.
         quoted: () => Effect.undefined,
         checkouts: (id) => Effect.sync(() => checkouts.get(id) ?? []),
@@ -164,6 +170,8 @@ export const makePluginHost = Effect.fnUntraced(function* (plugin: string) {
         items.set(thread.id, new Map());
         return thread;
       }),
+    /** What a thread begins with. */
+    begin: ({ id }: Pick<Thread, "id">, first: string) => Effect.sync(() => void firsts.set(id, first)),
     /** What the plugin has put into a thread, in its order. */
     itemsOf: ({ id }: Pick<Thread, "id">) => Effect.sync(() => [...(items.get(id)?.values() ?? [])]),
     /** Its agent has just come to an end with what it did. */

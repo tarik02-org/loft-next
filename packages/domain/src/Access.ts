@@ -80,6 +80,8 @@ export const Action = Schema.Struct({
   does: Schema.optionalKey(Schema.NonEmptyString),
   /** What it comes to, for whoever decides, such as the arguments of a call. It is the agent's word: not to be trusted. */
   detail: Schema.String,
+  /** The same for an approver, where the detail has something in it that it is not to get. */
+  toApprover: Schema.optionalKey(Schema.String),
 });
 export type Action = typeof Action.Type;
 /** The target in words. Only Loft's own kinds for threads have an ID there: a server may call its tool whatever it likes. */

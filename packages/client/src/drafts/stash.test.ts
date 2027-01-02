@@ -1,7 +1,6 @@
 import { AttachmentId } from "@loft/domain/Attachment";
 import { CredentialRef } from "@loft/domain/Credential";
 import { ProjectId } from "@loft/domain/Project";
-import { ThreadId } from "@loft/domain/Thread";
 import { ZoneId } from "@loft/domain/Zone";
 import { onlyIn } from "@loft/domain/Zones";
 import { documentOf } from "@loft/domain/documentOf";
@@ -15,11 +14,9 @@ import { messageOf } from "#/message/messageDraft.ts";
 
 const [work, home] = [ZoneId.make("work"), ZoneId.make("home")];
 const inZone = (id: string, zoneId: ZoneId) => ({ id: ProjectId.make(id), zoneId });
-const inProject = (id: string, projectId: string) => ({ id: ThreadId.make(id), projectId: ProjectId.make(projectId) });
 const known = {
   zones: [{ id: work }, { id: home }],
   projects: [inZone("tides", work), inZone("trip", home)],
-  threads: [inProject("release", "tides"), inProject("train", "trip")],
   credentials: [
     { ref: CredentialRef.make("loft/deploy"), zones: onlyIn(work) },
     { ref: CredentialRef.make("loft/both"), zones: onlyIn(work, home) },
@@ -51,22 +48,21 @@ const message: MessageDraft = {
   secrets: [stored("loft/deploy"), stored("loft/both")],
 };
 
-it("goes anywhere with its words and files, and leaves what is of another zone", () => {
+it("goes anywhere with its words, files and quotes, and leaves what is of another zone", () => {
   const { goes, stays } = partedFor(message, work, home, known);
   expect(goes).toEqual({
     document: message.document,
     files: message.files,
-    citations: [quote("train")],
+    citations: [quote("release"), quote("train")],
     secrets: [stored("loft/both")],
   });
   expect(stays).toEqual({
     document: null,
     files: [],
     captures: [capture],
-    citations: [quote("release")],
     secrets: [stored("loft/deploy")],
   });
-  expect(besideWords(stays ?? {})).toBe("1 quote, 1 capture, 1 secret");
+  expect(besideWords(stays ?? {})).toBe("1 capture, 1 secret");
 });
 
 it("goes with all of it within its zone, and where there is one zone alone", () => {
@@ -76,11 +72,6 @@ it("goes with all of it within its zone, and where there is one zone alone", () 
     goes: message,
     stays: undefined,
   });
-});
-
-it("takes what cites a thread that is gone to be of where it was written", () => {
-  const cites: MessageDraft = { document: null, files: [], citations: [quote("gone")] };
-  expect(partedFor(cites, work, home, known).stays).toEqual(cites);
 });
 
 it("comes below what is written, and has once what is there already", () => {

@@ -45,6 +45,12 @@ export function useSpeechChoice({ settings, own, uses, onChoose }: SpeechChoiceO
     /** What is asked now, one after the other; none where that has to be chosen first. */
     order,
     choose: onChoose,
+    /** Has the thread keep what was used last, once somebody speaks: the server does not know which that was. */
+    settle: () => {
+      if (own === undefined && settings.speechModel === undefined && last !== undefined) {
+        onChoose(last);
+      }
+    },
     /** Whether its list is to be open, which the microphone leads to. */
     isAsked,
     setIsAsked,

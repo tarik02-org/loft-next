@@ -14,6 +14,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import type { Device, Voice } from "#/connection/place.ts";
+import { MessageDraft } from "#/message/drafts.ts";
 
 // Recordings are on this device until their text is there, so that none is lost with the page, the connection or a
 // service that fails. What is known of one is where it is there at once, and the recording itself where there is room.
@@ -49,6 +50,8 @@ export const Recording = Schema.Struct({
   newId: NewId,
   /** By what the server has it, once it does. */
   attachmentId: Schema.optionalKey(AttachmentId),
+  /** What is to be a message with it, and has left the field. */
+  written: Schema.optionalKey(MessageDraft),
 });
 export type Recording = typeof Recording.Type;
 const RecordingText = Schema.fromJsonString(Recording);

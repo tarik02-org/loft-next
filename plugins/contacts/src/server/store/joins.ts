@@ -48,7 +48,7 @@ export const makeJoinRows = Effect.fn("makeJoinRows")(function* () {
         Effect.asVoid(sql`
           INSERT INTO plugin_contacts.joins
             (contact_id, joined_id, handle_ids, name_before, name_after, note_before, note_after, joined_by, made_at)
-          VALUES (${intoId}, ${joinedId}, ${uuids(handleIds)}::text[]::uuid[], ${nameBefore}, ${nameAfter},
+          VALUES (${intoId}, ${joinedId}, ${uuids(handleIds)}::uuid[], ${nameBefore}, ${nameAfter},
             ${noteBefore}, ${noteAfter}, ${by}, ${time})
         `),
       ),

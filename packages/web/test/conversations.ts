@@ -5,7 +5,16 @@ import { CallId } from "@loft/domain/CallId";
 import { EnvironmentId, EnvironmentUnavailable } from "@loft/domain/Environment";
 import type { Environment } from "@loft/domain/Environment";
 import { BranchId, ThreadId } from "@loft/domain/Thread";
-import type { Item, ItemContent, Thread, ThreadState, Turn, UserItem, WaitingMessage } from "@loft/domain/Thread";
+import type {
+  Item,
+  ItemContent,
+  Thread,
+  ThreadState,
+  Turn,
+  Unwritten,
+  UserItem,
+  WaitingMessage,
+} from "@loft/domain/Thread";
 import { ModelId, NOTHING_KNOWN } from "@loft/domain/Model";
 import { EngineId } from "@loft/domain/Engine";
 import type { Model } from "@loft/domain/Model";
@@ -497,7 +506,7 @@ export function makeConversations(names: ReadonlyArray<string>) {
         const thread = threads.get(id)?.thread;
         return thread === undefined || isDeleted(thread) ? [] : thread;
       }),
-    "threads.update": ({ threadId, settled, model, engine, effort, speed, cache }) => {
+    "threads.update": ({ threadId, settled, model, speechModel, engine, effort, speed, cache }) => {
       const known = of(threadId);
       known.thread = {
         ...known.thread,
@@ -505,6 +514,7 @@ export function makeConversations(names: ReadonlyArray<string>) {
           ? {}
           : { closedAt: settled ? NOW : null, ...(settled ? {} : { isKeptOpen: true as const }) }),
         ...(typeof model === "string" ? { model } : {}),
+        ...(speechModel === undefined ? {} : { speechModel }),
         ...(engine === undefined ? {} : { engine }),
         ...(effort === undefined ? {} : { effort }),
         ...(speed === undefined && model === undefined && engine === undefined ? {} : { speed: speed ?? "normal" }),
@@ -710,6 +720,19 @@ export function makeConversations(names: ReadonlyArray<string>) {
   /** Takes a message as the server does: once, also when it comes twice. */
   const take = ({ threadId, newId, message }: Asked<"threads.send">) => {
     const sentAs = `sent:${newId}`;
+    const { recording } = message;
+    if (recording !== undefined) {
+      setWaiting(threadId, [
+        ...(waiting.get(threadId) ?? []),
+        {
+          id: `waiting ${newId}`,
+          at: NOW,
+          content: user(message.text, { sentAs, recording }),
+          unwritten: { _tag: "Writing" },
+        },
+      ]);
+      return;
+    }
     if (slow.has(threadId)) {
       const known = of(threadId);
       [known.state, known.thread] = ["running", { ...known.thread, state: "running" }];
@@ -792,6 +815,13 @@ export function makeConversations(names: ReadonlyArray<string>) {
     /** Something waits for the agent of a thread, whoever wrote it. */
     wait: (id: string, message: WaitingMessage) => {
       setWaiting(id, [...(waiting.get(id) ?? []), message]);
+    },
+    /** How it stands with the words of what was spoken there. */
+    unwritten: (id: string, unwritten: Unwritten) => {
+      setWaiting(
+        id,
+        (waiting.get(id) ?? []).map(({ id: messageId, at, content }) => ({ id: messageId, at, content, unwritten })),
+      );
     },
     /** The agent of a thread takes nothing before it is said so. */
     slowDown: (id: string) => {

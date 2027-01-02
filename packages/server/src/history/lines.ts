@@ -36,5 +36,15 @@ export const makeLines = (sql: SqlClient.SqlClient) => {
     /** What the line shows of a table with `branch_id`, as `o`. */
     visible: (table: Statement.Fragment, position: Statement.Fragment) =>
       sql`line l JOIN ${table} o ON o.branch_id = l.branch_id AND ${isShown(position)}`,
+    /**
+     * The last row of that which is `wanted`, as a query of its own. It reads each branch from its end and stops there,
+     * where `ORDER BY … LIMIT 1` over `visible` reads all of a long thread.
+     */
+    lastOf: (table: Statement.Fragment, position: Statement.Fragment, wanted: Statement.Fragment) => sql`
+      SELECT o.* FROM line l CROSS JOIN LATERAL (
+        SELECT * FROM ${table} o WHERE o.branch_id = l.branch_id AND ${isShown(position)} AND ${wanted}
+        ORDER BY ${position} DESC LIMIT 1
+      ) o ORDER BY ${position} DESC LIMIT 1
+    `,
   };
 };

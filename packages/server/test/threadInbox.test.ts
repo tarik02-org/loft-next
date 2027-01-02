@@ -13,7 +13,8 @@ import * as Statement from "effect/sql/Statement";
 
 import { acquireLease } from "../src/agent/threadLease.ts";
 import { placeParty } from "../src/history/Mark.ts";
-import { answeredKey, reportKey } from "../src/history/ThreadInbox.ts";
+import { answeredKey, reportKey, triedKey } from "../src/history/ThreadInbox.ts";
+import { SpokenStoreLive } from "../src/history/SpokenStoreLive.ts";
 import { makeThreadInbox, ThreadInboxLive } from "../src/history/ThreadInboxLive.ts";
 import { ThreadStoreLive } from "../src/history/ThreadStoreLive.ts";
 import { HappeningStore } from "../src/threads/HappeningStore.ts";
@@ -25,7 +26,7 @@ import { projectRow } from "./support/loft/threadRow.ts";
 
 // What only the tables show. What it promises beside that is in `threadStoresLive.test.ts`.
 
-const Stores = Layer.mergeAll(ThreadStoreLive, ThreadInboxLive, HappeningStoreLive);
+const Stores = Layer.mergeAll(ThreadStoreLive, ThreadInboxLive, SpokenStoreLive, HappeningStoreLive);
 const here = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const over = makeThreadsOver(
@@ -122,6 +123,40 @@ layer(Layer.provideMerge(Stores, MigratedDatabase))("the tables of what threads 
       yield* reopened.giveBack(id, second);
       expect((yield* reopened.take(id, first, 1))?.instructions).toEqual({ _tag: "Instructions", text: "Use tabs." });
       expect((yield* reopened.take(id, second, 2))?.instructions).toBeNull();
+    }),
+  );
+
+  it.effect("has what was tried once wait again, unless an agent has taken it", () =>
+    Effect.gen(function* () {
+      const { inbox, id } = yield* here;
+      const restart = Effect.gen(function* () {
+        yield* inbox.add(id, { _tag: "Restart", calls: [], said: [] }, null, { ceiling: null });
+        const message = (yield* inbox.idsWaiting(id)).at(-1) ?? "";
+        yield* inbox.setDelivered(message);
+        return message;
+      });
+      const [taken, tried] = [yield* restart, yield* restart, yield* restart];
+      yield* inbox.withhold(id, triedKey(taken));
+      yield* inbox.withhold(id, triedKey(tried));
+      yield* inbox.take(id, taken, 1);
+      expect(yield* inbox.retry(id)).toEqual([tried]);
+      expect(yield* inbox.idsWaiting(id)).toEqual([tried]);
+    }),
+  );
+
+  it.effect("lets go of a message, and keeps the notes that were to go with it for the next one", () =>
+    Effect.gen(function* () {
+      const { inbox, id } = yield* here;
+      yield* inbox.add(id, { _tag: "Restart", calls: [], said: [] }, null, { ceiling: null });
+      yield* inbox.add(id, { _tag: "User", text: "a note", wake: false }, null, { ceiling: null });
+      const [restart = "", note = ""] = yield* inbox.idsWaiting(id);
+      yield* inbox.attachNotes(restart, [note]);
+      yield* inbox.setDelivered(restart);
+      expect(yield* inbox.idsWaiting(id)).toEqual([]);
+
+      yield* inbox.discard(restart);
+      expect((yield* inbox.waiting(id)).fitting).toMatchObject([{ id: note, isHeld: false }]);
+      expect(yield* inbox.take(id, restart, 1)).toBeUndefined();
     }),
   );
 

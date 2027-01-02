@@ -11,9 +11,10 @@ import { GitBranchIcon } from "lucide-react";
 import { useContext } from "react";
 
 import type { Checkout } from "../Changes.ts";
-import { useChanges, useCheckouts } from "../client/changes.ts";
+import { linesOf, useChanges, useCheckouts } from "../client/changes.ts";
 import { carriedCheckout } from "../client/changesShown.ts";
 import { CHANGES_TAB } from "../client/tabs.ts";
+import { RepositoryPicker } from "./RepositoryPicker.tsx";
 
 /** Slower than in the tab with the changes: here it is only a sign that there are some. */
 const ASK_AGAIN_MILLISECONDS = 20_000;
@@ -24,9 +25,8 @@ function useUncommitted(id: Checkout["id"], shown: boolean) {
   if (data === undefined) {
     return undefined;
   }
-  const { branch, files, isCut } = data;
-  const sum = (side: "added" | "removed") => files.reduce((total, file) => total + (file[side] ?? 0), 0);
-  return { branch, files: files.length, isCut, added: sum("added"), removed: sum("removed") };
+  const { branch, isCut } = data;
+  return { branch, isCut, ...linesOf(data) };
 }
 
 interface OfProject {
@@ -40,6 +40,9 @@ export function ChangesControl({ projectId }: OfProject) {
   const all = useCheckouts(projectId).data ?? [];
   const isRow = useContext(ControlRowsContext) !== undefined;
   const [first] = all;
+  if (all.length > 1) {
+    return <RepositoryPicker projectId={projectId} all={all} />;
+  }
   return (
     first !== undefined && (
       <ComposerControl
@@ -53,11 +56,11 @@ export function ChangesControl({ projectId }: OfProject) {
         }}
       >
         <GitBranchIcon className="size-3" />
-        {all.length === 1 && isRow ? (
+        {isRow ? (
           <Uncommitted checkout={first} />
         ) : (
-          <span className="truncate" data-yields={all.length === 1 ? "" : undefined}>
-            {all.length > 1 ? `${all.length} repositories` : "Changes"}
+          <span className="truncate" data-yields="">
+            Changes
           </span>
         )}
       </ComposerControl>

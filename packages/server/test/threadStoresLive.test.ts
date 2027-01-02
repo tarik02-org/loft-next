@@ -8,6 +8,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { SpokenStoreLive } from "../src/history/SpokenStoreLive.ts";
 import { ThreadInboxLive } from "../src/history/ThreadInboxLive.ts";
 import { ThreadStoreLive } from "../src/history/ThreadStoreLive.ts";
 import { HappeningStoreLive } from "../src/threads/HappeningStoreLive.ts";
@@ -39,5 +40,8 @@ const Ground = Layer.effect(
 );
 
 threadStoresContract(
-  Layer.provide(Layer.mergeAll(ThreadStoreLive, ThreadInboxLive, HappeningStoreLive, Ground), MigratedDatabase),
+  Layer.provide(
+    Layer.mergeAll(ThreadStoreLive, ThreadInboxLive, SpokenStoreLive, HappeningStoreLive, Ground),
+    MigratedDatabase,
+  ),
 );

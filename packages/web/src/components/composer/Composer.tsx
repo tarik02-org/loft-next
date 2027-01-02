@@ -7,8 +7,9 @@ import type { ProjectId } from "@loft/domain/Project";
 import type { SendMessage, ThreadId } from "@loft/domain/Thread";
 import type { ZoneId } from "@loft/domain/Zone";
 import { ArrowDownLeftIcon, BookmarkIcon, FilesIcon, PencilIcon } from "lucide-react";
-import { useCallback, useContext, useImperativeHandle, useRef, useState } from "react";
+import { useCallback, useContext, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { DragEvent, ReactNode, Ref } from "react";
+import { useStore } from "zustand";
 
 import { Banners } from "@loft/ui/Banners";
 import type { Banner } from "@loft/ui/Banners";
@@ -33,7 +34,7 @@ import { useShortcuts, withKeys } from "@loft/client/commands/context";
 import { useCommands } from "@loft/client/commands/offers";
 import type { CapturedFile } from "@loft/plugin/client/Capture";
 import { carriedIn, isCarrying } from "@loft/plugin/kit/carried";
-import { composers } from "@loft/client/message/composers";
+import { composers, wantedComment } from "@loft/client/message/composers";
 import { TOASTS } from "#/message/telling.ts";
 import type { DraftSecret, MessageDraft } from "@loft/client/message/drafts";
 import { startOf } from "@loft/client/message/drafts";
@@ -212,6 +213,16 @@ function Fields({
     }
   }, [panel]);
   const isInFront = useInFront();
+  const wanted = useStore(wantedComment.store, (all) => citations.findLast(({ key }) => all.has(key))?.key);
+  if (wanted !== undefined && isInFront && fresh !== wanted) {
+    setFresh(wanted);
+  }
+  useLayoutEffect(() => {
+    if (wanted !== undefined && isInFront) {
+      lastComment.current = wanted;
+      wantedComment.done(wanted);
+    }
+  }, [wanted, isInFront]);
   const isHere = useIsHere();
   const handle = useComposerHandle({
     draft: kept,
@@ -268,28 +279,14 @@ function Fields({
   );
 
   const card = useRef<HTMLDivElement>(null);
-  const {
-    bar: dictation,
-    button: dictate,
-    isHeld: isSpeechHeld,
-    banners: recordings,
-  } = useDictating({
-    ...speaksTo,
-    draft,
-    isDisabled: disabled,
-    editor,
-    around: card,
-  });
-  const isDictating = dictation !== undefined;
-  const { something, isReady, slash, send } = useSendWritten({
+  const { something, slash, take, ...written } = useSendWritten({
     draft: kept,
     files,
     change,
     forgetUploads,
     threadId,
     projectId,
-    // What is being said belongs to the message too.
-    isDisabled: disabled || isDictating,
+    isDisabled: disabled,
     isEditing: editing !== undefined,
     tell: TOASTS,
     textNow: () => editor.current?.markdown() ?? "",
@@ -321,10 +318,33 @@ function Fields({
     onSend,
     isThere: () => body.current !== null,
   });
+  const {
+    bar: dictation,
+    button: dictate,
+    isHeld: isSpeechHeld,
+    banners: recordings,
+  } = useDictating({
+    ...speaksTo,
+    draft,
+    isDisabled: disabled,
+    take,
+    // What was sent already is written anew.
+    canSend: editing === undefined && written.isReadyWithSaid,
+    editor,
+    around: card,
+  });
+  const isDictating = dictation !== undefined;
+  // What is being said belongs to the message too.
+  const isReady = written.isReady && !isDictating;
+  const send = () => {
+    if (!isDictating) {
+      written.send();
+    }
+  };
   /** On a phone it lies over the conversation, and is one line until somebody writes. */
   const isFloating = useIsPhone() && threadId !== undefined;
   const [isWithin, setIsWithin] = useState(false);
-  const quoted: ReadonlyArray<CitationField> = citedBlocks(citations, lineComments).map(
+  const quoted: ReadonlyArray<CitationField> = citedBlocks(citations, lineComments, zoneId).map(
     ({ of, label, comment, draw }) => ({
       key: of.key,
       label,

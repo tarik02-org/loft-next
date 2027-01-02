@@ -22,7 +22,7 @@ export const makeLeftStops = Effect.fn("makeLeftStops")(function* () {
   const acknowledge = (id: Thread.ThreadId, orders: ReadonlyArray<string>) =>
     Effect.asVoid(
       query(sql`
-        DELETE FROM thread_orders WHERE thread_id = ${id} AND id = ANY(${orders}::text[]::bigint[])
+        DELETE FROM thread_orders WHERE thread_id = ${id} AND id = ANY(${orders}::bigint[])
           AND NOT EXISTS (
             SELECT 1 FROM branches b JOIN turns t ON t.branch_id = b.id
             WHERE b.thread_id = ${id} AND b.is_current AND t.state = 'running'

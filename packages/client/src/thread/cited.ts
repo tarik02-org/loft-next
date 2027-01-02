@@ -2,6 +2,7 @@ import { ask } from "@loft/plugin/host/ask";
 import * as Effect from "effect/Effect";
 import { AUTHORS } from "@loft/domain/Citation";
 import type { Citation, Step } from "@loft/domain/Citation";
+import { evidentSecret } from "@loft/domain/evidentSecret";
 import type { Speaker } from "@loft/domain/Speaker";
 import type { Mention } from "@loft/domain/Mention";
 import { parseFragmentId } from "@loft/domain/Reference";
@@ -74,7 +75,12 @@ export function useCited({ id, label }: CitedPlace): CitedWords {
   }
   const thread = from === undefined ? null : title;
   return {
-    words: data.words === "" ? label : data.words,
+    words:
+      evidentSecret(data.words) !== undefined
+        ? "Left out because it contains a secret"
+        : data.words === ""
+          ? label
+          : data.words,
     isKnown: true,
     who: data.who,
     at: data.at,

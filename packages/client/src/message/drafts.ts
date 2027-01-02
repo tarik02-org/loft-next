@@ -4,6 +4,7 @@ import { Capture } from "@loft/domain/Capture";
 import { CredentialKind, CredentialRef } from "@loft/domain/Credential";
 import { commentedWith } from "@loft/domain/LineComment";
 import { InstanceRef } from "@loft/domain/Equipment";
+import type { Mention } from "@loft/domain/Mention";
 import { Chosen } from "@loft/domain/Profile";
 import { FolderAt, NewPlace, ProjectId } from "@loft/domain/Project";
 import { MessageFolder } from "@loft/domain/Thread";
@@ -30,6 +31,10 @@ const DraftCitation = Schema.Struct({
   comment: Schema.String,
 });
 type DraftCitation = typeof DraftCitation.Type;
+
+/** What somebody has just cited, and said nothing of yet. */
+export const citationsOf = (mentions: ReadonlyArray<Pick<Mention, "id" | "label">>): ReadonlyArray<DraftCitation> =>
+  mentions.map(({ id, label }) => ({ key: crypto.randomUUID(), id, label, comment: "" }));
 
 /** What is said of lines in changes, or of a file, below what is cited. */
 export const DraftLineComment = commentedWith({ key: Schema.String, comment: Schema.String });

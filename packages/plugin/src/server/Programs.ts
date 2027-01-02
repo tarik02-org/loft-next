@@ -105,10 +105,11 @@ const isRunnerFailure = Schema.is(
 // A runner error can carry an entire envelope. Never log payloads, tokens or headers.
 const report = (operation: string, failure: RunnerFailure) => {
   const cause = failure._tag === "PersistenceError" ? failure.cause : failure;
-  if (EntityNotAssignedToRunner.is(cause)) {
-    return Effect.logDebug("Program route moved", { operation });
+  // That a server cannot be reached is said once for all who ask it.
+  if (EntityNotAssignedToRunner.is(cause) || RunnerUnavailable.is(cause)) {
+    return Effect.logDebug("Program route moved", { operation, reason: cause._tag });
   }
-  const reason = RunnerUnavailable.is(cause) || Cause.isTimeoutError(cause) ? cause._tag : failure._tag;
+  const reason = Cause.isTimeoutError(cause) ? cause._tag : failure._tag;
   return Effect.logError("Program route failed", { operation, reason });
 };
 

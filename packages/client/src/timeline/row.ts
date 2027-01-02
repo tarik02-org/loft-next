@@ -169,6 +169,8 @@ export type Row =
       readonly id: string;
       readonly at: number;
       readonly text: string;
+      /** What was said, whose file is not in `files`. */
+      readonly recording: Thread.MessageRecording | undefined;
       readonly files: ReadonlyArray<Attachment>;
       /** With the files that belong to each, which are not in `files`. */
       readonly captures: ReadonlyArray<Capture & { readonly files: ReadonlyArray<Attachment> }>;

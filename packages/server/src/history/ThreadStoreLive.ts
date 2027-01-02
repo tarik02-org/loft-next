@@ -203,7 +203,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   const list = listed(sql`true`);
 
   const some = Effect.fn("ThreadStore.some")((ids: ReadonlyArray<ThreadId>) =>
-    listed(sql`o.id = ANY(${uuids(ids)}::text[]::uuid[])`),
+    listed(sql`o.id = ANY(${uuids(ids)}::uuid[])`),
   );
 
   const atHandInStore = Effect.fn("ThreadStore.atHand")((since: number) => listed(sql`o.id IN (${atHand(since)})`));
@@ -313,7 +313,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   });
 
   const projectsOf = Effect.fn("ThreadStore.projectsOf")((ids: ReadonlyArray<string>) =>
-    sql`SELECT DISTINCT project_id::text AS id FROM threads WHERE id = ANY(${uuids(ids)}::text[]::uuid[])`.pipe(
+    sql`SELECT DISTINCT project_id::text AS id FROM threads WHERE id = ANY(${uuids(ids)}::uuid[])`.pipe(
       asProjects,
       Effect.map((found) => found.map(({ id }) => id)),
     ),
@@ -386,7 +386,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
       SELECT t.id::text, CASE WHEN t.state = 'running' THEN 'working' WHEN t.state = 'failed' OR NOT EXISTS (
         SELECT 1 FROM thread_inbox i WHERE i.thread_id = t.id AND i.delivered_at IS NULL AND NOT i.throttled
       ) THEN 'resting' ELSE 'stopped' END AS "is"
-      FROM threads t WHERE t.id = ANY(${uuids(ids)}::text[]::uuid[])
+      FROM threads t WHERE t.id = ANY(${uuids(ids)}::uuid[])
     `.pipe(asStanding),
   );
 
@@ -397,7 +397,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   const forgetWakesAt = Effect.fn("ThreadStore.forgetWakesAt")(function* (but: ReadonlyArray<ThreadId>) {
     yield* sql`
       UPDATE threads SET wakes_at = NULL
-      WHERE wakes_at IS NOT NULL AND NOT id = ANY(${uuids(but)}::text[]::uuid[])
+      WHERE wakes_at IS NOT NULL AND NOT id = ANY(${uuids(but)}::uuid[])
     `;
   });
 
@@ -438,6 +438,13 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     ).pipe(asLast);
     return before === undefined ? undefined : before.last + 1;
   });
+
+  const hasLeftStop = Effect.fn("ThreadStore.hasLeftStop")((id: ThreadId) =>
+    Effect.map(
+      sql`SELECT 1 FROM thread_orders WHERE thread_id = ${uuid(id)} AND what->>'_tag' = 'Stopped' LIMIT 1`,
+      (found) => found.length > 0,
+    ),
+  );
 
   const add = Effect.fn("ThreadStore.add")(function* ({ projectId, title, startedBy, newId, ...choice }: AddThread) {
     const time = yield* now;
@@ -559,7 +566,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
       yield* sql`
         UPDATE threads t SET profile_id = NULL FROM projects p
         WHERE t.profile_id = ${uuid(id)} AND t.project_id = p.id
-          AND (p.zone_id = ANY(${uuids(namedIn(zones))}::text[]::uuid[])) = ${zones._tag === "All"}
+          AND (p.zone_id = ANY(${uuids(namedIn(zones))}::uuid[])) = ${zones._tag === "All"}
       `;
     }
     yield* sql`
@@ -681,7 +688,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   });
 
   const cancelResumesIn = Effect.fn("ThreadStore.cancelResumesIn")(function* (ids: ReadonlyArray<ProjectId>) {
-    yield* sql`UPDATE threads SET resume_at = NULL WHERE resume_at IS NOT NULL AND project_id = ANY(${uuids(ids)}::text[]::uuid[])`;
+    yield* sql`UPDATE threads SET resume_at = NULL WHERE resume_at IS NOT NULL AND project_id = ANY(${uuids(ids)}::uuid[])`;
   });
 
   const failResume = Effect.fn("ThreadStore.failResume")(function* (id: ThreadId) {
@@ -743,6 +750,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     setSpeechModel,
     stirIfWorking,
     takePositions,
+    hasLeftStop,
     add,
     addBeside,
     addChild,
