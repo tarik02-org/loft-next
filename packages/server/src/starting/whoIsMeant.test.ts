@@ -41,6 +41,7 @@ const offers: Offers = {
   ],
   profiles: [
     {
+      _tag: "Agent",
       id: ProfileId.make("p"),
       name: "Careful work",
       engine: PI,

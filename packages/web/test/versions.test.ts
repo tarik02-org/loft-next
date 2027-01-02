@@ -8,7 +8,7 @@ import { expect, it } from "vite-plus/test";
 import { toMarkdown } from "@loft/domain/toMarkdown";
 import { documentOf } from "@loft/domain/documentOf";
 import { withWritten } from "@loft/client/message/drafts";
-import { draftOf, lastWritten, untakenSaid, versionsByMessage } from "@loft/client/drafts/versions";
+import { draftAgain, draftOf, lastWritten, untakenSaid, versionsByMessage } from "@loft/client/drafts/versions";
 import { itemAt, says, userAt } from "@loft/client/testing/turns";
 
 const kinds = (text: string) => (documentOf(text).content ?? []).map(({ type }) => type);
@@ -64,6 +64,20 @@ it("puts the files of a message beside it, and those of a capture into that", ()
     files: [{ id: "a" }],
     captures: [{ id: "page", title: "Page", text: "seen", files: [{ id: "b" }] }],
   });
+});
+
+it("leaves out the files of what a message quotes as it is to be sent anew", () => {
+  const quoted = {
+    id: "t/42/text/0-4",
+    words: "that",
+    who: "person",
+    at: 0,
+    thread: null,
+    files: [file("b")],
+  } as const;
+  const sent = { _tag: "User", text: "", attachments: [file("a"), file("b")], citations: [quoted] } as const;
+  expect(draftAgain(AT, sent, NONE).files).toEqual([file("a")]);
+  expect(draftOf(AT, sent, NONE).files).toEqual([file("a"), file("b")]);
 });
 
 it("puts what a message cites below its text again, and sends the same if nobody changes it", () => {

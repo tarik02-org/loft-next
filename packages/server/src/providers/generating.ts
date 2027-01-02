@@ -66,7 +66,15 @@ export const makeGenerating = Effect.fn("makeGenerating")(function* <One extends
     // What a service says of a request may repeat what it was signed in with.
     const secrets = [...(key === null ? [] : [key]), ...Object.values(headers)].map(Redacted.value);
     return yield* make(generator, { model: found.model, provider: { name, key, headers } }).pipe(
-      Effect.catchTag("NotMade", ({ detail }) => new NotMade({ detail: maskText(secrets, detail) })),
+      Effect.catchTag(
+        "NotMade",
+        ({ detail, kind, retryAfter }) =>
+          new NotMade({
+            detail: maskText(secrets, detail),
+            ...(kind === undefined ? {} : { kind }),
+            ...(retryAfter === undefined ? {} : { retryAfter }),
+          }),
+      ),
     );
   });
 

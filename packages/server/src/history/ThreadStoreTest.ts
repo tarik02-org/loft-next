@@ -30,6 +30,7 @@ const NEW = {
   settingsUntil: null,
   level: null,
   levelChosenAt: null,
+  speechModel: null,
   insteadOf: null,
   pendingFailover: null,
   slot: null,
@@ -229,6 +230,7 @@ export const ThreadStoreTest = Layer.unwrap(
           state === "running" && !isWoken ? { updatedAt: now, closedAt: null } : {},
         ),
 
+      hasLeftStop: () => Effect.succeed(false),
       takePositions: (id, count) =>
         Effect.sync(() => {
           const [row] = change(
@@ -262,6 +264,7 @@ export const ThreadStoreTest = Layer.unwrap(
         }),
 
       setTitle: (id, title) => set(id, () => ({ title })),
+      setSpeechModel: (id, speechModel) => set(id, () => ({ speechModel })),
       setUnread: (id, unread) => set(id, () => ({ unread })),
       lockFailovers: () => Effect.void,
       setPendingFailover: (id, pendingFailover) => set(id, () => ({ pendingFailover })),

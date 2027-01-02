@@ -180,6 +180,9 @@ it.effect("asks for each file that an image is to go by, and for nothing where t
     expect((yield* asking("generate_image", { ...wish, references }, [NO])).asked).toEqual([
       { kind: "file.read", target: "laptop", detail: "/home/me/boat.png" },
     ]);
+    expect((yield* asking("transcribe", { at: "laptop", path: "/home/me/talk.mp3" }, [NO])).asked).toEqual([
+      { kind: "file.read", target: "laptop", detail: "/home/me/talk.mp3" },
+    ]);
   }),
 );
 

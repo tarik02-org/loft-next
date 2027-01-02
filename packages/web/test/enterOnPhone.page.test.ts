@@ -132,8 +132,9 @@ it("does not answer a question from the empty message field", async () => {
 });
 
 const search = () => document.querySelector("[role=dialog] [role=combobox]");
+const comment = () => document.querySelector('main [aria-label="Comment on: Its answer."]');
 
-it("leaves the line of what is said with a forwarded message to the browser", async () => {
+it("chooses where to forward a message, and sends nothing with what is said of it there", async () => {
   app.say("forwarded", "idle", [user("First."), agent("Its answer.")]);
   await app.open("forwarded");
   await app.sees("Its answer.");
@@ -152,13 +153,10 @@ it("leaves the line of what is said with a forwarded message to the browser", as
   await app.until("the first thread", () => search()?.hasAttribute("aria-activedescendant") === true);
   // A field of one line stays as it is.
   enter(search());
-  const words = await app.fill("Message", "Look at this");
-  expect(words.getAttribute("enterkeyhint")).toBe("enter");
-  expect(enter(words)).toBe(false);
-  const forwarded = () => app.server.asked("threads.send").filter(({ message }) => message.text === "Look at this");
-  expect(forwarded()).toEqual([]);
-  await app.press("Forward");
-  await app.until("the message", () => forwarded().length > 0);
+  await app.until("the comment", () => comment() !== null);
+  expect(comment()?.getAttribute("enterkeyhint")).toBe("enter");
+  enter(comment());
+  expect(app.server.asked("threads.send").filter(({ message }) => message.text.includes("Its answer."))).toEqual([]);
 });
 
 it("begins a line in the message of a new thread, whose page has the button too", async () => {

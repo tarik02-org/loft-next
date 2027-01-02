@@ -26,6 +26,7 @@ it("animates nothing that was said while nobody saw the page, also in a thread t
     at: 0,
     after: 0,
     text: "Which pier?",
+    recording: undefined,
     files: [],
     captures: [],
     lineComments: [],

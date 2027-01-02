@@ -1,5 +1,6 @@
 import type { ProjectId } from "@loft/domain/Project";
 import type { SendMessage, ThreadId } from "@loft/domain/Thread";
+import { toMarkdown } from "@loft/domain/toMarkdown";
 import { useStart } from "@loft/plugin/client/start";
 import { orTell } from "@loft/plugin/client/tell";
 import { onFailed } from "@loft/utils/ending";
@@ -12,6 +13,7 @@ import { messageOf, NOTHING } from "#/message/messageDraft.ts";
 import { forgetValues, isHeld } from "#/message/messageSecrets.ts";
 import type { Telling } from "#/message/telling.ts";
 import type { useMessageDraft } from "#/message/useMessageDraft.ts";
+import type { Taken } from "#/speech/dictations.ts";
 import { useSlashCommands } from "#/message/useSlashCommands.ts";
 
 interface SendWrittenOptions<Left> extends Pick<
@@ -58,20 +60,24 @@ export function useSendWritten<Left>({
   const something = kept !== undefined || files.length > 0;
   // A file that failed is removed by hand, so nobody thinks it was sent.
   const isReady = something && !isDisabled && isComplete && secrets.every(isHeld);
-  const sendWritten = (written: MessageDraft, text: string) => {
-    const message = messageOf(written, text);
-    const lifted = leave(() => {
+  const empty = () =>
+    leave(() => {
       change(() => NOTHING);
     });
+  const sending = (
+    message: SendMessage,
+    sent: { readonly draft: MessageDraft; readonly lifted: Left },
+    onEnd: (isSent: boolean) => void,
+  ) => {
     start(
-      onSend(message, { draft: written, lifted }).pipe(
+      onSend(message, sent).pipe(
         Effect.map(() => {
-          forgetValues(secrets);
+          forgetValues(sent.draft.secrets ?? []);
           forgetUploads();
+          onEnd(true);
         }),
-        // What was written comes back when it could not be sent, before what was written since.
         onFailed(() => {
-          change((since) => withWritten(written, since));
+          onEnd(false);
         }),
         // BOUNDARY: onSend promises only a message, not a tag. While the field is here it shows the failure.
         Effect.catchIf(isThere, () => Effect.void),
@@ -79,13 +85,22 @@ export function useSendWritten<Left>({
       ),
     );
   };
+  const sendWritten = (written: MessageDraft, text: string) => {
+    const message = messageOf(written, text);
+    sending(message, { draft: written, lifted: empty() }, (isSent) => {
+      // What was written comes back when it could not be sent, before what was written since.
+      if (!isSent) {
+        change((since) => withWritten(written, since));
+      }
+    });
+  };
   const slash = useSlashCommands({
     threadId,
     projectId,
     draft: kept,
     change,
     send: (written, text) => {
-      if (isComplete) {
+      if (isComplete && !isDisabled) {
         sendWritten(written, text);
       } else {
         change((since) => ({ ...since, document: written.document }));
@@ -98,6 +113,26 @@ export function useSendWritten<Left>({
     /** Whether anything is written, or on its way into the message. */
     something,
     isReady,
+    /** Whether what is written can go with something that is said. A command can't, as no agent is to read it. */
+    isReadyWithSaid:
+      !isDisabled && isComplete && secrets.every(isHeld) && slash?.isCommand(toMarkdown(kept?.document ?? {})) !== true,
+    /** Takes what is written out of the field, to be sent with what is said. */
+    take: (): Taken => {
+      const written = change((now) => now);
+      const message = messageOf(written, toMarkdown(written.document ?? {}));
+      const lifted = empty();
+      return {
+        draft: written,
+        send: ({ file, seconds }, onEnd) => {
+          sending(
+            { ...message, recording: { attachmentId: file.id, seconds } },
+            // Where only the next page hears that it was refused, what was said comes back as a file.
+            { draft: { ...written, files: [...written.files, file] }, lifted },
+            onEnd,
+          );
+        },
+      };
+    },
     slash,
     send: () => {
       const text = textNow();

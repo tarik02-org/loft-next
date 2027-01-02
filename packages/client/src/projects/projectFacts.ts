@@ -198,8 +198,12 @@ export function describeFact(
         value: modelName(fact.value, { models, profiles }),
       };
     case "imageModel":
-    case "speechModel":
       return { title: TITLES[fact.setting], value: fact.value === NOTHING ? "Nothing" : fact.value };
+    case "speechModel":
+      return {
+        title: TITLES[fact.setting],
+        value: fact.value === NOTHING ? "Nothing" : modelName(fact.value, { models, profiles }),
+      };
     case "commits":
       return { title: OF_COMMITS[fact.name], value: fact.value === NOT_SIGNED ? "Nothing" : fact.value };
     case "settleDoneAfterHours":

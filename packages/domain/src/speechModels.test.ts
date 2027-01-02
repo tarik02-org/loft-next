@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 import { ModelId, partsOf, vendorOf } from "./Model.ts";
 import { layersOf, NOTHING, resolve } from "./Settings.ts";
 import type { Settings } from "./Settings.ts";
-import { speechModelIn } from "./speechModels.ts";
+import { speechChoiceIn, speechOffersIn, speechOrderIn } from "./speechModels.ts";
 import type { SpeechModel } from "./speechModels.ts";
 
 const at = (global: Settings, project: Settings = {}) =>
@@ -24,7 +24,9 @@ const ALL = [
   model("lb/whisper-large-v3", false),
 ];
 const taken = (uses?: string, settings = at({}), models: ReadonlyArray<SpeechModel> = ALL) =>
-  speechModelIn(settings, models, uses === undefined ? undefined : ModelId.make(uses))?.id;
+  speechOrderIn(settings, speechOffersIn(settings, models, []), {
+    uses: uses === undefined ? undefined : ModelId.make(uses),
+  })[0]?.id;
 
 it("takes a model of the thread's own provider, and never one of another where nobody chose", () => {
   expect(taken("cpa/claude-opus-5-6")).toBe("cpa/gpt-6.3-astra");
@@ -60,4 +62,14 @@ it("holds to what is off and to what is forbidden, as for any model", () => {
   expect(taken("cpa/gpt-6-sol", at({ providers: { cpa: false } }))).toBeUndefined();
   const never = { models: "cpa/gpt-6.3-astra", rule: "never", by: { provider: "cpa" } } as const;
   expect(taken("cpa/gpt-6-sol", at({ restrictions: [never] }))).toBe("cpa/gpt-6.2-astra");
+});
+
+it("goes by the thread's own choice, then by what the settings say, then by what was used last", () => {
+  const [own, last] = [ModelId.make("lb/whisper-large-v3"), ModelId.make("cpa/gpt-6.2-astra")];
+  const said = ModelId.make("cpa/gpt-6.3-astra");
+  const settings = at({ speechModel: said });
+  expect(speechChoiceIn(settings, { own, last })).toBe(own);
+  expect(speechChoiceIn(settings, { last })).toBe(said);
+  expect(speechChoiceIn(at({}), { last })).toBe(last);
+  expect(speechChoiceIn(at({ speechModel: NOTHING }), { own, last })).toBe(NOTHING);
 });

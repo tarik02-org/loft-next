@@ -18,7 +18,7 @@ Memories that agents save say why, and lead to the place in the thread they came
 | a repository   | threads that work in a checkout of it        |
 | an environment | threads that use it                          |
 
-Agents see a list with one line for each memory that applies, and read the rest when they need it. They're asked to be brief, and so should you be: one fact each.
+At the start of a thread, agents see one line for each preference, correction and pinned memory that applies, and for the 12 others that seem nearest to your first message. They search for the rest, and read a memory in full when they need it. They're asked to be brief, and so should you be: one fact each.
 
 An agent asks you before it deletes a memory, or changes one that applies everywhere. **History** undoes a change for 90 days, as long as nothing in it was changed again.
 

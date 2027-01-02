@@ -18,6 +18,7 @@ import { Threads } from "../threads/Threads.ts";
 import type { AskedForOthers, ByOthers } from "./Approving.ts";
 import { MayAsks } from "./MayAsks.ts";
 import type { Done } from "./MayAsks.ts";
+import { forApprover } from "./outputs.ts";
 import { own } from "./personsWords.ts";
 import { Requests } from "./Requests.ts";
 
@@ -163,6 +164,7 @@ export const makeAskedByOthers = Effect.fn("makeAskedByOthers")(function* (
     const nameOf = (index: number, who: Known) => known[index]?.name ?? calledOf(who);
     const approval = yield* deciding({
       ...one,
+      action: forApprover(action),
       people: people.map((who, index) => ({
         name: nameOf(index, who),
         isBot: who.isBot === true || known[index]?.isBot === true,
@@ -171,10 +173,10 @@ export const makeAskedByOthers = Effect.fn("makeAskedByOthers")(function* (
       asked: theirs.map(({ text, who, place }) => ({
         text: Excerpt.start(text, LONGEST_ASKED),
         by: keys.indexOf(whoKey(who)),
-        done: done.filter(({ message }) => isAt(message, place)).map((had) => had.action),
+        done: done.filter(({ message }) => isAt(message, place)).map((had) => forApprover(had.action)),
       })),
       unanswered: open.map(({ action: other, about }) =>
-        about === null ? { action: other } : { action: other, about },
+        Object.assign({ action: forApprover(other) }, about === null ? {} : { about }),
       ),
     });
     if (approval._tag === "Ask") {

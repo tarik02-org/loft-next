@@ -4,6 +4,8 @@ import { Capture } from "@loft/domain/Capture";
 import { CredentialKind, CredentialRef } from "@loft/domain/Credential";
 import { commentedWith } from "@loft/domain/LineComment";
 import { InstanceRef } from "@loft/domain/Equipment";
+import type { Mention } from "@loft/domain/Mention";
+import { Chosen } from "@loft/domain/Profile";
 import { FolderAt, NewPlace, ProjectId } from "@loft/domain/Project";
 import { MessageFolder } from "@loft/domain/Thread";
 import type { ThreadId } from "@loft/domain/Thread";
@@ -29,6 +31,10 @@ const DraftCitation = Schema.Struct({
   comment: Schema.String,
 });
 type DraftCitation = typeof DraftCitation.Type;
+
+/** What somebody has just cited, and said nothing of yet. */
+export const citationsOf = (mentions: ReadonlyArray<Pick<Mention, "id" | "label">>): ReadonlyArray<DraftCitation> =>
+  mentions.map(({ id, label }) => ({ key: crypto.randomUUID(), id, label, comment: "" }));
 
 /** What is said of lines in changes, or of a file, below what is cited. */
 export const DraftLineComment = commentedWith({ key: Schema.String, comment: Schema.String });
@@ -129,6 +135,8 @@ export const StartDraft = Schema.Struct({
   equipment: Schema.NullOr(NewPlace),
   /** How far its agent goes; without one, as settings say there. */
   level: Schema.optionalKey(LevelId),
+  /** What writes down what is said there. */
+  speechModel: Schema.optionalKey(Chosen),
   /** What its project is to be called; it has the thread itself then, and none inside of it. */
   name: Schema.optionalKey(Schema.String),
   /** The main folders in environments. Those of one that is not attached any more do not count. */

@@ -3,6 +3,7 @@ import { makeFitting, millisOf, rows, uuid, uuids } from "@loft/database/Store";
 import { databaseNow, now, timeOf } from "@loft/database/time";
 import { UsageByModel } from "@loft/domain/Engine";
 import { partsOf } from "@loft/domain/Model";
+import { Chosen } from "@loft/domain/Profile";
 import { ProjectId } from "@loft/domain/Project";
 import type { HealthKey } from "@loft/domain/ProviderHealth";
 import { ThreadSettings } from "@loft/domain/Settings";
@@ -56,6 +57,7 @@ const asLast = rows(Schema.Struct({ last: Schema.Int }));
 const asUsed = rows(Schema.Struct({ used: UsageByModel, projectId: ProjectId }));
 const asTimes = rows(Schema.Struct({ at: Schema.NullOr(Schema.Finite) }));
 const encodeSettings = Schema.encodeEffect(Schema.fromJsonString(ThreadSettings));
+const encodeChosen = Schema.encodeEffect(Schema.fromJsonString(Chosen));
 const encodeOptions = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 const encodeUsed = Schema.encodeEffect(Schema.fromJsonString(UsageByModel));
 const encodePending = Schema.encodeEffect(Schema.fromJsonString(PendingFailover));
@@ -86,7 +88,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     ${millisOf(sql, "o.resume_at")} AS "resumesAt", ${millisOf(sql, "o.wakes_at")} AS "wakesAt",
     o.wakes_count AS "wakesCount", ${millisOf(sql, "o.queued_at")} AS "queuedAt", o.settings,
     ${millisOf(sql, "o.settings_until")} AS "settingsUntil", o.level,
-    ${millisOf(sql, "o.level_chosen_at")} AS "levelChosenAt",
+    ${millisOf(sql, "o.level_chosen_at")} AS "levelChosenAt", o.speech_model AS "speechModel",
     ${millisOf(sql, "o.closed_at")} AS "closedAt", ${millisOf(sql, "o.reopened_at")} AS "reopenedAt",
     o.is_kept_open AS "isKeptOpen",
     ${millisOf(sql, "o.created_at")} AS "createdAt", ${millisOf(sql, "o.updated_at")} AS "updatedAt"
@@ -201,7 +203,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   const list = listed(sql`true`);
 
   const some = Effect.fn("ThreadStore.some")((ids: ReadonlyArray<ThreadId>) =>
-    listed(sql`o.id = ANY(${uuids(ids)}::text[]::uuid[])`),
+    listed(sql`o.id = ANY(${uuids(ids)}::uuid[])`),
   );
 
   const atHandInStore = Effect.fn("ThreadStore.atHand")((since: number) => listed(sql`o.id IN (${atHand(since)})`));
@@ -311,7 +313,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   });
 
   const projectsOf = Effect.fn("ThreadStore.projectsOf")((ids: ReadonlyArray<string>) =>
-    sql`SELECT DISTINCT project_id::text AS id FROM threads WHERE id = ANY(${uuids(ids)}::text[]::uuid[])`.pipe(
+    sql`SELECT DISTINCT project_id::text AS id FROM threads WHERE id = ANY(${uuids(ids)}::uuid[])`.pipe(
       asProjects,
       Effect.map((found) => found.map(({ id }) => id)),
     ),
@@ -384,7 +386,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
       SELECT t.id::text, CASE WHEN t.state = 'running' THEN 'working' WHEN t.state = 'failed' OR NOT EXISTS (
         SELECT 1 FROM thread_inbox i WHERE i.thread_id = t.id AND i.delivered_at IS NULL AND NOT i.throttled
       ) THEN 'resting' ELSE 'stopped' END AS "is"
-      FROM threads t WHERE t.id = ANY(${uuids(ids)}::text[]::uuid[])
+      FROM threads t WHERE t.id = ANY(${uuids(ids)}::uuid[])
     `.pipe(asStanding),
   );
 
@@ -395,7 +397,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   const forgetWakesAt = Effect.fn("ThreadStore.forgetWakesAt")(function* (but: ReadonlyArray<ThreadId>) {
     yield* sql`
       UPDATE threads SET wakes_at = NULL
-      WHERE wakes_at IS NOT NULL AND NOT id = ANY(${uuids(but)}::text[]::uuid[])
+      WHERE wakes_at IS NOT NULL AND NOT id = ANY(${uuids(but)}::uuid[])
     `;
   });
 
@@ -411,6 +413,11 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   const setLevel = Effect.fn("ThreadStore.setLevel")(function* (id: ThreadId, level: LevelId | null, isChosen = false) {
     const chosenAt = isChosen && level !== null ? yield* now : sql`NULL`;
     yield* sql`UPDATE threads SET level = ${level}, level_chosen_at = ${chosenAt} WHERE id = ${uuid(id)}`;
+  });
+
+  const setSpeechModel = Effect.fn("ThreadStore.setSpeechModel")(function* (id: ThreadId, chosen: Chosen) {
+    const json = yield* Effect.orDie(encodeChosen(chosen));
+    yield* sql`UPDATE threads SET speech_model = ${json}::text::jsonb WHERE id = ${uuid(id)}`;
   });
 
   const stirIfWorking = Effect.fn("ThreadStore.stirIfWorking")(function* (id: ThreadId) {
@@ -432,6 +439,13 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     return before === undefined ? undefined : before.last + 1;
   });
 
+  const hasLeftStop = Effect.fn("ThreadStore.hasLeftStop")((id: ThreadId) =>
+    Effect.map(
+      sql`SELECT 1 FROM thread_orders WHERE thread_id = ${uuid(id)} AND what->>'_tag' = 'Stopped' LIMIT 1`,
+      (found) => found.length > 0,
+    ),
+  );
+
   const add = Effect.fn("ThreadStore.add")(function* ({ projectId, title, startedBy, newId, ...choice }: AddThread) {
     const time = yield* now;
     const { id } = yield* sql`
@@ -451,10 +465,10 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     const [created] = yield* sql`
       INSERT INTO threads (
         id, project_id, title, model, engine, effort, speed, context, cache, profile_id, setup, instead_of, level,
-        level_chosen_at, created_at, updated_at
+        level_chosen_at, speech_model, created_at, updated_at
       )
       SELECT coalesce(${newId ?? null}::uuid, gen_random_uuid()), project_id, ${title}, model, engine, effort, speed, context,
-        cache, profile_id, setup, instead_of, level, level_chosen_at, ${time}, ${time}
+        cache, profile_id, setup, instead_of, level, level_chosen_at, speech_model, ${time}, ${time}
       FROM threads WHERE id = ${uuid(id)}
       RETURNING id::text
     `.pipe(asIds);
@@ -552,7 +566,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
       yield* sql`
         UPDATE threads t SET profile_id = NULL FROM projects p
         WHERE t.profile_id = ${uuid(id)} AND t.project_id = p.id
-          AND (p.zone_id = ANY(${uuids(namedIn(zones))}::text[]::uuid[])) = ${zones._tag === "All"}
+          AND (p.zone_id = ANY(${uuids(namedIn(zones))}::uuid[])) = ${zones._tag === "All"}
       `;
     }
     yield* sql`
@@ -674,7 +688,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
   });
 
   const cancelResumesIn = Effect.fn("ThreadStore.cancelResumesIn")(function* (ids: ReadonlyArray<ProjectId>) {
-    yield* sql`UPDATE threads SET resume_at = NULL WHERE resume_at IS NOT NULL AND project_id = ANY(${uuids(ids)}::text[]::uuid[])`;
+    yield* sql`UPDATE threads SET resume_at = NULL WHERE resume_at IS NOT NULL AND project_id = ANY(${uuids(ids)}::uuid[])`;
   });
 
   const failResume = Effect.fn("ThreadStore.failResume")(function* (id: ThreadId) {
@@ -733,8 +747,10 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     forgetWakesAt,
     setSettings,
     setLevel,
+    setSpeechModel,
     stirIfWorking,
     takePositions,
+    hasLeftStop,
     add,
     addBeside,
     addChild,

@@ -1,6 +1,7 @@
 import { AttachmentId } from "@loft/domain/Attachment";
 import { ModelId } from "@loft/domain/Model";
 import { NewId } from "@loft/domain/newId";
+import { Chosen } from "@loft/domain/Profile";
 import { SpeechPlace } from "@loft/domain/SpeechRpcs";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -13,6 +14,7 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
 import type { Device, Voice } from "#/connection/place.ts";
+import { MessageDraft } from "#/message/drafts.ts";
 
 // Recordings are on this device until their text is there, so that none is lost with the page, the connection or a
 // service that fails. What is known of one is where it is there at once, and the recording itself where there is room.
@@ -25,6 +27,7 @@ const LASTS = Duration.days(7);
 export const Spoken = Schema.Struct({
   at: SpeechPlace,
   uses: Schema.optionalKey(ModelId),
+  model: Schema.optionalKey(Chosen),
   before: Schema.String,
 });
 export type Spoken = typeof Spoken.Type;
@@ -42,11 +45,13 @@ export const Recording = Schema.Struct({
   /** Once somebody has ended it, and waits for its text. */
   spoken: Schema.NullOr(Spoken),
   /** Chosen for this try alone. */
-  model: Schema.optionalKey(ModelId),
+  model: Schema.optionalKey(Chosen),
   /** Of the try that goes on: asked for by the same one, nobody pays twice. */
   newId: NewId,
   /** By what the server has it, once it does. */
   attachmentId: Schema.optionalKey(AttachmentId),
+  /** What is to be a message with it, and has left the field. */
+  written: Schema.optionalKey(MessageDraft),
 });
 export type Recording = typeof Recording.Type;
 const RecordingText = Schema.fromJsonString(Recording);

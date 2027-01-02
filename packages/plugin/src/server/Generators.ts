@@ -1,5 +1,6 @@
 import type { ImageType } from "@loft/domain/Attachment";
 import type { Protocol } from "@loft/domain/Provider";
+import { FailureKind } from "@loft/domain/Thread";
 import type { RecordingType } from "@loft/domain/speech";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -48,6 +49,8 @@ export interface WantedTranscript {
   readonly instructions: string;
   /** What was written before it, to go by; empty if nothing was. */
   readonly before: string;
+  /** What is said may be about this, for words that are hard to hear; empty if nobody knows. It is no part of the text. */
+  readonly hint: string;
 }
 
 export interface MadeTranscript {
@@ -58,7 +61,16 @@ export interface MadeTranscript {
 }
 
 /** Why nothing was made, for an agent and a person. */
-export class NotMade extends Schema.TaggedError<NotMade>()("NotMade", { detail: Schema.String }) {
+export class NotMade extends Schema.TaggedError<NotMade>()("NotMade", {
+  detail: Schema.String,
+  /**
+   * Of what kind that is, where it is known. With one of `isProviderFailure` another model may be asked. All of these but
+   * `transient` are only for what the provider says of itself, as then nothing else asks that model for a while either.
+   */
+  kind: Schema.optionalKey(FailureKind),
+  /** For how long the provider asks to wait, in milliseconds. */
+  retryAfter: Schema.optionalKey(Schema.Finite),
+}) {
   override get message(): string {
     return this.detail;
   }

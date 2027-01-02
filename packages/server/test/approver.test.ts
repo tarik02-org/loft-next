@@ -1,7 +1,8 @@
 // @module-tag database
 import { TokenId } from "@loft/domain/Auth";
-import { mentionHref } from "@loft/domain/Mention";
+import { mentionHref, renderMention } from "@loft/domain/Mention";
 import { MayAskId, Tag } from "@loft/domain/MayAsk";
+import { fragmentId } from "@loft/domain/Reference";
 import type { Answer } from "@loft/domain/Request";
 import { waitUntil } from "@loft/domain/testing/waiting";
 import type { ProjectId } from "@loft/domain/Project";
@@ -19,6 +20,7 @@ import { MayAsks } from "../src/access/MayAsks.ts";
 import { Requests } from "../src/access/Requests.ts";
 import { AgentRunner } from "../src/agent/AgentRunner.ts";
 import { Catalog } from "../src/catalog/Catalog.ts";
+import { References } from "../src/references/References.ts";
 import { ThreadEvents } from "../src/threads/ThreadEvents.ts";
 import { Threads } from "../src/threads/Threads.ts";
 import { askedBy, quiet, say, settled, start, thread } from "./support/loft/acting.ts";
@@ -491,6 +493,46 @@ layer(LoftTest({ plugins: [kettlePlugin, shelfPlugin, judge] }), { excludeTestSe
           expect(seen).toHaveLength(1);
           expect(seen[0]?.steps.map(textOf)).not.toContain(order);
         }),
+    );
+
+    it.effect("tells what the person says of an output, and nothing of the output however it gets there", () =>
+      Effect.gen(function* () {
+        const [plans, works] = yield* siblings;
+        const tides = yield* thread();
+        yield* decides(Effect.succeed({ _tag: "Allow", reason: "you asked for tea", by: 0 }));
+        const output = "Water for Tea";
+        const items = yield* say(plans.id, BOIL);
+        const at = yield* Effect.fromNullishOr(
+          items.flatMap(({ position, content }) =>
+            content._tag === "ToolResult" ? [{ _tag: "Call" as const, position, callId: content.callId }] : [],
+          )[0],
+        );
+        const id = fragmentId(yield* (yield* References).find({ threadId: plans.id, place: at, words: output }));
+        const comment = "Yes, do that";
+        const quoted = yield* say(plans.id, renderMention({ kind: "message", id, label: output, comment }));
+        const { position } = yield* Effect.fromNullishOr(quoted.find(({ content }) => content._tag === "User"));
+        const message = `loft:message/${plans.id}/${position}`;
+        const forward = [`loft:message/${id}`, message];
+        // By their words, the output is none of the person's where they quote it, and the comment is theirs.
+        const references = yield* References;
+        expect((yield* references.quotedIn(plans.id, output))?.reference.who).toBe("tool");
+        expect((yield* references.quotedIn(plans.id, comment))?.reference.who).toBe("person");
+
+        yield* decides(Effect.succeed({ _tag: "Ask" }));
+        const code = [
+          `await tools.goes_by({ messages: ["${message}"] });`,
+          `await tools.tell_thread(${JSON.stringify({ thread: tides.id, message: "Do it", forward, wait: false })});`,
+        ].join("\n");
+        yield* start(works.id, call("codemode", { code }));
+        // The person sees all that goes along.
+        expect(JSON.stringify((yield* askedBy(works.id))[0]?.ask)).toContain(`Forwarded: “${output}”`);
+        yield* decline(works.id);
+        expect(seen[0]?.steps).toContainEqual(
+          expect.objectContaining({ _tag: "Said", text: comment, on: { _tag: "Output" }, isNamed: true }),
+        );
+        expect(seen[0]?.action.detail).toContain("Forwarded: [an output of a call, left out]");
+        expect(JSON.stringify(seen)).not.toContain(output);
+      }),
     );
 
     it.effect("leaves cited words to the person when the approver is off where they were said", () =>

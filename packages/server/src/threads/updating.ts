@@ -116,6 +116,9 @@ export const makeUpdate = Effect.fn("makeUpdate")(function* () {
         yield* ask(store.setLevel(id, change.level, by === "person"));
       }
     }
+    if (change.speechModel !== undefined) {
+      yield* ask(store.setSpeechModel(id, change.speechModel));
+    }
     if (change.settings !== undefined || (change.isQuiet === false && before.settings?.settings.isQuiet)) {
       const settings = temporarySettings(before, change, yield* Clock.currentTimeMillis);
       yield* ask(store.setSettings(id, settings));

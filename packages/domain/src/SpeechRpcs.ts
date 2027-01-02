@@ -6,7 +6,8 @@ import { AttachmentId } from "./Attachment.ts";
 import { ModelId } from "./Model.ts";
 import { NewId } from "./newId.ts";
 import { ProjectId } from "./ProjectId.ts";
-import { MOST_AROUND, NotWritten } from "./speech.ts";
+import { Chosen } from "./Profile.ts";
+import { LONGEST_RECORDING, MOST_AROUND, NotWritten } from "./speech.ts";
 import { SpeechModel } from "./speechModels.ts";
 import { ThreadId } from "./Thread.ts";
 import { ZoneId } from "./ZoneId.ts";
@@ -35,7 +36,9 @@ export class SpeechRpcs extends RpcGroup.make(
       /** What the thread that is still to begin is to use. */
       uses: Schema.optionalKey(ModelId),
       /** Instead of the one that is meant there. */
-      model: Schema.optionalKey(ModelId),
+      model: Schema.optionalKey(Chosen),
+      /** How long somebody spoke, by which a model is waited for. */
+      seconds: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 2 * LONGEST_RECORDING })),
       /** What is written before the place where the text goes. */
       before: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MOST_AROUND))),
     },

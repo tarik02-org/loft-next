@@ -191,15 +191,22 @@ it.live("begins another one beside a thread, and a subagent, without what the th
         const store = yield* ThreadStore;
         const id = yield* add();
         yield* store.setSettings(id, { settings: { eventWakesPerMinute: 10 }, until: 1_000 });
+        yield* store.setSpeechModel(id, ModelId.make("demo/hears"));
         const beside = yield* store.addBeside(id, "Winds");
         const callId = CallId.make("call");
         const child = yield* store.addChild({ parentId: id, callId, title: "helper", choice: undefined });
         const all = yield* store.some([id, beside ?? NOBODY, child ?? NOBODY]);
-        return Object.fromEntries(all.map(({ title, settings }) => [title, settings?.settings]));
+        return Object.fromEntries(
+          all.map(({ title, settings, speechModel }) => [title, { ...settings?.settings, speechModel }]),
+        );
       }),
       database,
     );
-    expect(seen).toEqual({ Tides: { eventWakesPerMinute: 10 }, Winds: undefined, helper: undefined });
+    expect(seen).toEqual({
+      Tides: { eventWakesPerMinute: 10, speechModel: "demo/hears" },
+      Winds: { speechModel: "demo/hears" },
+      helper: { speechModel: undefined },
+    });
   }),
 );
 

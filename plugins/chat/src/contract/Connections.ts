@@ -112,8 +112,8 @@ export interface ChatConnection {
    * the mention of the bot itself.
    */
   readonly readable: (message: ChatMessage) => Effect.Effect<string, ChatError>;
-  /** Which files of a message are something that somebody has said into the service, by their IDs, and no songs or such. */
-  readonly spokenIn?: (message: ChatMessage) => ReadonlyArray<string>;
+  /** What somebody has said into the service with a message, by the IDs of its files, and no songs or such. */
+  readonly spokenIn?: (message: ChatMessage) => ReadonlyArray<{ readonly fileId: string; readonly seconds: number }>;
   /** What whoever sent a message had only passed on; nothing of any other message. */
   readonly forwarded?: (message: ChatMessage) => Effect.Effect<PassedOn | undefined, ChatError>;
   /**

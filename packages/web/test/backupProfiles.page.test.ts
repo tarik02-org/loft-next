@@ -9,6 +9,7 @@ import { ZoneId } from "@loft/domain/Zone";
 import { expect, it } from "vite-plus/test";
 
 const profiles = ["Careful", "Quick", "Local", "Reader"].map((name) => ({
+  _tag: "Agent" as const,
   id: ProfileId.make(name),
   name,
   engine: MODEL.engine,

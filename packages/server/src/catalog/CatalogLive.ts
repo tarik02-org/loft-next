@@ -26,7 +26,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
 
 import { atomically, inserted, mustBeThere, query, rejectable } from "@loft/database/statements";
-import { makeFitting, rows, uuid } from "@loft/database/Store";
+import { makeFitting, rows, uuid, uuids } from "@loft/database/Store";
 import { CredentialUser } from "./CredentialUser.ts";
 import { InstanceNames } from "./InstanceNames.ts";
 import { InstanceNamesLive } from "./InstanceNamesLive.ts";
@@ -171,7 +171,7 @@ export const makeCatalog = Effect.fn("makeCatalog")(function* () {
       return yield* written(ids, read);
     }).pipe(sql.withTransaction, rejectable);
 
-  const zones = zoneRows(sql`true`);
+  const zones = oncePerMoment(() => zoneRows(sql`true`))(undefined);
 
   const usualZone = Effect.flatMap(zoneRows(sql`o.is_usual`), ([zone]) =>
     zone === undefined ? Effect.die(new Error("No zone is the usual one")) : Effect.succeed(zone),
@@ -385,9 +385,18 @@ export const makeCatalog = Effect.fn("makeCatalog")(function* () {
   });
 
   // Every run of an agent reads them.
-  const environmentsInCatalog = oncePerMoment(() =>
-    Effect.map(environments(sql`o.removed_at IS NULL`).pipe(fitting, query), (all) => all.map(environmentOf)),
-  )(undefined);
+  const thereNow = (condition: Statement.Fragment) =>
+    Effect.map(environments(sql`o.removed_at IS NULL AND ${condition}`).pipe(fitting, query), (all) =>
+      all.map(environmentOf),
+    );
+  const environmentsInCatalog = oncePerMoment(() => thereNow(sql`true`))(undefined);
+
+  const environmentsAmong: Catalog["Service"]["environmentsAmong"] = Effect.fn("Catalog.environmentsAmong")(
+    ({ ids, names: called }) =>
+      ids.length === 0 && called.length === 0
+        ? Effect.succeed([])
+        : thereNow(sql`(o.id = ANY(${uuids(ids)}::uuid[]) OR o.name = ANY(${called}::text[]))`),
+  );
 
   const environment: Catalog["Service"]["environment"] = Effect.fn("Catalog.environment")(function* (id) {
     const [found] = yield* environmentRows(sql`o.id = ${uuid(id)}`);
@@ -503,6 +512,7 @@ export const makeCatalog = Effect.fn("makeCatalog")(function* () {
     updateLevel,
     removeLevel,
     environments: environmentsInCatalog,
+    environmentsAmong,
     environment,
     createEnvironment,
     updateEnvironment,

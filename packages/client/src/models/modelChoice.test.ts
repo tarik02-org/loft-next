@@ -24,6 +24,7 @@ const model = (id: string): Model => ({
   facts: NOTHING_KNOWN,
 });
 const profile = (id: string, of: string, engine = PI): Profile => ({
+  _tag: "Agent",
   id: ProfileId.make(id),
   name: id,
   engine,

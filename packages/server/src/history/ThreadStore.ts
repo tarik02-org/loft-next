@@ -5,6 +5,7 @@ import { EngineId, UsageByModel } from "@loft/domain/Engine";
 import type { EntityScope } from "@loft/domain/EntityScope";
 import type { HandoverChoice } from "@loft/domain/Handover";
 import { ProfileId, Setup } from "@loft/domain/Profile";
+import type { Chosen } from "@loft/domain/Profile";
 import { ProjectId } from "@loft/domain/Project";
 import type { LevelId } from "@loft/domain/LevelId";
 import type { HealthKey } from "@loft/domain/ProviderHealth";
@@ -191,6 +192,8 @@ export class ThreadStore extends Context.Service<
     /** The one that a person has chosen; a fork and a subagent have it too. */
     /** `isChosen` is for what the person says by hand. */
     readonly setLevel: (id: ThreadId, level: LevelId | null, isChosen?: boolean) => Stored<void>;
+    /** What writes down what is spoken into it. A fork has it too. */
+    readonly setSpeechModel: (id: ThreadId, chosen: Chosen) => Stored<void>;
     /**
      * It is at work with what it has, and what waited for it to be at rest comes with that. Open again if it was closed,
      * unless it was only woken.
@@ -203,6 +206,8 @@ export class ThreadStore extends Context.Service<
      * one's turn, which answers what position is the next.
      */
     readonly takePositions: (id: ThreadId, count: number) => Stored<number | undefined>;
+    /** Whether a person has stopped its agent, and no session of it has heard that yet: `agent/leftStops.ts`. */
+    readonly hasLeftStop: (id: ThreadId) => Stored<boolean>;
 
     readonly add: (thread: AddThread) => Stored<ThreadId>;
     /** Another one beside it that works as it does. Nothing if it is gone. */

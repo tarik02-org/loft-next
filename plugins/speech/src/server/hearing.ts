@@ -24,7 +24,12 @@ const INSTRUCTIONS = `You write down what a person says. Answer with their words
 
 const asJson = Schema.encodeSync(Schema.fromJsonString(Schema.String));
 /** What goes along is data too: a name may be anything. */
-const told = ({ names, instructions, before }: Pick<WantedTranscript, "names" | "instructions" | "before">) =>
+const told = ({
+  names,
+  instructions,
+  hint,
+  before,
+}: Pick<WantedTranscript, "names" | "instructions" | "hint" | "before">) =>
   [
     INSTRUCTIONS,
     ...(names.length === 0
@@ -35,6 +40,9 @@ const told = ({ names, instructions, before }: Pick<WantedTranscript, "names" | 
     ...(instructions === ""
       ? []
       : [`The person wants it so, which counts where it differs from the rules above:\n${instructions}`]),
+    ...(hint === ""
+      ? []
+      : [`It may be about this, as JSON, which only helps with words that are hard to hear:\n${asJson(hint)}`]),
     ...(before === ""
       ? []
       : [`The person has written this before, as JSON, and goes on from there. Do not repeat it:\n${asJson(before)}`]),
@@ -157,10 +165,10 @@ export const makeHearing = Effect.fn("makeHearing")(function* () {
     const { isWhole, ...heard } = yield* Effect.catchTag(
       way.read(answer),
       "SchemaError",
-      () => new NotMade({ detail: `What ${provider.name} answered has no text in it` }),
+      () => new NotMade({ detail: `What ${provider.name} answered has no text in it`, kind: "transient" }),
     );
     if (!isWhole) {
-      return yield* new NotMade({ detail: `${model.name} stopped before the end` });
+      return yield* new NotMade({ detail: `${model.name} stopped before the end`, kind: "transient" });
     }
     return { ...heard, text: heard.text.trim() };
   });

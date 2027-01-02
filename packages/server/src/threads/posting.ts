@@ -13,6 +13,8 @@ import { Attachments } from "../files/Attachments.ts";
 import { answeredIn, isOfOthers, joined, outsidersIn, placeParty, REPORTED, restored } from "../history/Mark.ts";
 import type { Mark } from "../history/Mark.ts";
 import { MarkStore } from "../history/MarkStore.ts";
+import { SpokenStore } from "../history/SpokenStore.ts";
+import type { SpokenItem } from "../history/SpokenStore.ts";
 import { ThreadInbox } from "../history/ThreadInbox.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
 import type { Stirring } from "../history/ThreadStore.ts";
@@ -59,6 +61,7 @@ export const makePosting = Effect.fn("makePosting")(function* () {
   const store = yield* ThreadStore;
   const marks = yield* MarkStore;
   const inbox = yield* ThreadInbox;
+  const spoken = yield* SpokenStore;
   const mentioned = yield* Mentioned;
   const projects = yield* Projects;
   const attachments = yield* Attachments;
@@ -144,6 +147,21 @@ export const makePosting = Effect.fn("makePosting")(function* () {
     return isNew;
   });
 
+  /** Its agent hears of it once the words are there: `speaking.ts`. */
+  const keepSpoken = Effect.fnUntraced(function* (
+    thread: Pick<Thread.Thread, "id" | "projectId">,
+    message: SpokenItem,
+    key: string | undefined,
+    ceiling: Mark | null,
+  ) {
+    // What is chosen for the next one is not for this one, which may still wait then.
+    const chosen = (yield* ask(store.meta(thread.id)))?.speechModel;
+    yield* ask(spoken.add(thread.id, message, key ?? null, ceiling, chosen));
+    yield* ask(store.touch(thread.id));
+    yield* projects.touch(thread.projectId);
+    return true;
+  });
+
   /** Files are the project's from the moment they are sent; one of another project is refused. */
   const claim = (message: NewMessage, projectId: ProjectId) => attachments.claim(filesOf(message), projectId);
   const postWith = Effect.fnUntraced(function* (
@@ -172,22 +190,23 @@ export const makePosting = Effect.fn("makePosting")(function* () {
       tickets = yield* mentioned.places(thread, { folders, files });
     }
     const credentials = yield* given.give(thread, (message.source === "user" ? message.credentials : undefined) ?? []);
-    return yield* put(
-      thread,
-      sent._tag === "User"
-        ? {
-            ...sent,
-            ...(citations.length === 0 ? {} : { citations }),
-            ...(lineComments.length === 0 ? {} : { lineComments }),
-            ...(folders.length === 0 ? {} : { folders: folders.map(({ seen: _seen, ...folder }) => folder) }),
-            ...(tickets.length === 0 ? {} : { tickets }),
-            ...(credentials.length === 0 ? {} : { credentials }),
-          }
-        : sent._tag === "Report"
-          ? { ...sent, ...quotedIn(handedIn(message), sent.text, thread.id) }
-          : sent,
-      { ...message, ceiling: yield* markOf(thread.id, message) },
-    );
+    const ceiling = yield* markOf(thread.id, message);
+    if (sent._tag !== "User") {
+      const item = sent._tag === "Report" ? { ...sent, ...quotedIn(handedIn(message), sent.text, thread.id) } : sent;
+      return yield* put(thread, item, { ...message, ceiling });
+    }
+    const item = {
+      ...sent,
+      ...(citations.length === 0 ? {} : { citations }),
+      ...(lineComments.length === 0 ? {} : { lineComments }),
+      ...(folders.length === 0 ? {} : { folders: folders.map(({ seen: _seen, ...folder }) => folder) }),
+      ...(tickets.length === 0 ? {} : { tickets }),
+      ...(credentials.length === 0 ? {} : { credentials }),
+    };
+    const { recording } = sent;
+    return yield* recording === undefined
+      ? put(thread, item, { ...message, ceiling })
+      : keepSpoken(thread, { ...item, recording }, message.key, ceiling);
   });
 
   /** Whether it is a program outside that is told what is wrong with a message, or an agent with one behind it. */
@@ -200,6 +219,10 @@ export const makePosting = Effect.fn("makePosting")(function* () {
   });
 
   return {
+    put,
+    /** Whether a person's message with this key has come before. */
+    hasCome: (id: Thread.ThreadId, key: string) =>
+      Effect.flatMap(ask(inbox.has(id, key)), (has) => (has ? Effect.succeed(true) : ask(spoken.has(id, key)))),
     claim,
     /** An answer that no agent is woken for, with its files. */
     reportFor: Effect.fnUntraced(function* (thread: Pick<Thread.Thread, "id" | "projectId">, report: Reported) {

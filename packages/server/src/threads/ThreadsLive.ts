@@ -6,6 +6,7 @@ import * as Layer from "effect/Layer";
 
 import { MarkStore } from "../history/MarkStore.ts";
 import { MarkStoreLive } from "../history/MarkStoreLive.ts";
+import { SpokenStoreLive } from "../history/SpokenStoreLive.ts";
 import { ThreadInboxLive } from "../history/ThreadInboxLive.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
 import { ThreadStoreLive } from "../history/ThreadStoreLive.ts";
@@ -23,6 +24,7 @@ import { makeTelling } from "./telling.ts";
 import { Threads } from "./Threads.ts";
 import { makeSentMark } from "./sentMark.ts";
 import { makeFallingBack } from "./fallingBack.ts";
+import { makeSpeaking } from "./speaking.ts";
 import { makeUpdate } from "./updating.ts";
 
 export const makeThreads = Effect.fn("makeThreads")(function* () {
@@ -58,8 +60,10 @@ export const makeThreads = Effect.fn("makeThreads")(function* () {
   const { fallBack, goBack, resumeFailover, decideFailover, finishFailover, cancelFailover, resetHealth } =
     yield* makeFallingBack();
   const { start, createChild } = yield* makeBeginning();
+  const speaking = yield* makeSpeaking(retitle);
+  const { wrote, writeAgain, holdSpoken, handOverSpoken } = speaking;
   const { fork, edit, choose, goOnFromWhole, versions } = yield* makeBranching();
-  const { setState, waiting, takeOut, lift, change, goOn, rest } = yield* makeResting();
+  const { setState, waiting, takeOut, lift, change, goOn, rest } = yield* makeResting(speaking);
   const { enqueue, tell, report, answerFor } = yield* makeTelling();
   const { handOut, untoldOf, tellLater, outcomeLater } = yield* makeHandingOut();
   const begunWork = yield* makeBegunWork();
@@ -107,10 +111,14 @@ export const makeThreads = Effect.fn("makeThreads")(function* () {
     markOfTurn,
     markSent,
     setup,
+    wrote,
+    writeAgain,
+    holdSpoken,
+    handOverSpoken,
   });
 });
 
 export const ThreadsLive = Layer.effect(Threads, makeThreads()).pipe(
   Layer.provide(Layer.mergeAll(MissedStoreLive, MentionedLive, HappeningStoreLive)),
-  Layer.provideMerge(Layer.mergeAll(ThreadStoreLive, ThreadInboxLive, MarkStoreLive)),
+  Layer.provideMerge(Layer.mergeAll(ThreadStoreLive, ThreadInboxLive, MarkStoreLive, SpokenStoreLive)),
 );

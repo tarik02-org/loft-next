@@ -8,6 +8,7 @@ import type { Profile } from "@loft/domain/Profile";
 import { expect, it } from "vite-plus/test";
 
 let profile: Profile = {
+  _tag: "Agent",
   id: ProfileId.make("quick"),
   name: "Quick",
   model: MODEL.id,
@@ -40,7 +41,10 @@ const app = await openApp(["tides"], (server) => {
   ]);
   server.answer("harnesses.kinds", () => []);
   server.answer("profiles.list", () => [profile]);
-  server.answer("profiles.update", ({ profileId, ...next }) => {
+  server.answer("profiles.update", ({ profileId, profile: next }) => {
+    if (next._tag === "Order") {
+      throw new Error("An agent works with it");
+    }
     profile = { id: profileId, ...next };
     return profile;
   });

@@ -53,7 +53,7 @@ export const makeCheckoutStore = Effect.fn("makeCheckoutStore")(function* () {
         SELECT bool_or(c.path = f.path OR starts_with(c.path, f.path || '/')) FROM project_folders f
         WHERE f.project_id = c.project_id AND f.environment_id = c.environment_id AND NOT f.hidden
       ), true) AS "isFolder" FROM ${checkouts} c
-      WHERE environment_id = ANY(${uuids(ids)}::text[]::uuid[]) AND ${isThere(sql, sql`project_id`)}
+      WHERE environment_id = ANY(${uuids(ids)}::uuid[]) AND ${isThere(sql, sql`project_id`)}
       ORDER BY created_at, path
     `.pipe(asPlaced),
   );
@@ -65,7 +65,7 @@ export const makeCheckoutStore = Effect.fn("makeCheckoutStore")(function* () {
       WHERE c.remote IS NOT NULL AND p.deleted_at IS NULL AND ${
         within === undefined
           ? sql`true`
-          : sql`(p.id = ANY(${uuids(within)}::text[]::uuid[]) OR p.parent_id = ANY(${uuids(within)}::text[]::uuid[]))`
+          : sql`(p.id = ANY(${uuids(within)}::uuid[]) OR p.parent_id = ANY(${uuids(within)}::uuid[]))`
       }
       ORDER BY c.remote
     `.pipe(asRemotes),

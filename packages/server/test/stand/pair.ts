@@ -1,13 +1,19 @@
 import * as PgClient from "@effect/sql-pg/PgClient";
 import { OWN_STORE } from "@loft/domain/Credential";
 import { CredentialName } from "@loft/domain/Keychain";
+import { EngineId } from "@loft/domain/Engine";
 import { ModelId } from "@loft/domain/Model";
+import { ProviderName } from "@loft/domain/Provider";
 import { waitUntil } from "@loft/domain/testing/waiting";
 import { ALL_ZONES } from "@loft/domain/Zones";
+import { claudePlugin } from "@loft/plugin-claude/server/plugin";
+import { findProgram } from "@loft/plugin-claude/testing/hasProgram";
+import { makeStandIn } from "@loft/plugin-claude/testing/standIn";
 import { inBucket, makeS3 } from "@loft/plugin-s3/testing/s3Server";
 import { serveHere } from "@loft/utils/testing/serveHere";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 
 import { freePort } from "../support/localServer.ts";
@@ -44,6 +50,7 @@ export const makePair = Effect.fn("makePair")(function* (server: URL) {
   const machine = yield* makeMachine(yield* fs.makeTempDirectoryScoped({ prefix: "loft-stand-ssh-" }));
   const [port, clusterPort] = [yield* freePort, yield* freePort];
   const origin = `http://localhost:${port}`;
+  const program = yield* Effect.option(findProgram);
   const certificateOf = yield* makeCertificates(folder, ["loft-a", "loft-b"]);
 
   const makeHost = Effect.fnUntraced(function* (own: string, other: string, nth: number) {
@@ -74,6 +81,7 @@ export const makePair = Effect.fn("makePair")(function* (server: URL) {
         LOFT_DATABASE_URL: url.href,
         LOFT_ORIGIN: origin,
         LOFT_DEMO: "true",
+        ...(Option.isSome(program) ? { LOFT_CLAUDE_PROGRAM: program.value } : {}),
         LOFT_MODELS_DEV_URL: "off",
       },
     });
@@ -120,7 +128,23 @@ export const makePair = Effect.fn("makePair")(function* (server: URL) {
   const key = yield* loft["environments.hostKey"]({ environmentId: environment.id });
   yield* loft["environments.trustHostKey"]({ environmentId: environment.id, ...key });
 
-  return { a, b, balancer, person, sql, s3, machine, environment, folder };
+  // For both engines, and with a count of what it was asked.
+  const standIn = yield* makeStandIn({ wordTime: 25 });
+  yield* loft["providers.save"]({
+    name: ProviderName.make("standin"),
+    baseUrl: standIn.url,
+    protocol: null,
+    key: { _tag: "New", value: "k" },
+    headers: [],
+    offersAll: true,
+  });
+  if (Option.isSome(program)) {
+    yield* loft["plugins.turn"]({ id: claudePlugin.id, isOn: true });
+  }
+  const engines = ["pi", ...(Option.isSome(program) ? [claudePlugin.id] : [])].map((id) => EngineId.make(id));
+  const api = { ...standIn, model: ModelId.make("standin/claude-opus-5-6"), engines };
+
+  return { a, b, balancer, person, sql, s3, machine, environment, folder, api };
 });
 export type Pair = Effect.Success<ReturnType<typeof makePair>>;
 export type Host = Pair["a"];

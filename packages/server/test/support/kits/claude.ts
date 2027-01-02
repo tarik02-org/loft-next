@@ -3,7 +3,6 @@ import { ModelId } from "@loft/domain/Model";
 import { FILES } from "@loft/domain/PluginBuild";
 import { ProviderName } from "@loft/domain/Provider";
 import { claudePlugin } from "@loft/plugin-claude/server/plugin";
-import type { StandIn } from "@loft/plugin-claude/testing/standIn";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import { inject } from "@effect/vitest";
@@ -59,10 +58,3 @@ export const nextClaude = Effect.gen(function* () {
   yield* fs.writeFile(`${folder}/claude.loft`, file);
   return folder;
 });
-
-/** How often an agent has asked the stand-in with these words. Whoever only wants a title for a thread has no tools. */
-export const askedWith = ({ requests }: Pick<StandIn, "requests">, words: string): number =>
-  requests.filter(({ body }) => {
-    const { tools } = body;
-    return Array.isArray(tools) && tools.length > 0 && JSON.stringify(body).includes(words);
-  }).length;

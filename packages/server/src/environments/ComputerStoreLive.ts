@@ -33,7 +33,7 @@ export const makeComputerStore = Effect.fn("makeComputerStore")(function* () {
 
   const still = Effect.fnUntraced(function* (ids: ReadonlyArray<EnvironmentId>) {
     const found = yield* asIds(sql`
-      SELECT environment_id::text AS id FROM computers WHERE environment_id = ANY(${uuids(ids)}::text[]::uuid[])
+      SELECT environment_id::text AS id FROM computers WHERE environment_id = ANY(${uuids(ids)}::uuid[])
     `);
     return new Set(found.map(({ id }) => id));
   });

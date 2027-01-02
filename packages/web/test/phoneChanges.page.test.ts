@@ -21,6 +21,7 @@ beforeAll(async () => {
           path: "/home/keeper/boats",
           environmentId: EnvironmentId.make("harbor"),
           environment: "harbor",
+          isMain: true,
         },
       ],
       changes: () => ({

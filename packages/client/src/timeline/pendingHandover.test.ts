@@ -49,6 +49,7 @@ const SENT = rowOf({
   at: 5,
   after: 2,
   text: "go on",
+  recording: undefined,
   files: [],
   captures: [],
   lineComments: [],
@@ -134,6 +135,7 @@ const model: Model = {
   facts: NOTHING_KNOWN,
 };
 const profile: Profile = {
+  _tag: "Agent",
   id: ProfileId.make("careful"),
   name: "Careful",
   engine: CLAUDE,

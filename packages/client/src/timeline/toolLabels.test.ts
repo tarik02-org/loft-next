@@ -197,6 +197,7 @@ it("says in words what each of loft's own tools does, also those that only look"
     call("left_call", { call: "call-1", do: "stop" }, "failed"),
     call("left_call", { call: "call-1", do: "mute" }),
     call("delegate", { title: "Count the tests", task: "…" }),
+    call("transcribe", { path: "/attachments/call.weba", hint: "tides", model: "Whisper" }),
   ];
   expect(works.map((work) => workLabel(work))).toEqual([
     "Showed chart.png",
@@ -207,6 +208,7 @@ it("says in words what each of loft's own tools does, also those that only look"
     "Didn't stop call-1",
     "Muted call-1",
     "Gave a subagent Count the tests",
+    "Listened to call.weba with Whisper",
   ]);
   expect(workLabel(call("read_thread", { thread: "loft:thread/x", position: 4 }), "Export API")).toBe(
     "Read Export API",

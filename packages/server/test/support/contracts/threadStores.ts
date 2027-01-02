@@ -1,3 +1,4 @@
+import { AttachmentId } from "@loft/domain/Attachment";
 import { TokenId } from "@loft/domain/Auth";
 import { CallId } from "@loft/domain/CallId";
 import { ModelId } from "@loft/domain/Model";
@@ -12,6 +13,7 @@ import * as Effect from "effect/Effect";
 import type * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
+import { SpokenStore } from "../../../src/history/SpokenStore.ts";
 import { answeredKey, reportKey, ThreadInbox } from "../../../src/history/ThreadInbox.ts";
 import { ThreadStore } from "../../../src/history/ThreadStore.ts";
 import type { AddThread } from "../../../src/history/ThreadStore.ts";
@@ -53,7 +55,7 @@ const textOf = (message: MessageItem) => ("text" in message ? message.text : mes
 
 /** What the stores of threads, of what they are to be told and of what happened for them promise together. */
 export const threadStoresContract = <E>(
-  where: Layer.Layer<HappeningStore | ThreadGround | ThreadInbox | ThreadStore, E>,
+  where: Layer.Layer<HappeningStore | SpokenStore | ThreadGround | ThreadInbox | ThreadStore, E>,
 ) => {
   layer(where)("threads and what waits for them", (it) => {
     const all = Effect.gen(function* () {
@@ -99,10 +101,12 @@ export const threadStoresContract = <E>(
         });
         yield* store.setTitle(id, "Tides");
         yield* store.setSettings(id, null);
+        yield* store.setSpeechModel(id, ModelId.make("demo/hears"));
         const later = yield* store.get(id);
         expect(later?.title).toBe("Tides");
         expect(later?.settings).toBeUndefined();
         expect(later?.isQuiet).toBe(true);
+        expect(later?.speechModel).toBe("demo/hears");
         expect((yield* store.some([id, NOBODY])).map((one) => one.id)).toEqual([id]);
         expect(yield* store.get(NOBODY)).toBeUndefined();
         expect(yield* store.get(ThreadId.make("no ID"))).toBeUndefined();
@@ -888,6 +892,42 @@ export const threadStoresContract = <E>(
             }),
           ))._tag,
         ).toBe("Failure");
+      }),
+    );
+
+    it.effect("have what was said in the order in which it was, each once, until it is taken away", () =>
+      Effect.gen(function* () {
+        const { add } = yield* all;
+        const spoken = yield* SpokenStore;
+        const [id, other] = [yield* add(), yield* add()];
+        const recording = { attachmentId: AttachmentId.make("speech"), seconds: 2.5 };
+        const said = (text: string) => ({ _tag: "User" as const, text, recording });
+        const ceiling = markOf(TokenId.make("token")).ceiling;
+        yield* spoken.add(id, said("one"), "sent:1", ceiling);
+        yield* spoken.add(id, said("one again"), "sent:1", null);
+        yield* spoken.add(id, said("two"), null, null, ModelId.make("demo/hears"));
+        yield* spoken.add(id, said("three"), null, null);
+        yield* spoken.add(other, said("elsewhere"), "sent:1", null);
+        const [one, two, three] = yield* spoken.of(id);
+        expect([one, two, three]).toMatchObject([
+          { threadId: id, key: "sent:1", message: said("one"), ceiling, state: { _tag: "Writing" } },
+          { key: null, message: said("two"), ceiling: null, state: { _tag: "Writing", model: "demo/hears" } },
+          { message: said("three") },
+        ]);
+        expect(yield* spoken.has(id, "sent:1")).toBe(true);
+        expect(yield* spoken.has(id, "sent:2")).toBe(false);
+        yield* spoken.set(one?.id ?? "", { _tag: "Failed", detail: "away" });
+        yield* spoken.set(two?.id ?? "", { _tag: "Written", text: "words" });
+        yield* spoken.remove(three?.id ?? "");
+        expect((yield* spoken.of(id)).map(({ state }) => state)).toEqual([
+          { _tag: "Failed", detail: "away" },
+          { _tag: "Written", text: "words" },
+        ]);
+        const among = (ids: ReadonlyArray<ThreadId>) =>
+          ids.filter((thread) => thread === id || thread === other).length;
+        expect(among(yield* spoken.threads)).toBe(2);
+        yield* spoken.remove(two?.id ?? "");
+        expect(among(yield* spoken.threads)).toBe(1);
       }),
     );
 

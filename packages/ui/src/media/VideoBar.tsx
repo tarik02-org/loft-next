@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { PointerEvent, Ref } from "react";
+import type { KeyboardEvent, PointerEvent, Ref } from "react";
 
 import { sayTime } from "#/media/videoState.ts";
 
@@ -8,6 +8,8 @@ interface VideoBarProps {
   readonly time: number;
   readonly duration: number;
   readonly onSeek: (seconds: number) => void;
+  /** Where nothing around it knows the keys. */
+  readonly onKeyDown?: (event: KeyboardEvent) => void;
 }
 
 /** Which part of the bar is before the pointer. */
@@ -17,7 +19,7 @@ const partAt = ({ clientX, currentTarget }: PointerEvent<HTMLSpanElement>): numb
 };
 
 /** How far it is, with what is loaded, and the time at the pointer. */
-export function VideoBar({ bar, time, duration, onSeek }: VideoBarProps) {
+export function VideoBar({ bar, time, duration, onSeek, onKeyDown }: VideoBarProps) {
   const [pointed, setPointed] = useState<number>();
   return (
     <span
@@ -30,6 +32,7 @@ export function VideoBar({ bar, time, duration, onSeek }: VideoBarProps) {
       aria-valuenow={Math.round(time)}
       aria-valuetext={`${sayTime(time)} of ${sayTime(duration)}`}
       className="group/bar relative mx-1.5 flex h-full min-w-8 flex-1 cursor-pointer touch-none items-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onKeyDown={onKeyDown}
       onPointerDown={(event) => {
         if (event.button === 0) {
           event.currentTarget.setPointerCapture(event.pointerId);

@@ -101,7 +101,7 @@ export const makeTies = Effect.fn("makeTies")(function* () {
     /** Whether it works on what people have reported in a chat. */
     hasReport: (id: ThreadId) => Effect.map(here(id), ({ hasReport }) => hasReport),
     /** Those that there still are, in the same order. */
-    some: (ids: ReadonlyArray<string>) => ties(sql`t.id = ANY(${ids}::text[]::uuid[])`),
+    some: (ids: ReadonlyArray<string>) => ties(sql`t.id = ANY(${ids}::uuid[])`),
     /** Those where somebody wrote since then. */
     since: (id: ConnectionId, days: number) =>
       Effect.flatMap(now, (time) =>

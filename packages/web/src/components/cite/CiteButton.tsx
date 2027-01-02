@@ -1,13 +1,14 @@
 import { Button } from "@loft/ui/button";
-import { selectedWords } from "@loft/ui/findRanges";
+import { selectedWords, showHeld } from "@loft/ui/findRanges";
 import { ForwardIcon, QuoteIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject, SyntheticEvent } from "react";
 
 import { useShortcuts, withKeys } from "@loft/client/commands/context";
 import { useCommands } from "@loft/client/commands/offers";
 import { placeBeside } from "@loft/ui/placeBeside";
 import type { CitedPart } from "@loft/client/conversation/citing";
+import { TimelineContext } from "#/components/timeline/context.ts";
 import { useReferring } from "#/components/timeline/useReferring.ts";
 import { useConversation } from "#/dock/panel.ts";
 
@@ -40,6 +41,12 @@ const isBackwards = ({ anchorNode, anchorOffset, focusNode, focusOffset }: Selec
     ? focusOffset < anchorOffset
     : (anchorNode.compareDocumentPosition(focusNode) & Node.DOCUMENT_POSITION_PRECEDING) !== 0);
 
+/** What is selected, with the end that the person went to. */
+const selectionNow = (): Held | undefined => {
+  const [selection, words] = [window.getSelection(), selectedWords()];
+  return selection === null || words === undefined ? undefined : { words, isBackwards: isBackwards(selection) };
+};
+
 const answerOf = (node: Node) => node.parentElement?.closest(`[${SAID}]`) ?? null;
 
 /** Whether all that is selected is of one answer. */
@@ -54,6 +61,11 @@ function isInAnswer(root: HTMLElement | null): boolean {
 /** The same as before where there was none, so that nothing is drawn. */
 const none = (parts: ReadonlyArray<CitedPart>): ReadonlyArray<CitedPart> => (parts.length === 0 ? parts : []);
 
+interface Held {
+  readonly words: Range;
+  readonly isBackwards: boolean;
+}
+
 interface CiteButtonProps {
   /** What the rows of the conversation are in. */
   readonly root: RefObject<HTMLElement | null>;
@@ -66,23 +78,25 @@ export function CiteButton({ root, selected, cite }: CiteButtonProps) {
   /** What it cites, from when it came: a tap on it may have ended the selection. */
   const [parts, setParts] = useState<ReadonlyArray<CitedPart>>([]);
   const refer = useReferring();
+  const { forward: askForward } = useContext(TimelineContext);
   const button = useRef<HTMLDivElement>(null);
   const isTouch = useRef(false);
+  /** Set while the person looks for where to forward: the search has the selection of the page then. */
+  const held = useRef<Held>(undefined);
   const { labelOf } = useShortcuts();
   const { isInSight } = useConversation();
 
   /** It moves without being drawn again, as it goes with each step of the scroll. */
   const place = useEffectEvent(() => {
-    const [element, rows, selection] = [button.current, root.current, window.getSelection()];
+    const [element, rows, selection] = [button.current, root.current, held.current ?? selectionNow()];
     const page = element?.offsetParent;
     if (element === null || rows === null || page === null || page === undefined) {
       return;
     }
-    const words = selectedWords();
-    if (selection === null || words === undefined) {
+    if (selection === undefined) {
       return;
     }
-    const lines = linesOf(words);
+    const lines = linesOf(selection.words);
     const [first, last] = [lines[0], lines.at(-1)];
     const at =
       first === undefined || last === undefined
@@ -90,7 +104,7 @@ export function CiteButton({ root, selected, cite }: CiteButtonProps) {
         : placeBeside({
             first,
             last,
-            isBackwards: isBackwards(selection),
+            isBackwards: selection.isBackwards,
             isTouch: isTouch.current,
             within: rows.getBoundingClientRect(),
             size: { width: element.offsetWidth, height: element.offsetHeight },
@@ -102,7 +116,9 @@ export function CiteButton({ root, selected, cite }: CiteButtonProps) {
     }
   });
   const look = useEffectEvent(() => {
-    setParts(isInAnswer(root.current) ? selected() : []);
+    if (held.current === undefined) {
+      setParts(isInAnswer(root.current) ? selected() : []);
+    }
   });
   useLayoutEffect(() => {
     place();
@@ -117,6 +133,9 @@ export function CiteButton({ root, selected, cite }: CiteButtonProps) {
       timer = window.setTimeout(look, milliseconds);
     };
     const onDown = (event: PointerEvent) => {
+      if (held.current !== undefined) {
+        return;
+      }
       if (event.button !== 0) {
         // The menu that comes has it too.
         window.clearTimeout(timer);
@@ -144,7 +163,7 @@ export function CiteButton({ root, selected, cite }: CiteButtonProps) {
       if (window.getSelection()?.isCollapsed !== false) {
         lookIn(isTouch.current ? LEAVES_MILLISECONDS : 0);
       } else if (!isDown) {
-        if (isTouch.current) {
+        if (isTouch.current && held.current === undefined) {
           // The handle that is dragged may be on its way to where the button stands.
           setParts(none);
         }
@@ -181,7 +200,7 @@ export function CiteButton({ root, selected, cite }: CiteButtonProps) {
     }
     // Before all else that listens: while the button is there, the key only takes it away.
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.isComposing) {
+      if (event.key === "Escape" && !event.isComposing && held.current === undefined) {
         event.preventDefault();
         event.stopPropagation();
         setParts([]);
@@ -211,6 +230,27 @@ export function CiteButton({ root, selected, cite }: CiteButtonProps) {
     return null;
   }
   const { forward } = refer(parts);
+  const askWhere = (anchor: HTMLElement) => {
+    held.current = selectionNow();
+    showHeld(held.current?.words);
+    askForward(parts, {
+      anchor,
+      onClosed: (isBack) => {
+        const { words, isBackwards: isFromEnd } = held.current ?? {};
+        held.current = undefined;
+        showHeld(undefined);
+        if (isBack && words !== undefined) {
+          const ends = [words.startContainer, words.startOffset, words.endContainer, words.endOffset] as const;
+          const [start, startAt, end, endAt] = ends;
+          window
+            .getSelection()
+            ?.setBaseAndExtent(...(isFromEnd === true ? ([end, endAt, start, startAt] as const) : ends));
+        } else {
+          setParts([]);
+        }
+      },
+    });
+  };
   return (
     <div
       ref={button}
@@ -231,9 +271,8 @@ export function CiteButton({ root, selected, cite }: CiteButtonProps) {
       {forward !== false && (
         <Button
           {...BESIDE_WORDS}
-          onClick={() => {
-            setParts([]);
-            forward.onSelect();
+          onClick={({ currentTarget }) => {
+            askWhere(currentTarget);
           }}
         >
           <ForwardIcon aria-hidden />

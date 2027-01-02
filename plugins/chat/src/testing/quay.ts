@@ -202,7 +202,8 @@ export const makeQuay = Effect.fn("makeQuay")(function* ({
     // Also in a thread below one of the messages there.
     aloneWith: ({ id }) => Effect.sync(() => alone.get(id) ?? alone.get(id.split("/")[0] ?? "") ?? null),
     readable: ({ text }) => Effect.succeed(text.replaceAll("<@bot>", "").trim()),
-    spokenIn: ({ attachments }) => attachments.filter(({ name }) => name === SPOKEN).map(({ id }) => id),
+    spokenIn: ({ attachments }) =>
+      attachments.filter(({ name }) => name === SPOKEN).map(({ id }) => ({ fileId: id, seconds: 2 })),
     forwarded: ({ id, text }) => {
       const facts = passedOn.get(id);
       return Effect.succeed(facts === undefined ? undefined : { facts, text });

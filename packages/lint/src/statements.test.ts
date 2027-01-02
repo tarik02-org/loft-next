@@ -1,4 +1,4 @@
-import { typedRows, wholeIds } from "./statements.ts";
+import { castOnce, typedRows, wholeIds } from "./statements.ts";
 import { holds } from "./testing/holds.ts";
 
 const STORE = "packages/server/src/threads/ThreadStoreLive.ts";
@@ -25,4 +25,13 @@ holds("whole-ids", wholeIds, {
     [STORE, "sql`DELETE FROM threads WHERE id::text = ${id}`;"],
     [STORE, "sql`DELETE FROM threads WHERE id::text = ANY(${ids})`;"],
   ],
+});
+
+holds("cast-once", castOnce, {
+  taken: [
+    [STORE, "sql`SELECT 1 FROM threads WHERE id = ANY(${uuids(ids)}::uuid[])`;"],
+    [STORE, "sql`SELECT 1 FROM items WHERE kind = ANY(${kinds}::text[])`;"],
+    [MIGRATION, "sql`DELETE FROM threads WHERE id = ANY(${ids}::text[]::uuid[])`;"],
+  ],
+  refused: [[STORE, "sql`SELECT 1 FROM threads WHERE id = ANY(${uuids(ids)}::text[]::uuid[])`;"]],
 });

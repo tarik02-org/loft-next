@@ -82,7 +82,7 @@ export const makeBringing = Effect.fn("makeBringing")(function* () {
     key: string,
     file: File,
     bytes: Uint8Array,
-    { at, isPassedOn }: { readonly at: SpeechPlace; readonly isPassedOn: boolean },
+    { isPassedOn, ...spoken }: { readonly seconds: number; readonly at: SpeechPlace; readonly isPassedOn: boolean },
   ) {
     const before = heard.get(key);
     if (before !== undefined) {
@@ -92,7 +92,7 @@ export const makeBringing = Effect.fn("makeBringing")(function* () {
     const writing =
       mimeType === undefined
         ? Effect.fail(new NotWritten({ reason: "Failed", detail: "Its format is not known" }))
-        : speech.write({ recording: { mimeType, bytes }, at });
+        : speech.write({ recording: { mimeType, bytes }, ...spoken });
     return yield* writing.pipe(
       // What they only pass on is not their word.
       Effect.map((words) => (isPassedOn ? words.replaceAll(/^/gm, "> ") : words)),
@@ -143,7 +143,7 @@ export const makeBringing = Effect.fn("makeBringing")(function* () {
       const { adapter } = connection;
       const said = yield* saidIn(connection, message);
       const files = [...message.attachments, ...said.files];
-      const spoken = new Set(connection.spokenIn?.(message));
+      const spoken = new Map(connection.spokenIn?.(message).map(({ fileId, seconds }) => [fileId, seconds]));
       const attachmentIds: Array<AttachmentId> = [];
       const kept: Array<FileBefore> = [];
       const written: Array<string> = [];
@@ -159,10 +159,11 @@ export const makeBringing = Effect.fn("makeBringing")(function* () {
           const { id, bytes } = taken;
           attachmentIds.push(id);
           kept.push({ name: fileNameOf(file), mimeType: typeOf(file), id });
-          if (to !== undefined && spoken.has(file.id)) {
+          const seconds = spoken.get(file.id);
+          if (to !== undefined && seconds !== undefined) {
             const isPassedOn = said.forwarded.forwarded !== undefined;
             const key = `${connection.id} ${String(isPassedOn)} ${file.id}`;
-            written.push(yield* wordsIn(key, file, bytes, { at: to, isPassedOn }));
+            written.push(yield* wordsIn(key, file, bytes, { seconds, at: to, isPassedOn }));
           }
         }
       }

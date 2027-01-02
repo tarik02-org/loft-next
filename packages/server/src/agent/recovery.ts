@@ -13,6 +13,7 @@ import { EngineSessions } from "../engines/EngineSessions.ts";
 import { History } from "../history/History.ts";
 import type { OpenTurn } from "../history/History.ts";
 import { boundaryOf, renderMessage } from "../history/render/message.ts";
+import { isAfterEnd, STOPPED_AGAIN } from "../history/stoppedAgain.ts";
 import { Threads } from "../threads/Threads.ts";
 import { beginsTurn, pending, ThreadInbox } from "../history/ThreadInbox.ts";
 import { cutsIn, isEmpty } from "./LeftCalls.ts";
@@ -20,6 +21,18 @@ import type { Bench } from "./LeftCalls.ts";
 
 /** How often an agent is asked to go on with the same turn: something in it may be what stops the server. */
 const MOST_RESTARTS = 3;
+
+/** Whether the agent has got any further since it was last asked to go on after a server's end, if it ever was. */
+const hasGotFurther = ({ items }: OpenTurn) => {
+  const last = items.findLastIndex(({ content }) => content._tag === "Restart");
+  const since = items.slice(last + 1);
+  return (
+    !isAfterEnd(items[last]?.content) ||
+    since.some(
+      ({ content }) => content._tag === "ToolResult" || (content._tag === "Assistant" && content.error === null),
+    )
+  );
+};
 
 /** The calls of a turn, each with its result if it has one. */
 const callsOf = ({ items }: OpenTurn) => {
@@ -50,7 +63,7 @@ interface Recovery {
 const recover = Effect.fn("recover")(function* ({ turn, session, tools, isStopped, record, ask }: Recovery) {
   const restarts = turn.items.filter(({ content }) => content._tag === "Restart").length;
   const calls = callsOf(turn);
-  const isGivenUp = restarts >= MOST_RESTARTS;
+  const isGivenUp = restarts >= MOST_RESTARTS || !hasGotFurther(turn);
 
   const toolOf = ({ name }: Pick<Thread.ToolCall, "name">) =>
     tools()
@@ -99,7 +112,7 @@ const recover = Effect.fn("recover")(function* ({ turn, session, tools, isStoppe
           {
             _tag: "Ended",
             state: "failed",
-            reason: "The server stopped several times while the agent worked on this, so it is not asked again.",
+            reason: STOPPED_AGAIN,
           } as const,
         ]
       : []),

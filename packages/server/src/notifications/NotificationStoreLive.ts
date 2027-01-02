@@ -67,7 +67,7 @@ export const makeNotificationStore = Effect.fn("makeNotificationStore")(function
   /** These threads, and those that their agents started for a part of their work. */
   const familyOf = (ids: ReadonlyArray<ThreadId>) => sql`
     SELECT t.id FROM threads t
-    WHERE t.id = ANY(${uuids(ids)}::text[]::uuid[]) OR t.parent_id = ANY(${uuids(ids)}::text[]::uuid[])
+    WHERE t.id = ANY(${uuids(ids)}::uuid[]) OR t.parent_id = ANY(${uuids(ids)}::uuid[])
   `;
   /** Whether the news are over that something is of. */
   const isOver = sql`CASE WHEN tag = ${MANY}

@@ -208,19 +208,19 @@ const make = (shared?: Access): Health => {
       }
     });
 
-  const begin = (model: ModelId, thread: ThreadId, id: string) =>
+  const begin = (model: ModelId, by: string, id: string) =>
     access((state, now, expires): Reservation => {
       const previous = state.models.get(model);
       const issue = state.blocking(model, now);
-      const steering = previous?.probing === thread && previous.active.some((a) => a.owner === owner);
+      const steering = previous?.probing === by && previous.active.some((a) => a.owner === owner);
       if (issue !== undefined && (issue.state !== "half_open" || !steering)) {
-        return { _tag: "Blocked", issue, ...(previous?.probing === thread ? { previousOwner: true as const } : {}) };
+        return { _tag: "Blocked", issue, ...(previous?.probing === by ? { previousOwner: true as const } : {}) };
       }
 
       const circuit: Circuit =
         previous !== undefined && (previous.issue === null || steering)
           ? previous
-          : { active: [], probing: previous?.issue ? thread : null, issue: previous?.issue ?? null };
+          : { active: [], probing: previous?.issue ? by : null, issue: previous?.issue ?? null };
       state.models.set(model, circuit);
       circuit.active.push(new Attempt({ id, owner, expires }));
 
@@ -294,9 +294,9 @@ const make = (shared?: Access): Health => {
       return { _tag: "Reserved", healthy: close(true), failed, release };
     });
 
-  const reserve = Effect.fnUntraced(function* (model: ModelId, thread: ThreadId) {
+  const reserve = Effect.fnUntraced(function* (model: ModelId, by: string) {
     const id = SecureRandom.uuidV4Unsafe();
-    const result = yield* Effect.acquireRelease(begin(model, thread, id), (attempt) =>
+    const result = yield* Effect.acquireRelease(begin(model, by, id), (attempt) =>
       attempt._tag === "Reserved" ? attempt.release : Effect.void,
     );
     if (shared !== undefined && result._tag === "Reserved") {

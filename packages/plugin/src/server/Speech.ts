@@ -6,6 +6,8 @@ import type * as Effect from "effect/Effect";
 /** What somebody has said in the service of a plugin. */
 export interface SpokenThere {
   readonly recording: { readonly mimeType: RecordingType; readonly bytes: Uint8Array };
+  /** How long it is, as a model is waited for by that. */
+  readonly seconds: number;
   /** The thread that it goes to, or where one is to begin with it. Settings and limits hold, and it is paid for, as for that. */
   readonly at: SpeechPlace;
 }

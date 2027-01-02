@@ -20,8 +20,9 @@ it.effect("takes only options that the engine has", () =>
     yield* engines.register(engineNamed("rowing", [], { name: "Rowing", options: Options }));
     const wrong = yield* Effect.flip(profiles.create(profileOf({ options: { pace: "fast" } })));
     const unknown = yield* Effect.flip(profiles.create(profileOf({ options: { nonsense: 1 } })));
-    const { id, ...made } = yield* profiles.create(profileOf({ options: {} }));
-    const { options } = yield* profiles.update(id, { ...made, options: { pace: 30 } });
+    const made = profileOf({ options: {} });
+    const { id } = yield* profiles.create(made);
+    const changed = yield* profiles.update(id, { ...made, options: { pace: 30 } });
     const later = yield* Effect.flip(profiles.update(id, { ...made, options: { nonsense: 1 } }));
     expect([wrong, unknown, later]).toMatchObject([
       { reason: { _tag: "Invalid" } },
@@ -29,10 +30,25 @@ it.effect("takes only options that the engine has", () =>
       { reason: { _tag: "Invalid" } },
     ]);
     expect(unknown.message).toContain("Rowing doesn't accept these options");
-    expect(options).toEqual({ pace: 30 });
+    expect(changed).toMatchObject({ options: { pace: 30 } });
     // One of an engine that is turned off is kept as it is.
     const off = yield* profiles.create(profileOf({ engine: SAILING, options: { nonsense: 1 } }));
-    expect(off.options).toEqual({ nonsense: 1 });
+    expect(off).toMatchObject({ options: { nonsense: 1 } });
+  }),
+);
+
+it.effect("keeps what a profile is for, and gives no agent one that is for something else", () =>
+  Effect.gen(function* () {
+    const { profiles, settings } = yield* makeModelsHere;
+    const order = { _tag: "Order", name: "Dictation", asks: "speech", models: [ModelId.make("pier/one")] } as const;
+    const { id } = yield* profiles.create(order);
+    const agent = yield* profiles.create(profileOf());
+    expect((yield* profiles.list).map((one) => one.id)).toEqual([agent.id]);
+    expect(yield* profiles.all).toHaveLength(2);
+    expect(yield* Effect.flip(profiles.update(id, profileOf()))).toMatchObject({ reason: { _tag: "Invalid" } });
+    expect(yield* Effect.flip(profiles.update(agent.id, order))).toMatchObject({ reason: { _tag: "Invalid" } });
+    const plain = { settings: yield* settings, effort: null } as const;
+    expect(yield* Effect.flip(profiles.choose({ profile: id }, plain))).toMatchObject({ _tag: "NotFound" });
   }),
 );
 

@@ -1,4 +1,5 @@
 // @module-tag database
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import { modelIdOf } from "@loft/domain/Model";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -8,10 +9,37 @@ import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeThreadStore } from "../src/history/ThreadStoreLive.ts";
+import { makeAskInOrder } from "../src/providers/askInOrder.ts";
 import { ProviderHealth } from "../src/providers/ProviderHealth.ts";
 import { ProviderHealthLive } from "../src/providers/ProviderHealthLive.ts";
 import { MigratedDatabase } from "./support/loft/migratedDatabase.ts";
 import { threadRow } from "./support/loft/threadRow.ts";
+
+/** As one of several servers has it. */
+const start = Effect.provide(
+  ProviderHealth,
+  ProviderHealthLive.pipe(
+    Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LOFT_CLUSTER_PORT: "3010" }))),
+  ),
+);
+
+it.effect("has a model well again on all servers once it answers one that had no other left", () =>
+  Effect.gen(function* () {
+    const model = { id: modelIdOf("north", "hears"), name: "Hears" };
+    const first = yield* start;
+    const second = yield* start;
+    const attempt = yield* first.reserve(model.id, "a recording");
+    if (attempt._tag !== "Reserved") {
+      return expect.unreachable("Expected a reservation");
+    }
+    yield* attempt.failed("quota");
+    expect(yield* second.blocked(model.id)).toMatchObject({ reason: "quota" });
+
+    const askInOrder = yield* makeAskInOrder().pipe(Effect.provideService(ProviderHealth, second));
+    expect(yield* askInOrder([model], () => Effect.succeed("words"))).toBe("words");
+    expect(yield* first.blocked(model.id)).toBeUndefined();
+  }).pipe(Effect.scoped, Effect.provide([MigratedDatabase, NodeCrypto.layer])),
+);
 
 it.effect("shares one probe across connections and rolls a reset back with the wait", () =>
   Effect.gen(function* () {
@@ -21,12 +49,6 @@ it.effect("shares one probe across connections and rolls a reset back with the w
     const sql = yield* SqlClient.SqlClient;
     const id = yield* threadRow(sql);
     const store = yield* makeThreadStore();
-    const start = Effect.provide(
-      ProviderHealth,
-      ProviderHealthLive.pipe(
-        Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ LOFT_CLUSTER_PORT: "3010" }))),
-      ),
-    );
     const first = yield* start;
     const second = yield* start;
     const attempt = yield* first.reserve(model, id);

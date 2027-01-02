@@ -76,9 +76,11 @@ export const LONGEST_PURPOSE = 200;
 export const Strategy = Schema.Literals(["failover", "balance", "mostLeft"]);
 export const Targets = Schema.Array(Chosen);
 
+const named = { ...EntityScope.fields, name: Schema.NonEmptyString };
+
 const said = {
-  ...EntityScope.fields,
-  name: Schema.NonEmptyString,
+  _tag: Schema.tagDefaultOmit("Agent"),
+  ...named,
   /** What it is for, in a line: an agent that starts another one chooses by it. */
   purpose: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(LONGEST_PURPOSE))),
   engine: EngineId,
@@ -98,6 +100,36 @@ export type Profile = typeof Profile.Type;
 
 export const SaveProfile = Schema.Struct(said);
 export type SaveProfile = typeof SaveProfile.Type;
+
+const ordered = {
+  ...named,
+  _tag: Schema.tagDefaultOmit("Order"),
+  /** What they are asked for. Another thing that needs no agent is another word here, and `speechOffersIn` takes
+   * only its own then. */
+  asks: Schema.Literals(["speech"]),
+  models: Schema.NonEmptyArray(ModelId.check(Schema.isNonEmpty())),
+};
+
+/**
+ * A profile for what a model is asked once, without an agent: models in order, each for when the one before can't. It is
+ * offered only for that, and a `Profile` never.
+ */
+export const ModelOrder = Schema.Struct({ id: ProfileId, ...ordered });
+export type ModelOrder = typeof ModelOrder.Type;
+
+export const SaveModelOrder = Schema.Struct(ordered);
+export type SaveModelOrder = typeof SaveModelOrder.Type;
+
+/** All that a person calls a profile. */
+export const AnyProfile = Schema.Union([ModelOrder, Profile]);
+export type AnyProfile = typeof AnyProfile.Type;
+
+export const SaveAnyProfile = Schema.Union([SaveModelOrder, SaveProfile]);
+export type SaveAnyProfile = typeof SaveAnyProfile.Type;
+
+/** Those that an agent can work with. */
+export const agentsOf = (profiles: ReadonlyArray<AnyProfile>): ReadonlyArray<Profile> =>
+  profiles.filter((one) => one._tag === "Agent");
 
 /** What a thread has of its profile, beside the model: it goes on with this when the profile is deleted. */
 export const Setup = Schema.Struct({ profile: Schema.String, ...work });

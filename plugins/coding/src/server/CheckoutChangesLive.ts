@@ -109,9 +109,9 @@ const makeCheckoutChanges = Effect.fn("makeCheckoutChanges")(function* () {
 
   const checkouts = Effect.fn("CheckoutChanges.checkouts")(function* (projectId: ProjectId) {
     const all = yield* ofProject(projectId);
-    return yield* Effect.forEach(all, ({ id, path, environmentId }) =>
+    return yield* Effect.forEach(all, ({ id, path, environmentId, isMain }) =>
       environments.get(environmentId).pipe(
-        Effect.map(({ name }) => [{ id, path, environmentId, environment: name }]),
+        Effect.map(({ name }) => [{ id, path, environmentId, environment: name, isMain }]),
         // It was deleted just now.
         Effect.catchTag("NotFound", () => Effect.succeed([])),
       ),

@@ -140,7 +140,12 @@ it.effect("says which file is spoken, and that a song is none, also of one that 
       messageOf(4, "", { voice: { ...sound("made"), mime_type: "audio/mpeg" } }),
     );
     const all = (yield* server.heard(4)).map(({ message }) => message);
-    expect(all.map((message) => bot.spokenIn?.(message))).toEqual([["said"], [], ["passed"], ["made"]]);
+    expect(all.map((message) => bot.spokenIn?.(message))).toEqual([
+      [{ fileId: "said", seconds: 3 }],
+      [],
+      [{ fileId: "passed", seconds: 3 }],
+      [{ fileId: "made", seconds: 3 }],
+    ]);
     expect(all.flatMap(({ attachments }) => attachments.map(({ id, name }) => [id, name]))).toEqual([
       ["said", "voice-1.ogg"],
       ["song", "song.ogg"],

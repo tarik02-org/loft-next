@@ -9,16 +9,19 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { MemoryType } from "../Memory.ts";
-import type { ApplyMemories, MemoryScope } from "../Memory.ts";
+import type { ApplyMemories, MemoryLine, MemoryScope } from "../Memory.ts";
 import { ChangeInput, changeFrom, Id, SaveInput, Version } from "./givenChange.ts";
 import { actionsOf, CHANGE, UNASKED } from "./intents.ts";
 import { Memories } from "./Memories.ts";
 import type { Reach } from "./Memories.ts";
 import { rendered, summed } from "./memoryText.ts";
+import { likest } from "./nearness.ts";
 import { lineOf } from "./prompt.ts";
 import { isAt, ScopeName } from "./targets.ts";
 
 const FOUND_AT_ONCE = 50;
+/** So many where none is just what was looked for. */
+const MOST_ALIKE = 6;
 const MOST_READ = 20;
 
 /** What a tool is asked to change, once it is known where the agent works. */
@@ -104,7 +107,9 @@ export const tools = Tools.addMade(
           description:
             "Find memories that apply here by words in their name, description or text; without words, list all.",
           input: Schema.Struct({
-            query: Schema.optionalKey(Schema.String.annotate({ description: "All have to be in it" })),
+            query: Schema.optionalKey(
+              Schema.String.annotate({ description: "Those with all of them, or else the nearest" }),
+            ),
             scope: Schema.optionalKey(ScopeName),
             type: Schema.optionalKey(MemoryType),
             offset: Schema.optionalKey(Schema.Int.annotate({ description: "To go on, as an answer before said" })),
@@ -114,16 +119,25 @@ export const tools = Tools.addMade(
           isRepeating: true,
           run: Effect.fnUntraced(function* ({ query = "", scope, type, offset = 0 }, asked) {
             const { reach } = yield* here(asked);
-            const found = (yield* memories.find(query, reach)).filter(
-              (memory) =>
-                (scope === undefined || isAt(memory, scope, reach)) && (type === undefined || memory.type === type),
-            );
+            const isMeant = (memory: MemoryLine) =>
+              (scope === undefined || isAt(memory, scope, reach)) && (type === undefined || memory.type === type);
+            const lines = (some: ReadonlyArray<MemoryLine>) =>
+              some.map((memory) => `- ${lineOf(memory, reach)} (${memory.type}, id ${memory.id})`);
+
+            const found = (yield* memories.find(query, reach)).filter(isMeant);
+            if (found.length === 0 && query.trim() !== "") {
+              const alike = likest((yield* memories.find("", reach)).filter(isMeant), query).slice(0, MOST_ALIKE);
+              return alike.length === 0
+                ? "No memory."
+                : [...lines(alike), "None has all of these words: these are the nearest."].join("\n");
+            }
+
             const shown = found.slice(Math.max(0, offset)).slice(0, FOUND_AT_ONCE);
             const next = Math.max(0, offset) + shown.length;
             return shown.length === 0
               ? "No memory."
               : [
-                  ...shown.map((memory) => `- ${lineOf(memory, reach)} (${memory.type}, id ${memory.id})`),
+                  ...lines(shown),
                   ...(next < found.length
                     ? [`${found.length - next} more: search again with \`offset\` ${next}.`]
                     : []),

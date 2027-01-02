@@ -1,15 +1,13 @@
 import { useCommands } from "@loft/client/commands/offers";
 import { useShortcuts, withKeys } from "@loft/client/commands/context";
-import { useSpeechModels } from "@loft/client/queries/models";
+import type { SpeechChoice } from "@loft/client/choosing/useSpeechChoice";
+import { speechOffered } from "@loft/client/models/speechChoices";
+import type { Taken } from "@loft/client/speech/dictations";
 import { useDictation } from "@loft/client/speech/useDictation";
 import { hideEvident } from "@loft/domain/evidentSecret";
 import type { ModelId } from "@loft/domain/Model";
-import { NOTHING } from "@loft/domain/Settings";
-import type * as Settings from "@loft/domain/Settings";
-import { partId } from "@loft/domain/SettingsPart";
 import { LONGEST_RECORDING, MOST_AROUND } from "@loft/domain/speech";
 import type { SpeechPlace } from "@loft/domain/SpeechRpcs";
-import { speechModelIn, speechModelsIn } from "@loft/domain/speechModels";
 import type { Banner } from "@loft/ui/Banners";
 import { Button } from "@loft/ui/button";
 import { ComposerControl } from "@loft/ui/ComposerControl";
@@ -23,12 +21,9 @@ import { ChevronDownIcon, MicIcon, MicOffIcon } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 import type { ReactNode, RefObject } from "react";
 
-import { calledIn } from "@loft/client/models/choicesOfOne";
 import { isRunByKey } from "#/commands/byKey.ts";
 import { useHolding } from "#/components/composer/useHolding.ts";
 import type { EditorHandle } from "#/components/editor/Editor.tsx";
-import { useOpenSettings } from "#/components/frame/SettingsLink.tsx";
-import { useOpenSource } from "#/components/settings/useOpenSource.ts";
 import { useConversation, useInFront } from "#/dock/panel.ts";
 import { TOASTS } from "#/message/telling.ts";
 
@@ -38,10 +33,10 @@ export interface SpeaksTo {
   readonly key: string;
   /** Whose settings hold, and what it is counted for. */
   readonly at: SpeechPlace;
-  /** What holds there. */
-  readonly settings: Settings.Resolved;
   /** The model that the thread uses, or is to use. */
   readonly uses: ModelId | undefined;
+  /** What writes it down. */
+  readonly speech: SpeechChoice;
   /** Called as somebody begins to speak, before there is a word in the draft. */
   readonly onBegin?: (() => void) | undefined;
 }
@@ -50,6 +45,10 @@ interface DictatingOptions extends SpeaksTo {
   /** What the message is kept by until it is sent. */
   readonly draft: string;
   readonly isDisabled: boolean;
+  /** Takes what is written out of the field, to be sent with what is said. */
+  readonly take: () => Taken;
+  /** Whether sending it so is offered. */
+  readonly canSend: boolean;
   readonly editor: RefObject<EditorHandle | null>;
   /** All of the field, with its buttons. */
   readonly around: RefObject<HTMLElement | null>;
@@ -74,21 +73,21 @@ export function useDictating({
   draft,
   key,
   at,
-  settings,
   uses,
+  speech,
   onBegin,
   isDisabled,
+  take,
+  canSend,
   editor,
   around,
 }: DictatingOptions): Dictating {
-  const models = useSpeechModels();
-  const openSettings = useOpenSettings();
-  const openSource = useOpenSource();
   const { labelOf } = useShortcuts();
   const { isInSight } = useConversation();
   const isShown = useInFront();
-  const allowed = speechModelsIn(settings, models);
-  const { current, waiting, begin, end, drop, again } = useDictation({
+  const { chosen } = speech;
+  const offered = speechOffered(speech.offers);
+  const { current, waiting, begin, end, send, drop, again } = useDictation({
     key,
     name: draft,
     isShown,
@@ -96,9 +95,11 @@ export function useDictating({
     spoken: () => ({
       at,
       ...(uses === undefined ? {} : { uses }),
+      ...(chosen === undefined ? {} : { model: chosen }),
       // All of it is looked through first: of a secret that is cut, nobody could tell what it is.
       before: Excerpt.clipEnd(hideEvident(editor.current?.before() ?? ""), MOST_AROUND),
     }),
+    take,
     insert: (text) => {
       editor.current?.insertText(text);
       if (isShown && !bringsKeyboard()) {
@@ -106,22 +107,17 @@ export function useDictating({
       }
     },
   });
-  const isOffered = allowed.length > 0 && settings.speechModel?.value !== NOTHING;
-  const canBegin = current === undefined && speechModelIn(settings, models, uses) !== undefined;
+  const canBegin = current === undefined && speech.order.length > 0;
   const speak = () => {
     onBegin?.();
+    speech.settle();
     begin();
   };
   const press = () => {
     if (current !== undefined) {
       end();
     } else if (!canBegin) {
-      const row = partId("speechModel");
-      if (settings.speechModel === undefined) {
-        openSettings("general", row);
-      } else {
-        openSource(settings.speechModel.source, row);
-      }
+      speech.setIsAsked(true);
     } else {
       speak();
     }
@@ -143,7 +139,7 @@ export function useDictating({
     }
     press();
   };
-  useCommands({ "message.dictate": isOffered && !isDisabled ? pressKeys : undefined }, { when: () => isInSight() });
+  useCommands({ "message.dictate": speech.isOn && !isDisabled ? pressKeys : undefined }, { when: () => isInSight() });
 
   const { _tag: phase } = current?.phase ?? {};
   const isHeard = phase === "Opening" || phase === "Listening";
@@ -183,20 +179,26 @@ export function useDictating({
   return {
     isHeld,
     bar:
-      current !== undefined &&
-      (current.phase._tag === "Opening" || current.phase._tag === "Listening" || current.phase._tag === "Writing") ? (
+      current !== undefined && current.phase._tag !== "Failed" && current.phase._tag !== "Left" ? (
         <DictationBar
           state={current.phase}
           longest={LONGEST_RECORDING}
           endSays={withKeys("Write it down", keys)}
           heldBy={holding.by}
           onEnd={end}
+          onSend={
+            canSend
+              ? () => {
+                  send(current.id);
+                }
+              : undefined
+          }
           onDrop={() => {
             drop(current.id);
           }}
         />
       ) : undefined,
-    button: isOffered ? (
+    button: speech.isOn ? (
       <ComposerControl
         aria-label="Dictate"
         title={withKeys("Dictate, or hold to speak", keys)}
@@ -210,31 +212,40 @@ export function useDictating({
         // With the focus the keyboard of a phone would come.
         onMouseDown={(event) => event.preventDefault()}
         {...holding.button}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          if (holding.by === undefined) {
+            speech.setIsAsked(true);
+          }
+        }}
       >
         <MicIcon />
       </ComposerControl>
     ) : null,
     banners: waiting.map(({ id, seconds, phase: how }): Banner => {
       const isFailed = how._tag === "Failed";
+      const isUnsent = isFailed && how.wanted === "Sending";
       return {
         id: `recording ${id}`,
         tone: isFailed ? "error" : "info",
         icon: isFailed ? <MicOffIcon /> : <MicIcon />,
         title: isFailed
-          ? "Couldn't write down what you said"
+          ? isUnsent
+            ? "Couldn't send what you said"
+            : "Couldn't write down what you said"
           : `A recording of ${Elapsed.clock(seconds)} isn't written down yet`,
         detail: isFailed ? how.detail : undefined,
         role: isFailed ? "alert" : "status",
         actions: (
           <>
-            {isFailed && allowed.length > 1 && (
+            {isFailed && !isUnsent && offered.length > 1 && (
               <MenuButton
                 align="end"
                 side="top"
-                entries={allowed.map((model) => ({
-                  label: calledIn(model),
+                entries={offered.map(([other, label]) => ({
+                  label,
                   onSelect: () => {
-                    again(id, model.id);
+                    again(id, other);
                   },
                 }))}
                 render={<Button size="xs" variant="ghost" />}
@@ -243,15 +254,28 @@ export function useDictating({
                 <ChevronDownIcon />
               </MenuButton>
             )}
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() => {
-                again(id);
-              }}
-            >
-              {isFailed ? "Try again" : "Write it down"}
-            </Button>
+            {!isUnsent && (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  again(id);
+                }}
+              >
+                {isFailed ? "Try again" : "Write it down"}
+              </Button>
+            )}
+            {(isUnsent || !isFailed) && canSend && (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => {
+                  send(id);
+                }}
+              >
+                {isUnsent ? "Try again" : "Send as audio"}
+              </Button>
+            )}
           </>
         ),
         dismiss: {

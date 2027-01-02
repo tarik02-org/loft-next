@@ -17,7 +17,7 @@ const readUsage = Schema.decodeUnknownOption(
 /** Newer models of OpenAI take names apart from the text before. All others would refuse a field that they don't know. */
 const takesKeywords = (model: string) => /(?:^|\/)gpt-transcribe/.test(model);
 
-const requestFor = ({ provider, model, recording, names, instructions, before }: WantedTranscript) => {
+const requestFor = ({ provider, model, recording, names, instructions, hint, before }: WantedTranscript) => {
   const form = new FormData();
   form.append("model", model.id);
   form.append(
@@ -32,7 +32,7 @@ const requestFor = ({ provider, model, recording, names, instructions, before }:
     });
   }
   // The end counts most to them, and that is what was written last.
-  const prompt = [instructions, hasKeywords || names.length === 0 ? "" : `${names.join(", ")}.`, before]
+  const prompt = [instructions, hasKeywords || names.length === 0 ? "" : `${names.join(", ")}.`, hint, before]
     .filter((part) => part !== "")
     .join(" ");
   if (prompt !== "") {
@@ -56,7 +56,7 @@ export const makeTranscribing = Effect.fn("makeTranscribing")(function* () {
     const { text } = yield* Effect.catchTag(
       readText(answer),
       "SchemaError",
-      () => new NotMade({ detail: `What ${name} answered has no text in it` }),
+      () => new NotMade({ detail: `What ${name} answered has no text in it`, kind: "transient" }),
     );
     const usage = Option.getOrUndefined(readUsage(answer))?.usage;
     return {
