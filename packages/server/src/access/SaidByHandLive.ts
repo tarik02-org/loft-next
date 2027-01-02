@@ -72,8 +72,8 @@ export const makeSaidByHand = Effect.fn("makeSaidByHand")(function* () {
       (o.thread_id IS NULL OR o.thread_id IN (
         WITH RECURSIVE ${workFrom(sql, call.threadId)} SELECT id FROM work
       ))
-      AND (o.project_id IS NULL OR o.project_id = ANY(${uuids(projectIds)}::text[]::uuid[]))
-      AND (o.zone_id IS NULL OR o.zone_id = ANY(${uuids(zoneIds)}::text[]::uuid[]))
+      AND (o.project_id IS NULL OR o.project_id = ANY(${uuids(projectIds)}::uuid[]))
+      AND (o.zone_id IS NULL OR o.zone_id = ANY(${uuids(zoneIds)}::uuid[]))
     `);
     const ofTurns = all.filter(({ turn }) => turn !== null);
     const current = ofTurns.length === 0 ? undefined : yield* ask(marks.turnOf(call));

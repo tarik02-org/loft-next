@@ -6,14 +6,13 @@ import { ThreadId } from "@loft/domain/Thread";
 import type * as Thread from "@loft/domain/Thread";
 import * as Effect from "effect/Effect";
 
-import { AgentRunner } from "../agent/AgentRunner.ts";
 import { once } from "@loft/database/once";
 import { Folders } from "../folders/Folders.ts";
 import type { Party } from "../history/Mark.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
 import { ServerSkills } from "../skills/ServerSkills.ts";
 import { Threads } from "../threads/Threads.ts";
-import { keyOfSent } from "./sendMessage.ts";
+import { goesOn, keyOfSent } from "./sendMessage.ts";
 import { readBefore } from "./readBefore.ts";
 
 /** Starts a thread with a person's message, and has its agent answer that. */
@@ -25,12 +24,11 @@ export const startThread = Effect.fn("startThread")(function* (
   const skills = yield* ServerSkills;
   const threads = yield* Threads;
   const threadStore = yield* ThreadStore;
-  const runner = yield* AgentRunner;
   const find = (id: string) => Effect.map(ask(threadStore.some([ThreadId.make(id)])), ([made]) => made);
   const before = newId === undefined ? undefined : yield* find(newId);
   if (before !== undefined) {
     // Whoever started it may have been gone before its agent was woken.
-    return yield* Effect.as(runner.wake(before.id), before);
+    return yield* Effect.as(goesOn(before.id, thread.message), before);
   }
   // Asked of others first, as what follows is one transaction.
   const wanted = "projectId" in thread.place ? [] : (thread.place.folders ?? []);
@@ -41,7 +39,7 @@ export const startThread = Effect.fn("startThread")(function* (
     }),
   );
   const called = yield* skills.read(withLineComments(thread.message.text, thread.message.lineComments));
-  const message = { ...(yield* readBefore(thread.message)), through };
+  const message = yield* readBefore(thread.message, { through });
   const prepare = (id: ProjectId) =>
     Effect.andThen(
       folders.beginIn(id, seen, "person"),
@@ -60,7 +58,7 @@ export const startThread = Effect.fn("startThread")(function* (
           prepare,
         }),
       ),
-      ({ id }) => runner.wake(id),
+      ({ id }) => goesOn(id, thread.message),
     ),
   );
 });

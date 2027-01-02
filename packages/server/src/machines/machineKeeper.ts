@@ -54,13 +54,18 @@ export const makeMachineKeeper = Effect.fn("makeMachineKeeper")(function* (holds
   const comparing = yield* makeMachineComparing(steps, work, stir);
   const room = yield* makeRoomKeeper(limits, stir);
 
-  const rest = Effect.fnUntraced(function* (record: MachineRecord, now: number, provider?: EnvironmentProvider) {
+  const rest = Effect.fnUntraced(function* (
+    record: MachineRecord,
+    now: number,
+    nextBy: Effect.Success<MachineLimits["nextOfMany"]>,
+    provider?: EnvironmentProvider,
+  ) {
     // Several that are archived at once would fill a disk that is almost full.
     const isHeldUp = record.state === "cold" && provider !== undefined && room.isTight(provider);
     if (isHeldUp || holds.isInUse(record.id, now)) {
       return;
     }
-    const nextOf = yield* limits.nextBy(record);
+    const nextOf = yield* nextBy(record);
     const dueOf = (one: MachineRecord) => {
       const next = nextOf(one);
       return next !== null && next.at <= now ? next.state : undefined;
@@ -112,8 +117,9 @@ export const makeMachineKeeper = Effect.fn("makeMachineKeeper")(function* (holds
       yield* orDieAway(asked(store.notePresent(present)));
     }
     const now = yield* Clock.currentTimeMillis;
+    const nextBy = yield* limits.nextOfMany;
     for (const record of yield* records.alive) {
-      yield* rest(record, now, known.get(record.spec.provider));
+      yield* rest(record, now, nextBy, known.get(record.spec.provider));
     }
     const alive = yield* records.alive;
     const tightBusy = new Set(

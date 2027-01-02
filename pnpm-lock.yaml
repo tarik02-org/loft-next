@@ -276,6 +276,9 @@ catalogs:
     '@electron-internal/extract-zip':
       specifier: 1.0.11
       version: 1.0.11
+    '@floating-ui/react-dom':
+      specifier: ^2.1.10
+      version: 2.1.10
     '@fontsource-variable/geist':
       specifier: ^6.0.0
       version: 6.0.2
@@ -1267,6 +1270,9 @@ importers:
       '@loft/plugin-slack':
         specifier: workspace:^
         version: link:../../plugins/slack
+      '@loft/plugin-speech':
+        specifier: workspace:^
+        version: link:../../plugins/speech
       '@loft/plugin-ssh':
         specifier: workspace:^
         version: link:../../plugins/ssh
@@ -1361,6 +1367,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
+      '@loft/client':
+        specifier: workspace:^
+        version: link:../client
       '@loft/plugin-build':
         specifier: workspace:^
         version: link:../plugin-build
@@ -1400,6 +1409,9 @@ importers:
       '@effect/platform-browser':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)
+      '@floating-ui/react-dom':
+        specifier: 'catalog:'
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@loft/domain':
         specifier: workspace:^
         version: link:../domain
@@ -3104,6 +3116,28 @@ importers:
       vite-plus:
         specifier: 'catalog:'
         version: 1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1)
+
+  plugins/speech:
+    dependencies:
+      '@loft/domain':
+        specifier: workspace:^
+        version: link:../../packages/domain
+      '@loft/plugin':
+        specifier: workspace:^
+        version: link:../../packages/plugin
+      '@loft/utils':
+        specifier: workspace:^
+        version: link:../../packages/utils
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.3
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
+      '@loft/engine':
+        specifier: workspace:^
+        version: link:../../packages/engine
 
   plugins/ssh:
     dependencies:

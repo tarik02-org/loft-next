@@ -43,6 +43,12 @@ export interface ModelApis {
   imageAnswer?: Schema.JsonObject;
   /** It answers for an image only once this is done. */
   drawing?: Effect.Effect<unknown>;
+  /** What is answered for a recording by a service for transcripts, in place of `SAID`. */
+  transcript?: Schema.JsonObject;
+  /** The words that are heard in a recording, in place of `SAID`. */
+  hears?: string;
+  /** It answers for a recording only once this is done. */
+  hearing?: Effect.Effect<unknown>;
 }
 
 /** 3 by 2 pixels, whatever was asked for. */
@@ -50,6 +56,9 @@ export const IMAGE =
   "iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAEElEQVR42mP4UCEHQQxwFgBgaAklaERv9gAAAABJRU5ErkJggg==";
 /** Who says that it made it, whichever model was asked. */
 export const DRAWER = "gpt-image-stand-in";
+
+/** What it hears in every recording. */
+export const SAID = "Rebase the branch onto master";
 
 export const KEY = "sk-stand-in-0123456789";
 
@@ -268,6 +277,57 @@ const protocolAt = (path: string): AgentProtocol | undefined => {
   return /\/v1beta\/models\/[^/]+:\w+$/.test(path) ? "google" : undefined;
 };
 
+/** A form, whose fields that come several times are lists, and whose files are only their names and types. */
+const wantedTranscript = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+  const type = request.headers["content-type"] ?? "";
+  const bytes = yield* request.arrayBuffer;
+  const form = yield* Effect.promise(() => new Response(bytes, { headers: { "content-type": type } }).formData());
+  const plain = [...form].map(
+    ([name, value]) =>
+      [name, typeof value === "string" ? value : `${value.name} (${value.type}, ${value.size})`] as const,
+  );
+  const names = [...new Set(plain.map(([name]) => name))];
+  return yield* decodeBody(
+    Object.fromEntries(
+      names.map((name) => {
+        const values = plain.flatMap(([one, value]) => (one === name ? [value] : []));
+        return [name, name.endsWith("[]") ? values : values[0]];
+      }),
+    ),
+  );
+});
+const readModel = Schema.decodeUnknownEffect(Schema.Struct({ model: Schema.String }));
+
+/** Whether a request has a recording in it, wherever a protocol has it. */
+const hasRecording = (value: unknown): boolean =>
+  Predicate.isObject(value) &&
+  (value["type"] === "input_audio" ||
+    Object.values(value).some((one) => hasRecording(one) || (Array.isArray(one) && one.some(hasRecording))));
+
+/** What a model answers that is asked for all at once what it hears. */
+const heardIn = (protocol: AgentProtocol, text: string): Event => {
+  switch (protocol) {
+    case "openai-responses":
+      return {
+        status: "completed",
+        output: [
+          { type: "reasoning", summary: [] },
+          { type: "message", content: [{ type: "output_text", text }] },
+        ],
+        usage: { input_tokens: 187, output_tokens: 90 },
+      };
+    case "openai-completions":
+      return {
+        choices: [{ message: { content: text }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 187, completion_tokens: 90 },
+      };
+    // Neither is asked for this.
+    case "anthropic-messages":
+    case "google":
+      return {};
+  }
+};
+
 /** With pictures to go by it is a form, and `image` has the names of their files. */
 const decodeWish = Schema.decodeUnknownEffect(Schema.Struct({ model: Schema.String, prompt: Schema.String }));
 const wantedImage = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
@@ -333,6 +393,17 @@ export const makeModelApis = (url = "") => {
       };
       return HttpServerResponse.text(told, { status, contentType: "application/json" });
     }
+    if (path.endsWith("/v1/audio/transcriptions")) {
+      const body = yield* wantedTranscript(request);
+      const { model } = yield* readModel(body);
+      apis.asked.push({ protocol: "openai-transcriptions", model, headers, body, text: JsonText.of(body) });
+      yield* apis.hearing ?? Effect.void;
+      const { status, body: told } = apis.failing.shift() ?? {
+        status: 200,
+        body: JsonText.of(apis.transcript ?? { text: apis.hears ?? SAID }),
+      };
+      return HttpServerResponse.text(told, { status, contentType: "application/json" });
+    }
     const protocol = protocolAt(path);
     const body = yield* Effect.flatMap(request.json, decodeBody);
     if (protocol === undefined) {
@@ -348,6 +419,10 @@ export const makeModelApis = (url = "") => {
     if (failure !== undefined) {
       const { status, body: told, headers: also = {} } = failure;
       return HttpServerResponse.text(told, { status, headers: also, contentType: "application/json" });
+    }
+    if (hasRecording(body)) {
+      yield* apis.hearing ?? Effect.void;
+      return HttpServerResponse.jsonUnsafe(heardIn(protocol, apis.hears ?? SAID));
     }
     turn += 1;
     switch (protocol) {

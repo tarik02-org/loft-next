@@ -137,6 +137,8 @@ const cases: Readonly<Record<Once, Case | "elsewhere">> = {
     count: listed("machines.list"),
   },
   // It is tried first, which needs a bucket: `storages.test.ts`.
+  // It needs a provider that writes down speech: `speech.test.ts`.
+  "speech.write": "elsewhere",
   "storages.add": "elsewhere",
   "machines.createTemplate": { payload: () => Effect.succeed(template), count: listed("machines.templates") },
   "mcp.create": {

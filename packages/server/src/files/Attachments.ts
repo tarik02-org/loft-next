@@ -134,6 +134,8 @@ export class Attachments extends Context.Service<
       ids: ReadonlyArray<Attachment.AttachmentId>,
       projectId: Project.ProjectId,
     ) => Effect.Effect<ReadonlyArray<Attachment.Attachment>, NotFound>;
+    /** Forgets one that is in no project; nothing for any other. */
+    readonly forgetUnsent: (id: Attachment.AttachmentId) => Effect.Effect<void>;
     /** Forgets what was never sent, what is older than the settings say, and the bytes that nobody needs. */
     readonly tidy: Effect.Effect<void>;
   }

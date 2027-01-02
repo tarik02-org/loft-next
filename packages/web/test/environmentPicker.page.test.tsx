@@ -101,7 +101,9 @@ const OfProject = () => (
 const NEW = ["Over SSH…", "With Loft Link…"];
 
 const popup = () => document.querySelector("[data-slot=popover-popup]");
-const buttons = () => [...(popup()?.querySelectorAll("button") ?? [])];
+/** What can be pressed there, rows and the buttons beside them. */
+const buttons = () => [...(popup()?.querySelectorAll<HTMLElement>("button, [role=option]") ?? [])];
+const highlighted = () => popup()?.querySelector("[data-highlighted]")?.textContent;
 const texts = () => buttons().map(({ textContent }) => textContent);
 /** What the popup has once it is as wanted, or in the end. */
 const reading = (wanted: ReadonlyArray<string>) =>
@@ -130,12 +132,6 @@ const key = (name: string) => {
     );
   });
 };
-const focus = (text: string) => {
-  buttons()
-    .find(({ textContent }) => textContent === text)
-    ?.focus();
-};
-
 const type = (field: HTMLInputElement, words: string) => {
   flushSync(() => {
     typeInto(field, words);
@@ -211,20 +207,25 @@ it("is gone through with the keys, and Escape goes one step back before it close
   const place = show(<Starting attached={[studio]} begins={TIDES} />);
   open(place);
   await reading(["studio", "tides", "nimbus", ...NEW]);
-  focus("studio");
+  popup()?.querySelector("input")?.focus();
+  expect(highlighted()).toBe("studio");
   key("ArrowDown");
-  expect(document.activeElement?.textContent).toBe("nimbus");
+  expect(highlighted()).toBe("nimbus");
   // Past what is new, and round.
   for (const _ of NEW) {
     key("ArrowDown");
   }
   key("ArrowDown");
-  expect(document.activeElement?.textContent).toBe("studio");
+  expect(highlighted()).toBe("studio");
   key("ArrowRight");
   await reading(["Folder on studio", "tides/home/mira", "No folder", "Another folder…"]);
   key("Escape");
   await reading(["studio", "tides", "nimbus", ...NEW]);
   expect(document.activeElement?.textContent).toBe("tides");
+  expect(highlighted()).toBe("studio");
+  key("ArrowDown");
+  expect(document.activeElement).toBe(popup()?.querySelector("input"));
+  expect(highlighted()).toBe("nimbus");
   key("Escape");
   const isOpen = await Effect.runPromise(
     waitUntil(
@@ -235,7 +236,7 @@ it("is gone through with the keys, and Escape goes one step back before it close
   expect(isOpen).toBe("false");
 });
 
-it("is searched from nine on, where Enter takes the first that is found", async () => {
+it("is searched, where Enter takes the first that is found", async () => {
   const names = Array.from({ length: 9 }, (_, index) => `rack-${index + 1}`);
   const place = show(<Starting />, names);
   open(place);
@@ -245,11 +246,29 @@ it("is searched from nine on, where Enter takes the first that is found", async 
     throw new Error("There is no field");
   }
   type(field, "7");
-  await reading(["rack-7", ...NEW]);
+  await reading(["rack-7"]);
   field.focus();
   key("Enter");
-  await reading(["rack-7", "Choose a folder", ...NEW]);
+  await reading(["rack-7", "Choose a folder"]);
   expect(place.textContent).toBe("rack-7");
+});
+
+it("is at the environment whose folders were shown, also below others", async () => {
+  const rows = ["nimbus", "Choose a folder", "studio", "tides", ...NEW];
+  open(show(<Starting attached={[studio, nimbus]} begins={TIDES} />));
+  await reading(rows);
+  popup()?.querySelector("input")?.focus();
+  key("ArrowDown");
+  key("ArrowRight");
+  await reading(["Folder on studio", "tides/home/mira", "No folder", "Another folder…"]);
+  key("Escape");
+  await reading(rows);
+  expect(document.activeElement?.textContent).toBe("tides");
+  expect(highlighted()).toBe("studio");
+
+  // It presses the button that has the focus, and not the row.
+  key("Enter");
+  expect(popup()?.querySelector("[data-highlighted]")?.getAttribute("aria-checked")).toBe("true");
 });
 
 it("asks nobody for folders where they mean nothing", async () => {

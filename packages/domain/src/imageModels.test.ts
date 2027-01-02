@@ -4,7 +4,7 @@ import { EngineId } from "./Engine.ts";
 import { imageModelIn } from "./imageModels.ts";
 import type { ImageModel } from "./imageModels.ts";
 import { ModelId, partsOf, vendorOf } from "./Model.ts";
-import { layersOf, NO_IMAGES, resolve } from "./Settings.ts";
+import { layersOf, NOTHING, resolve } from "./Settings.ts";
 import type { Settings } from "./Settings.ts";
 import { ZoneId } from "./Zone.ts";
 import { onlyIn } from "./Zones.ts";
@@ -75,8 +75,8 @@ it("takes a rule about harnesses for none about images", () => {
 it("does as the nearest place says, and has no other in the place of what was chosen", () => {
   const all = ["one/gpt-image-2", "two/gpt-image-2"];
   const chosen = { imageModel: ModelId.make("two/gpt-image-2") };
-  expect(taken(all, "one/gpt-6.3-astra", at({ imageModel: NO_IMAGES }, chosen))).toBe("two/gpt-image-2");
-  expect(taken(all, undefined, at(chosen, {}, { imageModel: NO_IMAGES }))).toBeUndefined();
+  expect(taken(all, "one/gpt-6.3-astra", at({ imageModel: NOTHING }, chosen))).toBe("two/gpt-image-2");
+  expect(taken(all, undefined, at(chosen, {}, { imageModel: NOTHING }))).toBeUndefined();
   expect(taken(["one/gpt-image-2"], undefined, at(chosen))).toBeUndefined();
   expect(taken(all, undefined, at(chosen, { providers: { two: false } }))).toBeUndefined();
 });

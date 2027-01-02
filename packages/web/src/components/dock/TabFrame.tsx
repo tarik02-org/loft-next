@@ -11,6 +11,7 @@ import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import { StateDot } from "@loft/ui/StateDot";
 import { isDockTab } from "#/dock/opening.ts";
 import type { OfDock } from "#/components/dock/DockContext.tsx";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { useTabMark } from "#/dock/useArrangement.ts";
 import { focusPanel } from "#/dock/panel.ts";
 import { keepLink } from "#/dock/tabLinks.ts";
@@ -117,7 +118,14 @@ function InStrip({ api, dock, title, says, icon, dot, entries, link, onClose }: 
       entries={entries}
       render={
         <div
-          ref={frame}
+          ref={(element) => {
+            frame.current = element;
+            const unmark = api.component === "files" ? SPOTS.filesTab.ref(element) : undefined;
+            return () => {
+              frame.current = null;
+              unmark?.();
+            };
+          }}
           // The tab itself is dockview's element around it, which handles the keyboard.
           role="presentation"
           {...{ [TAB_MENU]: "" }}

@@ -5,7 +5,16 @@ import { CallId } from "@loft/domain/CallId";
 import { EnvironmentId, EnvironmentUnavailable } from "@loft/domain/Environment";
 import type { Environment } from "@loft/domain/Environment";
 import { BranchId, ThreadId } from "@loft/domain/Thread";
-import type { Item, ItemContent, Thread, ThreadState, Turn, UserItem, WaitingMessage } from "@loft/domain/Thread";
+import type {
+  Item,
+  ItemContent,
+  Thread,
+  ThreadState,
+  Turn,
+  Unwritten,
+  UserItem,
+  WaitingMessage,
+} from "@loft/domain/Thread";
 import { ModelId, NOTHING_KNOWN } from "@loft/domain/Model";
 import { EngineId } from "@loft/domain/Engine";
 import type { Model } from "@loft/domain/Model";
@@ -141,28 +150,32 @@ const windowOf = (
   return { after: (told[0]?.first ?? 1) - 1, upTo, goesOn: false, turns: told, later: [] };
 };
 
+/** One of this name, as it is at first. */
+export const threadOf = (name: string, more: Partial<Thread> = {}): Thread => ({
+  id: ThreadId.make(name),
+  projectId: ProjectId.make(`project of ${name}`),
+  title: name,
+  model: MODEL.id,
+  engine: MODEL.engine,
+  effort: null,
+  state: "idle",
+  unread: false,
+  parent: null,
+  forkedFrom: null,
+  startedBy: null,
+  closedAt: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+  ...more,
+});
+
 /** A project for each of these names, with a thread of that name in it. */
 export function makeConversations(names: ReadonlyArray<string>) {
   const threads = new Map(
     names.map((name): [string, Known] => [
       name,
       {
-        thread: {
-          id: ThreadId.make(name),
-          projectId: ProjectId.make(`project of ${name}`),
-          title: name,
-          model: MODEL.id,
-          engine: MODEL.engine,
-          effort: null,
-          state: "idle",
-          unread: false,
-          parent: null,
-          forkedFrom: null,
-          startedBy: null,
-          closedAt: null,
-          createdAt: NOW,
-          updatedAt: NOW,
-        },
+        thread: threadOf(name),
         state: "idle",
         items: [],
         cutOff: new Set(),
@@ -345,6 +358,7 @@ export function makeConversations(names: ReadonlyArray<string>) {
       hosts.set(environmentId, { ...hostOf(environmentId), isTrusted: true });
     },
     "providers.models": () => [MODEL],
+    "speech.models": () => [],
     "profiles.engines": () => [{ id: MODEL.engine, name: "Demo", options: {} }],
     "profiles.list": () => [],
     "policies.list": () => [],
@@ -709,6 +723,19 @@ export function makeConversations(names: ReadonlyArray<string>) {
   /** Takes a message as the server does: once, also when it comes twice. */
   const take = ({ threadId, newId, message }: Asked<"threads.send">) => {
     const sentAs = `sent:${newId}`;
+    const { recording } = message;
+    if (recording !== undefined) {
+      setWaiting(threadId, [
+        ...(waiting.get(threadId) ?? []),
+        {
+          id: `waiting ${newId}`,
+          at: NOW,
+          content: user(message.text, { sentAs, recording }),
+          unwritten: { _tag: "Writing" },
+        },
+      ]);
+      return;
+    }
     if (slow.has(threadId)) {
       const known = of(threadId);
       [known.state, known.thread] = ["running", { ...known.thread, state: "running" }];
@@ -753,6 +780,18 @@ export function makeConversations(names: ReadonlyArray<string>) {
   const tellRequests = () => {
     server.tell("changes.watch", [["requests"]]);
   };
+  /** Something else of a thread is so from now on. One that nobody knew begins with that, in the first project. */
+  const know = (id: string, more: Partial<Thread>) => {
+    const known = threads.get(id) ?? {
+      ...of(names[0] ?? ""),
+      items: [],
+      versions: undefined,
+      branchId: BranchId.make(`${id} 1`),
+    };
+    const thread = { ...known.thread, id: ThreadId.make(id), title: id, ...more };
+    threads.set(id, { ...known, thread, state: thread.state });
+    tellThread(id);
+  };
   return {
     server,
     /** Something is said in a thread, by whom ever, and its agent works from then on, or rests. */
@@ -763,17 +802,12 @@ export function makeConversations(names: ReadonlyArray<string>) {
     tellInPages: (id: string, page: number) => {
       of(id).page = page;
     },
-    /** Something else of a thread is so from now on. One that nobody knew begins with that, in the first project. */
-    know: (id: string, more: Partial<Thread>) => {
-      const known = threads.get(id) ?? {
-        ...of(names[0] ?? ""),
-        items: [],
-        versions: undefined,
-        branchId: BranchId.make(`${id} 1`),
-      };
-      const thread = { ...known.thread, id: ThreadId.make(id), title: id, ...more };
-      threads.set(id, { ...known, thread, state: thread.state });
-      tellThread(id);
+    know,
+    /** Begins one with a message, as the server does, and answers with it. */
+    begin: (id: string, { newId = "", message }: Pick<Asked<"threads.start">, "newId" | "message">): Thread => {
+      know(id, {});
+      take({ threadId: ThreadId.make(id), newId, message });
+      return of(id).thread;
     },
     /** Its agent works for somebody else than the person, and goes only so far for them. */
     workFor: (id: string, others: Pick<Turn, "askedBy" | "levels" | "heldBy" | "files">) => {
@@ -791,6 +825,13 @@ export function makeConversations(names: ReadonlyArray<string>) {
     /** Something waits for the agent of a thread, whoever wrote it. */
     wait: (id: string, message: WaitingMessage) => {
       setWaiting(id, [...(waiting.get(id) ?? []), message]);
+    },
+    /** How it stands with the words of what was spoken there. */
+    unwritten: (id: string, unwritten: Unwritten) => {
+      setWaiting(
+        id,
+        (waiting.get(id) ?? []).map(({ id: messageId, at, content }) => ({ id: messageId, at, content, unwritten })),
+      );
     },
     /** The agent of a thread takes nothing before it is said so. */
     slowDown: (id: string) => {

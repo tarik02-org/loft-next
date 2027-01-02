@@ -88,6 +88,7 @@ import { Site } from "../../../src/site/Site.ts";
 import { makeSite } from "../../../src/site/SiteLive.ts";
 import { Stopping, StoppingLive } from "../../../src/site/Stopping.ts";
 import { Skills } from "../../../src/skills/Skills.ts";
+import { SpeechModels } from "../../../src/speech/SpeechModels.ts";
 import { Terminals } from "../../../src/terminals/Terminals.ts";
 import { TerminalStore } from "../../../src/terminals/TerminalStore.ts";
 import { Ceilings } from "../../../src/threads/Ceilings.ts";
@@ -116,6 +117,7 @@ const Nothing = Layer.mergeAll(
     Layer.mock(Requests, {}),
     Layer.mock(SideModels, {}),
     Layer.mock(ImageModels, { register: () => Effect.void }),
+    Layer.mock(SpeechModels, { register: () => Effect.void }),
     Layer.mock(Catalog, { defaults: Effect.succeed({ settings: {}, presets: [] }), settings: Effect.succeed({}) }),
     Layer.mock(InstanceNames, {}),
     Layer.mock(Connections, {}),

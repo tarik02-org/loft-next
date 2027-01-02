@@ -34,7 +34,7 @@ const asPositions = rows(Schema.Struct({ told: Schema.Int }));
 
 export const makeSessionStore = Effect.fn("makeSessionStore")(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const { lineOf, visible } = makeLines(sql);
+  const { lineOf, lastOf } = makeLines(sql);
   const fitting = (yield* makeFitting())("engine_sessions", Gone);
 
   const columns = sql`
@@ -99,9 +99,7 @@ export const makeSessionStore = Effect.fn("makeSessionStore")(function* () {
     Effect.map(
       sql`
         WITH RECURSIVE ${lineOf({ branchId })}, said AS (
-          SELECT o.branch_id, o.position, o.session_id FROM ${visible(sql`items`, sql`o.position`)}
-          WHERE o.kind <> ALL(${NOTE_KINDS}::text[]) AND strpos(o.kind, '/') = 0
-          ORDER BY o.position DESC LIMIT 1
+          ${lastOf(sql`items`, sql`o.position`, sql`o.kind <> ALL(${NOTE_KINDS}::text[]) AND strpos(o.kind, '/') = 0`)}
         )
         SELECT s.id::text AS "sessionId", s.engine, s.harness, s.native, s.is_lost AS "isLost", p.at, i.position::float8 AS position,
           s.model, s.effort, coalesce(s.speed, 'normal') AS speed, s.setup->>'profile' AS profile

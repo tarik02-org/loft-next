@@ -192,6 +192,26 @@ export function withPending(rows: ReadonlyArray<Row>, pending: Pending): Readonl
     : withSumming(withSent(rows, comes), below, pending);
 }
 
+/** With the line of a silent model from the press on, also before the server tells of its turn. */
+export const withWait = (
+  rows: ReadonlyArray<Row>,
+  sent: Pick<RowOf<"user">, "id" | "at"> | undefined,
+): ReadonlyArray<Row> =>
+  sent === undefined || rows.some(goesOnNow)
+    ? rows
+    : [
+        ...rows,
+        {
+          ...THINKING,
+          id: RowId.ACTIVITY,
+          since: sent.at,
+          asked: sent.id,
+          isJustAsked: true,
+          expanded: false,
+          holds: [],
+        },
+      ];
+
 /** What waits for the person, as rows: last what an agent does not go on without. */
 export const askedRows = (
   requests: ReadonlyArray<Request>,
@@ -250,6 +270,7 @@ const userRow = (
     lineComments = [],
     folders = [],
     credentials = [],
+    recording,
   }: UserItem,
 ): RowOf<"user"> => ({
   kind: "user",
@@ -257,7 +278,8 @@ const userRow = (
   at,
   item,
   text,
-  files: looseFiles({ attachments, captures, citations }),
+  recording,
+  files: looseFiles({ attachments, captures, citations }).filter(({ id: file }) => file !== recording?.attachmentId),
   lineComments,
   folders,
   credentials,
@@ -726,16 +748,46 @@ function bodyRows(
     }
   }
 
-  return live ? [...rows, ...activityRows(live, turn.entries.at(-1), view, isWhole)] : rows;
+  return live ? [...rows, ...activityRows(live, turn, view, isWhole)] : rows;
+}
+
+/** When something came last, after which the model is silent; nothing where that is not known. */
+function heardAt(last: Entry | undefined): number | undefined {
+  switch (last?._tag) {
+    case "Work": {
+      const { content, item, at } = last.work;
+      return (content._tag === "Call" ? content.answer?.createdAt : undefined) ?? item?.createdAt ?? at;
+    }
+    case "Message":
+      return last.item?.createdAt ?? last.at;
+    case "Subagent":
+      return last.subagent.endedAt;
+    case "Woken":
+      return last.woken.at;
+    case undefined:
+    case "Request":
+    case "Files":
+    case "Cards":
+      return undefined;
+    case "Report":
+    case "Steer":
+    case "Note":
+    case "Plugin":
+    case "Error":
+      return last.at;
+  }
 }
 
 function activityRows(
   { all, running, before, waits }: ReturnType<typeof activity>,
-  last: Entry | undefined,
+  { at, entries, prompt }: Shown,
   view: View,
   isWhole: boolean,
 ): ReadonlyArray<Row> {
   const { expanded, look } = view;
+  const last = entries.at(-1);
+  const message = last === undefined ? prompt : last._tag === "Steer" ? last.message : undefined;
+  const asked = message?.content._tag === "User" ? message.content.sentAs : undefined;
 
   // A hidden live thought can say that the agent thinks, but not what it thinks.
   const secret = !isWhole && running?.off && running.work.content._tag === "Thought";
@@ -774,7 +826,8 @@ function activityRows(
     rows.push({
       ...THINKING,
       ...active,
-      ...(now ? together : { expanded: false, isJustAsked: last !== undefined && asksAnew(last) }),
+      since: last === undefined ? at : heardAt(last),
+      ...(now ? together : { expanded: false, isJustAsked: last === undefined || asksAnew(last), asked }),
     });
   }
   if (open) {

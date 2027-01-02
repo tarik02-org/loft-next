@@ -29,9 +29,19 @@ You can also drag tabs, files, [threads of a project](workspace.md#the-threads-o
 
 **While the agent works**, a message you send reaches it between two steps. It answers in a sentence or two and works on. Until the agent has it, the message says **Waits**, on all your devices. If the agent stops before that, the message goes along with your next one, and **Take back** returns it to the field.
 
+### Speak instead of typing
+
+Press the microphone in the message field, or `Mod+Shift+L`, and speak. Press **✓** or the same keys when you're done. Or hold the button or the keys while you speak, and let go. The text appears at the cursor, and you send it yourself. **✕** or `Escape` deletes the recording.
+
+**↑** sends what you said as an audio message, along with anything you typed. It is in the thread at once, where you can play it. The agent begins when the words are written down, and gets the recording as a file too. If they can't be written down, the message says so: try again, also with another model, or take it back.
+
+A recording can be 10 minutes long, and ends by itself when you leave the thread. It stays on your device for up to a week, until its text is there or it's sent. So if the connection, the page or the service fails, you can try again, also with another model.
+
+Browsers only allow the microphone over [HTTPS](../server/https.md) or on `localhost`. Which model listens is up to you: [What writes down speech](models.md#what-writes-down-speech).
+
 ### Quote something
 
-Press **Reply** under your message or an agent's answer to quote the whole message. To quote only part of an answer, select text and choose **Cite**. For a whole paragraph or list item, point at it or the margin to its left and press the reply button beside it. The words appear below your message, with room for a comment on each. To send words to another thread, choose **Forward…**, with a line of your own if you like. They keep a link to where they came from.
+Press **Reply** under your message or an agent's answer to quote the whole message. To quote only part of an answer, select text and choose **Cite**. For a whole paragraph or list item, point at it or the margin to its left and press the reply button beside it. The words appear below your message, with room for a comment on each. To quote them in another thread, choose **Forward…** and then the thread, or a project for a new one. They wait there below your message, and keep a link to where they came from.
 
 **Agents quote too:** in an answer, with a question, and in what they give to other threads and get back from them. A quotation says who said it, in which thread and when, and has the files that came with it. The words are always those that were said there, and not the agent's. Press it to go there. If somebody said something of it on its way, you read that first, and what it is about stands within it.
 

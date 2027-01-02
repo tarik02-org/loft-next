@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 
 import { useOffers } from "../client/Command.ts";
 import type { FacetGroup } from "../client/facets.ts";
+import { useFindField } from "./find.ts";
 
 interface ListSearchProps {
   /** "pull requests" */
@@ -101,12 +102,7 @@ export function ListSearch({
 
 function Words({ what, words, onWords, onEnter }: Pick<ListSearchProps, "what" | "words" | "onWords" | "onEnter">) {
   const field = useRef<HTMLInputElement>(null);
-  useOffers({
-    "list.search": () => {
-      field.current?.focus();
-      field.current?.select();
-    },
-  });
+  useOffers({ "list.search": useFindField(field) });
   return (
     <SearchField
       ref={field}

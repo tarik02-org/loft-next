@@ -60,6 +60,8 @@ All variables are in [Configuration](configuration.md#logs-traces-and-metrics).
 - **Requests** begin in the app, as spans of `loft-web`, and continue in the server.
 - **SSH, programs and database transactions** have spans of their own.
 
+The first span of each piece of work in the server, such as a request or a run, says how many statements the database got for it (`loft.db.statements`) and how many milliseconds these took together (`loft.db.time`). In Tempo, `{ span.loft.db.statements > 100 }` finds what asks too often. Loft never sends the statements themselves.
+
 ## Metrics
 
 | Name                                                       | What it says                                              | Labels                                                          |
@@ -70,6 +72,7 @@ All variables are in [Configuration](configuration.md#logs-traces-and-metrics).
 | `loft.tool.calls`                                          | calls of tools by agents                                  | `tool`, `outcome`: `done`, `failed`, `faulted`, `aborted`       |
 | `loft.apps.connected`                                      | apps that are connected now                               |                                                                 |
 | `loft.db.query.duration`                                   | how long statements took                                  | `statement`: its first word                                     |
+| `loft.db.asked.duration`                                   | the same by what asked, in coarse steps                   | `asked_by`: such as `Waiting.all`, or `other`                   |
 | `loft.environment.reconnects`                              | connections to environments that were lost and made again |                                                                 |
 | `loft.deliveries`                                          | messages that threads got without a person, or didn't get | `kind`: `event`, `automation`; `outcome`                        |
 | `loft.web.load.duration`, `loft.web.thread_open.duration`  | how long the page took to load, and a thread to show      |                                                                 |

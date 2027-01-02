@@ -103,6 +103,7 @@ export const known = [
     { id: "env", name: "nimbus", target: { _tag: "Ssh", host: "nimbus" }, zones: onlyIn(ZoneId.make("zone")) },
   ]),
   answered("providers.models", KEYS.models, []),
+  answered("speech.models", [...KEYS.models, "speech"], []),
   answered("licenses.list", [...KEYS.licenses, "list"], {
     loft: "MIT License",
     others: [{ name: "effect", version: "4.2.2", license: "MIT" }],

@@ -20,6 +20,8 @@ const RUNS: ReadonlyMap<string, string> = new Map([
   ["packages/client/src/message/composers.ts", "a field is there and goes by plain calls"],
   ["packages/client/src/message/uploads.ts", "a file goes on wherever the person is by then"],
   ["packages/client/src/queries/projects.ts", "tabs are often arranged last as their page closes"],
+  ["packages/client/src/speech/dictations.ts", "what somebody said is written down wherever they are by then"],
+  ["packages/client/src/speech/dictationsHere.ts", "one store for the page, made as it is loaded"],
   ["packages/client/src/unsaved/unsaved.ts", "it is asked by the router and by a window that closes"],
   ["packages/client/src/views/ownedViews.ts", "a store is opened by plain calls, also of plugins"],
   ["packages/client/src/views/saveQueue.ts", "it saves the rest once nobody has the store open"],
@@ -28,7 +30,7 @@ const RUNS: ReadonlyMap<string, string> = new Map([
   ["packages/ui/src/page/pictures.ts", "a browser copies only within the press"],
   ["packages/ui/src/text/drawDiagram.ts", "one that was drawn before is there before the page is painted"],
   ["packages/ui/src/trouble/later.ts", "React waits for a part by its promise"],
-  ["packages/web/src/connection/resumable.ts", "a library wants a promise"],
+  ["packages/web/src/connection/alone.ts", "a browser holds a lock for as long as a promise lasts"],
   ["packages/web/src/connection/upgrade.ts", "the first files and the protocol tell it by plain calls"],
 ]);
 

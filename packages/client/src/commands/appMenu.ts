@@ -193,7 +193,7 @@ const STRUCTURE: Readonly<Record<AppMenu["name"], ReadonlyArray<Part>>> = {
     "-",
     own("front"),
   ],
-  Help: ["docs.open", "keys.show", "-", "diagnostics.open", own("licenses")],
+  Help: ["docs.open", "tour.look", "keys.show", "-", "diagnostics.open", own("licenses")],
 };
 
 const DOINGS: ReadonlySet<ShellOwn> = new Set(SHELL_DOINGS);

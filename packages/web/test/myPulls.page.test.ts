@@ -317,6 +317,9 @@ it("is gone through with the keys: into the field, down the rows, and back", asy
   press("ArrowUp");
   press("ArrowUp");
   expect(document.activeElement).toBe(words());
+  press("ArrowDown");
+  app.key("f", { ctrlKey: true });
+  expect(document.activeElement).toBe(words());
 });
 
 it("has only those of the zone that is shown, and stays at the page as another one is", async () => {

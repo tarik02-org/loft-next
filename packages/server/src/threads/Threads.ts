@@ -21,6 +21,7 @@ import type * as Effect from "effect/Effect";
 import type { SeenFolder } from "../folders/Folders.ts";
 import type { Mark, Party } from "../history/Mark.ts";
 import type { MarkedPlace } from "../history/MarkStore.ts";
+import type { SpokenState } from "../history/SpokenStore.ts";
 import type { QueuedThread, ThreadMeta } from "../history/ThreadStore.ts";
 import type { Reservation } from "../providers/ProviderHealth.ts";
 import type { BegunWork } from "./begunWork.ts";
@@ -52,7 +53,7 @@ interface HandingOn {
 /** What came of work that somebody asked for, with what it hands on. */
 export type Reported = Omit<Thread.ReportItem, "_tag" | keyof Along> & HandingOn;
 /** A person's message, with what it hands on. */
-export type SentMessage = Omit<Thread.SendMessage, "forwards" | "folders"> & {
+export type SentMessage = Omit<Thread.SendMessage, "folders"> & {
   readonly folders?: ReadonlyArray<MeantFolder>;
 } & HandingOn & {
     readonly key?: string;
@@ -371,7 +372,26 @@ export class Threads extends Context.Service<
     ) => Effect.Effect<void>;
     /** What people wrote that its agent has not taken yet, and what one that has not begun is to do. */
     readonly waiting: (id: Thread.ThreadId) => Effect.Effect<ReadonlyArray<Thread.WaitingMessage>>;
-    /** Takes one of these away that only goes with the next message, unless its agent has it by now. */
+    /**
+     * Says what became of the recording of a message. Its agent gets that once all before it are written down. Answers
+     * whether the agent has something new then, and is to be woken. `model` is the one that was chosen for this try alone.
+     */
+    readonly wrote: (
+      id: Thread.ThreadId,
+      messageId: string,
+      end: Exclude<SpokenState, { _tag: "Writing" }>,
+      model?: ModelId,
+    ) => Effect.Effect<boolean, NotFound>;
+    /** Has one whose recording failed wait for its words again. */
+    readonly writeAgain: (id: Thread.ThreadId, messageId: string, model?: ModelId) => Effect.Effect<void, NotFound>;
+    /** The person stops the agent: what is being written down goes with their next message, and wakes nobody. */
+    readonly holdSpoken: (id: Thread.ThreadId) => Effect.Effect<void>;
+    /** The same as `wrote` for what is written down and was not handed over yet. */
+    readonly handOverSpoken: (id: Thread.ThreadId) => Effect.Effect<boolean>;
+    /**
+     * Takes one of these away that only goes with the next message, or that is not written down, unless its agent has it
+     * by now.
+     */
     readonly takeOut: (id: Thread.ThreadId, messageId: string) => Effect.Effect<void, NotFound | Rejected>;
     /** Takes the limit of somebody outside off the turn that goes on, or puts it back. For the person alone. */
     readonly lift: (id: Thread.ThreadId, asker: TokenId, isLifted: boolean) => Effect.Effect<void, NotFound | Rejected>;

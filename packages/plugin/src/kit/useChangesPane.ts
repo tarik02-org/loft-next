@@ -16,6 +16,7 @@ import type { ChangedPictures } from "./ChangedPicture.tsx";
 import { useChangesView } from "./changesView.ts";
 import { useCommenting } from "./lineComments.tsx";
 import type { Saying } from "./lineComments.tsx";
+import { useFindInChanges } from "./useFindInChanges.ts";
 
 export interface ChangesPaneProps {
   /** Whose changes they are, for comments on their lines. */
@@ -49,6 +50,8 @@ export interface ChangesPaneProps {
   readonly canHideSpaces?: boolean;
   /** A file comes near what is in sight, or somebody is led to it. */
   readonly onNear?: (path: string) => void;
+  /** Somebody looks through the lines of all files, also of those that are folded or far away, or does not any more. */
+  readonly onLook?: (isLooking: boolean) => void;
   /** Reads all of a file, for who wants to see the lines that have not changed. */
   readonly readWhole?: ReadWhole;
   /** Shows a file as it is now, at a line if somebody is at one. */
@@ -70,6 +73,7 @@ export interface ChangesPaneProps {
 }
 
 const NO_FILES: ReadonlyArray<ChangedFile> = [];
+const NO_ERRORS: ReadonlyMap<string, string> = new Map();
 
 /** What a person does with changes of files, for who draws them. */
 export function useChangesPane({
@@ -77,11 +81,14 @@ export function useChangesPane({
   wanted,
   files: given,
   loaded: read,
+  errors = NO_ERRORS,
+  isCut = false,
   isReady = true,
   notes,
   tree: treeElsewhere,
   canHideSpaces = false,
   onNear,
+  onLook,
   readWhole,
   onMissing,
   saying,
@@ -165,8 +172,20 @@ export function useChangesPane({
     ...(onMissing === undefined ? {} : { onMissing }),
     saying,
   });
+  const find = useFindInChanges({
+    files: files !== undefined && files.length > 0 && isReady ? files : undefined,
+    loaded,
+    errors,
+    isCut,
+    viewer,
+    scroll,
+    onReveal: reveal,
+    onLook,
+  });
   return {
     isPhone,
+    errors,
+    find,
     loaded,
     whole,
     all,

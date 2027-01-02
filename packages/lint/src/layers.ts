@@ -23,7 +23,7 @@ const SERVER: Layers = [
   ["profiles"],
   ["asking"],
   ["threads"],
-  ["access", "starting", "updates", "usage"],
+  ["access", "speech", "starting", "updates", "usage"],
   ["notifications"],
   ["mcp"],
   ["commandFiles", "events", "skills"],
@@ -56,7 +56,7 @@ const CLIENT: Layers = [
   ["programs", "queries", "search"],
   ["files"],
   ["choosing", "folders", "message", "thread", "views"],
-  ["answering", "conversation", "drafts", "glance", "notices"],
+  ["answering", "conversation", "drafts", "glance", "notices", "speech"],
   ["auth", "finding"],
   ["testing"],
 ];

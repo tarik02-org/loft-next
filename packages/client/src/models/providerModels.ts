@@ -11,6 +11,7 @@ export const PROTOCOLS: Readonly<Record<Protocol, string>> = {
   "openai-completions": "OpenAI completions",
   google: "Google",
   "openai-images": "OpenAI images",
+  "openai-transcriptions": "OpenAI transcripts",
 };
 /** What can be said of a whole provider, for its models that run agents. */
 export const AGENT_PROTOCOL_OPTIONS = AgentProtocol.literals.map(
@@ -98,6 +99,9 @@ export function priceFrom(draft: PriceDraft, usual: OwnPrice | null): OwnPrice |
 export function modelSummary(model: ProviderModel): string {
   if (makesImages({ makes: valueOf(model, "makes") })) {
     return "makes images";
+  }
+  if ((model.own.protocol ?? model.usual.protocol) === "openai-transcriptions") {
+    return "writes down speech";
   }
   const [window, longest, efforts, takes, price] = [
     valueOf(model, "window"),

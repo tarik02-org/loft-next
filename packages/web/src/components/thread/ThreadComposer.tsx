@@ -12,8 +12,8 @@ import { useView } from "@loft/plugin/client/view";
 import { useIsPhone } from "@loft/ui/useIsPhone";
 import { useNow } from "@loft/ui/useNow";
 import * as Schema from "effect/Schema";
-import { useLayoutEffect, useRef } from "react";
-import type { ComponentProps } from "react";
+import { useRef } from "react";
+import type { ComponentProps, ComponentRef } from "react";
 
 import { useThreadBanners } from "#/components/banners/useThreadBanners.tsx";
 import type { Unseen, Untaken } from "#/components/banners/useThreadBanners.tsx";
@@ -23,11 +23,10 @@ import { canMention, suggested } from "@loft/client/message/mentionable";
 import { useServerSkills } from "@loft/client/message/useServerSkills";
 import { EnvironmentNotices } from "#/components/environments/EnvironmentNotices.tsx";
 import { EquipmentMenu } from "#/components/equipment/EquipmentMenu.tsx";
-import { EquipmentPickers } from "#/components/equipment/pickers.tsx";
 import { useMainFolders } from "@loft/client/folders/mainFolders";
 import { AboveKeyBar } from "#/components/frame/AboveKeyBar.tsx";
 import { HandoverLine } from "#/components/handover/HandoverLine.tsx";
-import { fieldOf } from "#/components/home/Leaving.tsx";
+import { useArriving } from "#/components/home/useArriving.ts";
 import type { LevelChoice } from "@loft/client/choosing/levelNow";
 import { InsteadLine } from "#/components/models/InsteadLine.tsx";
 import { insteadName } from "@loft/client/models/insteadWords";
@@ -38,9 +37,8 @@ import { FailoverCard } from "#/components/thread/FailoverCard.tsx";
 import { SumUpFirst } from "#/components/thread/SumUpFirst.tsx";
 import type { ThreadRun } from "@loft/client/thread/useThreadRun";
 import type { useVersions } from "@loft/client/drafts/useVersions";
-import { sendOff, takeOver } from "@loft/ui/flight";
+import { sendOff } from "@loft/ui/flight";
 import { draftIn } from "@loft/client/message/drafts";
-import { sentHere } from "@loft/client/message/sent";
 import { useSendHere } from "@loft/client/message/useSendHere";
 import { choiceOf } from "@loft/client/models/modelChoice";
 import type { Offered } from "@loft/client/models/modelChoice";
@@ -89,11 +87,8 @@ export function ThreadComposer({
   onSend,
 }: ThreadComposerProps) {
   const field = useRef<HTMLDivElement>(null);
-  // It may have been started from another page a moment ago, and goes on from what was seen there.
-  useLayoutEffect(() => {
-    const first = sentHere.to(thread.id)[0];
-    return first === undefined || field.current === null ? undefined : takeOver(fieldOf(first), field.current);
-  }, [thread.id]);
+  const composer = useRef<ComponentRef<typeof HintedComposer>>(null);
+  useArriving(thread.id, { field, composer });
   const send = useSendHere(thread.id);
   const update = useUpdateThread(thread.id);
   const lift = useLift(thread.id);
@@ -146,14 +141,15 @@ export function ThreadComposer({
   };
   const equipment: ComponentProps<typeof EquipmentMenu> = {
     at: project,
+    value: { parentId: project.parentId, environmentIds: project.environmentIds },
+    folders,
     settings,
     isBusy: equipping.isBusy,
-    ofThread: { words, forProject: equipping.forProject },
+    ofThread: { id: thread.id, words, forProject: equipping.forProject },
+    onChange: equipping.equip,
     onSay: equipping.say,
-    onAttach: (id) => {
-      equipping.equip({ parentId: project.parentId, environmentIds: [...project.environmentIds, id] });
-    },
   };
+  const its = editing === undefined ? draftIn(thread.id) : `edit ${thread.id} ${editing.position}`;
   return (
     <div ref={field}>
       {thread.pendingFailover !== undefined &&
@@ -163,7 +159,8 @@ export function ThreadComposer({
       {isPhone && <EquipmentMenu {...equipment} isWithoutControl />}
       <HintedComposer
         key={editing?.position}
-        draft={editing === undefined ? draftIn(thread.id) : `edit ${thread.id} ${editing.position}`}
+        ref={composer}
+        draft={its}
         editing={editing}
         threadId={thread.id}
         at={last}
@@ -171,6 +168,7 @@ export function ThreadComposer({
         projectId={project.id}
         zoneId={project.zoneId}
         writtenIn={{ name: thread.title, zoneId: project.zoneId }}
+        speaksTo={{ key: its, at: { _tag: "Thread", threadId: thread.id }, settings, uses: thread.model }}
         placeholder={
           editing !== undefined ? "Edit your message" : state === "running" ? "Add to the running task" : "Reply"
         }
@@ -196,16 +194,8 @@ export function ThreadComposer({
         }
         context={
           <>
-            <EquipmentPickers
-              value={{ parentId: project.parentId, environmentIds: project.environmentIds }}
-              zoneId={project.zoneId}
-              projectId={project.id}
-              folders={folders}
-              ofThread={{ id: thread.id, words, forProject: equipping.forProject }}
-              onChange={equipping.equip}
-            />
-            {!isPhone && <EnvironmentNotices environmentIds={project.environmentIds} />}
             <EquipmentMenu {...equipment} />
+            {!isPhone && <EnvironmentNotices environmentIds={project.environmentIds} />}
             <PluginControls thread={thread} project={project} />
             {!isPhone && <AsksSigns threadId={thread.id} />}
           </>

@@ -260,9 +260,11 @@ export const makeItemStore = Effect.fn("makeItemStore")(function* () {
 
   const files: ItemStore["Service"]["files"] = Effect.fn("ItemStore.files")((id) =>
     sql`
-      WITH RECURSIVE ${lineOf({ threadId: id })}
+      WITH RECURSIVE ${lineOf({ threadId: id })}, shown AS MATERIALIZED (
+        SELECT o.position, o.head FROM ${shownItems} WHERE o.kind IN ('User', 'ToolResult', 'Outcome', 'Report')
+      )
       SELECT o.position::float8 AS position, o.head->>'callId' AS "callId", f.file
-      FROM ${shownItems} CROSS JOIN LATERAL (
+      FROM shown o CROSS JOIN LATERAL (
         SELECT 1 AS part, a.nth, a.file FROM jsonb_path_query(o.head, '$.attachments[*]') WITH ORDINALITY AS a (file, nth)
         UNION ALL
         SELECT 2, a.nth, a.file FROM jsonb_path_query(o.head, '$.calls[*].images[*]') WITH ORDINALITY AS a (file, nth)
@@ -271,7 +273,6 @@ export const makeItemStore = Effect.fn("makeItemStore")(function* () {
         UNION ALL
         SELECT 4, a.nth, a.file FROM jsonb_path_query(o.head, '$.along.attachments[*]') WITH ORDINALITY AS a (file, nth)
       ) f
-      WHERE o.kind IN ('User', 'ToolResult', 'Outcome', 'Report')
       ORDER BY o.position, f.part, f.nth
     `.pipe(asFiles),
   );

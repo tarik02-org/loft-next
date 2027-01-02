@@ -9,7 +9,8 @@ import { useProject } from "#/components/dock/DockContext.tsx";
 import type { OfDock } from "#/components/dock/DockContext.tsx";
 import { FileOpening } from "#/dock/fileOpening.tsx";
 import { MentionOpening } from "#/components/dock/mentionOpening.tsx";
-import { PanelContext, useVisible } from "#/dock/panel.ts";
+import { TabHereContext } from "@loft/plugin/host/clientContexts";
+import { focusPanel, PanelContext, useVisible } from "#/dock/panel.ts";
 import { ThreadOutline } from "#/components/thread/ThreadOutline.tsx";
 import { TabViews } from "@loft/client/views/provided";
 
@@ -34,27 +35,38 @@ const TabOutline = ({ component }: { readonly component: string }) => (
 
 export function PanelBody({ api, dock, children }: IDockviewPanelProps & OfDock & { readonly children: ReactNode }) {
   const panel = useMemo(() => ({ api, dock }), [api, dock]);
+  const here = useMemo(
+    () => ({
+      isActive: () => dock.api.activePanel?.id === api.id,
+      focus: () => {
+        focusPanel(api);
+      },
+    }),
+    [api, dock],
+  );
   const { id: projectId } = useProject();
   return (
     <PanelContext value={panel}>
-      <TabViews tab={api.id}>
-        {/* Whoever writes in a tab works in it. */}
-        <div
-          role="presentation"
-          className="contents"
-          onInputCapture={() => {
-            dock.keep(api.id);
-          }}
-        >
-          <FileOpening dock={dock} projectId={projectId}>
-            <MentionOpening dock={dock} projectId={projectId}>
-              <InFrontContext value={useVisible(api)}>
-                <Suspense fallback={<TabOutline component={api.component} />}>{children}</Suspense>
-              </InFrontContext>
-            </MentionOpening>
-          </FileOpening>
-        </div>
-      </TabViews>
+      <TabHereContext value={here}>
+        <TabViews tab={api.id}>
+          {/* Whoever writes in a tab works in it. */}
+          <div
+            role="presentation"
+            className="contents"
+            onInputCapture={() => {
+              dock.keep(api.id);
+            }}
+          >
+            <FileOpening dock={dock} projectId={projectId}>
+              <MentionOpening dock={dock} projectId={projectId}>
+                <InFrontContext value={useVisible(api)}>
+                  <Suspense fallback={<TabOutline component={api.component} />}>{children}</Suspense>
+                </InFrontContext>
+              </MentionOpening>
+            </FileOpening>
+          </div>
+        </TabViews>
+      </TabHereContext>
     </PanelContext>
   );
 }

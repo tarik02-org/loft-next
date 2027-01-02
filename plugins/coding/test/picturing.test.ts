@@ -118,7 +118,11 @@ it.effect(
     Effect.gen(function* () {
       const { write, sees, files } = yield* makeWriting();
       files.set("/workspace/shot 1.png", PNG).set("/workspace/shot%201.png", PNG);
-      for (const text of ["![S](/work/app/dark%20mode.png)", "![S](</workspace/shot 1.png>)"]) {
+      for (const text of [
+        "![S](/work/app/dark%20mode.png)",
+        "![S](</workspace/shot 1.png>)",
+        "![S](file:///work/app/dark%20mode.png)",
+      ]) {
         const refusal = { isError: true, text: expect.stringContaining("Name it in `files`") };
         expect(yield* write("pulls__comment", { pull: "#1", text })).toMatchObject(refusal);
         expect(yield* Effect.flip(sees("pulls__comment", { pull: "#1", text }))).toBeDefined();

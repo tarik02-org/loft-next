@@ -117,6 +117,9 @@ export const NOTHING_KNOWN: ModelFacts = {
 
 type Makes = Pick<ModelFacts, "makes">;
 export const makesImages = ({ makes }: Makes): boolean => makes?.includes("image") ?? false;
+/** Whether it answers in words and also hears. What only writes down speech is asked in another way. */
+export const hearsSpeech = ({ takes, makes }: Pick<ModelFacts, "takes" | "makes">): boolean =>
+  takes?.includes("audio") === true && runsAgents({ makes });
 /** One that nobody knows anything of may well run an agent. */
 export const runsAgents = ({ makes }: Makes): boolean =>
   makes === null || (makes.includes("text") && !makes.includes("image"));

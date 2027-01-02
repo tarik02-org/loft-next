@@ -11,6 +11,8 @@ export interface Loaded {
   readonly remark: string | undefined;
   /** What is in it is no text, so that only its bytes say what has changed. */
   readonly isBinary?: boolean;
+  /** It has lines, and is too long for them to be here. */
+  readonly isTooLong?: boolean;
   /** Where Git LFS has those. */
   readonly stored?: LfsPointers;
   /** By which it is known whether anything in the file is new. */

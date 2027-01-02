@@ -1,6 +1,6 @@
 # HTTPS and addresses
 
-Loft speaks plain HTTP. For other devices, put a proxy with a certificate in front. Passkeys, notifications and the installed app only work over HTTPS or on `localhost`.
+Loft speaks plain HTTP. For other devices, put a proxy with a certificate in front. Passkeys, notifications, the microphone and the installed app only work over HTTPS or on `localhost`.
 
 ## Behind a proxy
 

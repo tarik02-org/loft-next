@@ -88,7 +88,7 @@ export const makeHandleRows = Effect.fn("makeHandleRows")(function* () {
     }),
     move: (handleIds: ReadonlyArray<HandleId>, to: ContactId) =>
       Effect.asVoid(sql`
-        UPDATE plugin_contacts.handles SET contact_id = ${uuid(to)} WHERE id = ANY(${uuids(handleIds)}::text[]::uuid[])
+        UPDATE plugin_contacts.handles SET contact_id = ${uuid(to)} WHERE id = ANY(${uuids(handleIds)}::uuid[])
       `),
     /** Those of these services who matter to somebody and whose address was never asked for. */
     unaskedAddresses: (most: number) =>

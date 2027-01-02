@@ -3,7 +3,7 @@ import { makerOf } from "@loft/domain/modelNames";
 import type { ProviderModel } from "@loft/domain/Provider";
 import type { KnownModel, ModelCatalog } from "@loft/plugin/server/ModelCatalog";
 
-import { makesByName } from "./named.ts";
+import { makesByName, takesByName } from "./named.ts";
 
 /** What all catalogs say of a model together, and which of them says it. */
 export interface Known {
@@ -70,7 +70,7 @@ export function lookUp(catalogs: Iterable<ModelCatalog>, baseUrl: string, id: st
       longestInput: window?.known.longestInput ?? null,
       longestAnswer: values.longestAnswer?.known.longestAnswer ?? null,
       efforts: values.efforts?.known.efforts ?? null,
-      takes: values.takes?.known.takes ?? null,
+      takes: values.takes?.known.takes ?? takesByName(id),
       makes: values.makes?.known.makes ?? makesByName(id),
       price: values.price?.known.price ?? null,
       ...(values.price?.known.speedPrices === undefined ? {} : { speedPrices: values.price.known.speedPrices }),

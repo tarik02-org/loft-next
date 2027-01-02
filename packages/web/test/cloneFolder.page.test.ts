@@ -168,7 +168,7 @@ const waysBack = () =>
 
 async function toFolders(name: string, folder = "~/work/") {
   await app.open(name);
-  await app.press(`Environments: ${hostOf(name)}`);
+  await app.press(`Equipment: ${hostOf(name)}`);
   await app.press(`Choose a folder on ${hostOf(name)}`);
   await app.fill("Folder", folder);
 }

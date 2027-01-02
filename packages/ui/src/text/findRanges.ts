@@ -72,6 +72,10 @@ const rangesOf = (
 export const rangesIn = (row: Element, phrases: ReadonlyArray<string>): ReadonlyArray<Range> =>
   rangesOf(ownTexts(row), (text) => SearchWords.occurrencesIn(text, phrases));
 
+/** The same in the text of an element, which is all that may be looked through. */
+export const rangesInText = (element: Element, phrases: ReadonlyArray<string>): ReadonlyArray<Range> =>
+  rangesOf([element], (text) => SearchWords.occurrencesIn(text, phrases));
+
 /** The same in all of an element, whatever rows are in it. */
 export const rangesWithin = (element: Element, phrases: ReadonlyArray<string>): ReadonlyArray<Range> =>
   rangesOf([...element.querySelectorAll("[data-find='']")], (text) => SearchWords.occurrencesIn(text, phrases));
@@ -203,6 +207,17 @@ export function selectedTexts(root: Element, range = selectedRange()): ReadonlyA
 
 /** The names of `::highlight()` in the styles. */
 const NAMES = { all: "loft-find", current: "loft-find-current" } as const;
+
+/** The words that somebody has selected and does something with, while a field elsewhere has the selection of the page. */
+const HELD = "loft-held";
+export const showHeld = (words: Range | undefined): void => {
+  if (words === undefined) {
+    CSS.highlights.delete(HELD);
+  } else {
+    CSS.highlights.set(HELD, new Highlight(words));
+  }
+  document.documentElement.toggleAttribute("data-has-held", words !== undefined);
+};
 
 const highlightOf = (name: string): Highlight => {
   const known = CSS.highlights.get(name) ?? new Highlight();

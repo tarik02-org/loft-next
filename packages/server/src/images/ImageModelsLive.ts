@@ -1,18 +1,11 @@
 import type { ImageModel } from "@loft/domain/imageModels";
 import { makesImages, modelIdOf, vendorOf } from "@loft/domain/Model";
-import type { ModelId } from "@loft/domain/Model";
-import { NotMade } from "@loft/plugin/server/Generators";
-import type { Generator, WantedImage } from "@loft/plugin/server/Generators";
-import { findModel } from "@loft/plugin/server/Models";
+import type { ImageGenerator } from "@loft/plugin/server/Generators";
 import type { ProvidedModel } from "@loft/plugin/server/Models";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Redacted from "effect/Redacted";
 
-import { Changes } from "../changes/Changes.ts";
-import { Providers } from "../providers/Providers.ts";
-import { makeWhereOffered } from "../providers/whereOffered.ts";
-import { maskText } from "../secrets/mask.ts";
+import { makeGenerating } from "../providers/generating.ts";
 import { ImageModels } from "./ImageModels.ts";
 
 const imageModelOf = (
@@ -34,51 +27,15 @@ const imageModelOf = (
 };
 
 export const makeImageModels = Effect.fn("makeImageModels")(function* () {
-  const { tell } = yield* Changes;
-  const providers = yield* Providers;
-  const whereOffered = yield* makeWhereOffered();
-  const generators = new Set<Generator>();
-  const generatorOf = (model: ProvidedModel) =>
-    makesImages(model) ? [...generators].find(({ protocols }) => protocols.includes(model.protocol)) : undefined;
+  const { register, modelsAs, ask } = yield* makeGenerating<ImageGenerator>(makesImages);
 
-  const register = Effect.fn("ImageModels.register")((generator: Generator) =>
-    Effect.acquireRelease(
-      Effect.andThen(
-        Effect.sync(() => generators.add(generator)),
-        tell("models"),
-      ),
-      () =>
-        Effect.andThen(
-          Effect.sync(() => generators.delete(generator)),
-          tell("models"),
-        ),
-    ).pipe(Effect.asVoid),
+  const models = modelsAs(imageModelOf);
+
+  const make: ImageModels["Service"]["make"] = Effect.fn("ImageModels.make")((id, wanted) =>
+    ask(id, `Nothing makes images with ${id} now`, (generator, of) => generator.make({ ...wanted, ...of })),
   );
 
-  const modelsInModels = Effect.gen(function* () {
-    const [where, all] = yield* Effect.all([whereOffered, providers.offered], { concurrency: 2 });
-    return all.flatMap(({ provider, models }) =>
-      models
-        .filter((model) => generatorOf(model) !== undefined)
-        .map((model) => imageModelOf(provider, model, where(provider))),
-    );
-  });
-
-  const make = Effect.fn("ImageModels.make")(function* (id: ModelId, wanted: Omit<WantedImage, "model" | "provider">) {
-    const found = findModel(yield* providers.opened, id);
-    const generator = found && generatorOf(found.model);
-    if (found === undefined || generator === undefined) {
-      return yield* new NotMade({ detail: `Nothing makes images with ${id} now` });
-    }
-    const { name, key, headers } = found.provider;
-    // What a service says of a request may repeat what it was signed in with.
-    const secrets = [...(key === null ? [] : [key]), ...Object.values(headers)].map(Redacted.value);
-    return yield* generator
-      .make({ ...wanted, model: found.model, provider: { name, key, headers } })
-      .pipe(Effect.catchTag("NotMade", ({ detail }) => new NotMade({ detail: maskText(secrets, detail) })));
-  });
-
-  return ImageModels.of({ register, models: modelsInModels, make });
+  return ImageModels.of({ register, models, make });
 });
 
 export const ImageModelsLive = Layer.effect(ImageModels, makeImageModels());

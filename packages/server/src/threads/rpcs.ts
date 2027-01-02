@@ -35,6 +35,7 @@ import { Resumes } from "./Resumes.ts";
 import { Threads } from "./Threads.ts";
 import { Waiting } from "./Waiting.ts";
 import type { ServerSkills } from "../skills/ServerSkills.ts";
+import { VoiceMessages } from "../actions/VoiceMessages.ts";
 import { Usages } from "../usage/Usages.ts";
 import { makeProject, previewProject } from "../actions/makeProject.ts";
 import { sendMessage } from "../actions/sendMessage.ts";
@@ -60,6 +61,7 @@ export const threadRpcs = ThreadRpcs.middleware(SignedIn).toLayer(
     const waker = yield* Waker;
     const threadWaits = yield* Waiting;
     const usages = yield* Usages;
+    const voices = yield* VoiceMessages;
     const services = yield* Effect.context<
       | AgentRunner
       | Attachments
@@ -71,6 +73,7 @@ export const threadRpcs = ThreadRpcs.middleware(SignedIn).toLayer(
       | SqlClient.SqlClient
       | Threads
       | ThreadStore
+      | VoiceMessages
       | WorkspaceFiles
     >();
     const stop = (id: ThreadId) => Effect.andThen(resumes.cancel(id), runner.stop(id));
@@ -131,7 +134,10 @@ export const threadRpcs = ThreadRpcs.middleware(SignedIn).toLayer(
       }),
       "threads.waits": () =>
         Effect.map(threadWaits.all, (all) => [...all].map(([threadId, waits]) => ({ threadId, waits }))),
-      "threads.takeBack": ({ threadId, messageId }) => threads.takeOut(threadId, messageId),
+      "threads.takeBack": ({ threadId, messageId }) =>
+        // Others may have waited for what was said in it.
+        Effect.andThen(threads.takeOut(threadId, messageId), voices.write(threadId)),
+      "threads.writeAgain": ({ threadId, messageId, model }) => voices.again(threadId, messageId, model),
       "threads.lift": ({ threadId, askerId, isLifted }) =>
         Effect.flatMap(Caller, ({ identity }): Effect.Effect<void, NotFound | Rejected | SessionNeeded> =>
           identity?._tag === "Session" ? threads.lift(threadId, askerId, isLifted) : new SessionNeeded({}),

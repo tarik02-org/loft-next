@@ -26,6 +26,8 @@ Uploads use [tus](https://tus.io), in pieces of 16 MB. So no proxy sees a reques
 
 Pictures and videos (MP4, WebM and MOV) are served inline. For a video stored as `application/octet-stream`, the name tells both the player and the server its type. `fileResponse` answers a single byte range from the file or link, so seeking needs no copy of the whole video.
 
+**A recording for [dictation](models.md#what-writes-down-speech)** comes the same way, as a file of no message. The server forgets it as soon as its text is there, or after a day. That of an [audio message](history.md#audio-messages) stays with its message. It ends with `.weba`, as `.webm` is taken for a video.
+
 ## In the text of a message
 
 Where the text speaks of a file, it has a [mention](../../packages/domain/src/Mention.ts) like any other: `[@shot.png](loft:attachment/<id>)`, or `loft:capture/<id>` for a capture, whose ID only its message knows.

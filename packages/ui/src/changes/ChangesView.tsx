@@ -12,7 +12,7 @@ import {
   ImageIcon,
   MessageSquarePlusIcon,
 } from "lucide-react";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { flushSync } from "react-dom";
 
@@ -40,6 +40,8 @@ import type { WholeFiles } from "#/changes/wholeFiles.ts";
 import { PinNumber } from "#/changes/Pins.tsx";
 import type { Pin, Pinning } from "#/changes/Pins.tsx";
 import { HoldFile } from "#/changes/HoldFile.ts";
+import { makeFoundMarks } from "#/changes/foundMarks.ts";
+import type { FoundPlace, FoundWords } from "#/changes/foundMarks.ts";
 import { CODE_THEMES } from "#/text/codeTheme.ts";
 import { emptyDiff } from "@loft/domain/patch";
 import type { Kept } from "#/page/kept.ts";
@@ -69,6 +71,8 @@ interface Under {
 export interface ChangesViewHandle extends Pick<CodeViewHandle<Under, undefined>, "scrollTo"> {
   /** So that keys go on there. */
   readonly focus: () => void;
+  /** Shows something that was found, as `found` has it. */
+  readonly showFound: (one: FoundPlace) => void;
 }
 
 /** Another number for each thing that is drawn: the view draws a file again when its number is another one. */
@@ -158,6 +162,13 @@ function holdFile(view: CodeViewHandle<Under, undefined> | null, change: () => v
   flushSync(change);
 }
 
+/** Once the view has drawn, which it does in the next frame. */
+export const afterDrawn = (then: () => void) => {
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(then);
+  });
+};
+
 /** As the view has it for what stands over all lines. */
 const HEADING = 0;
 
@@ -212,6 +223,8 @@ function under(
   ];
 }
 
+export type { FoundPlace, FoundWords };
+
 interface ChangesViewProps {
   readonly files: ReadonlyArray<ChangedFile>;
   readonly loaded: ReadonlyMap<string, Loaded>;
@@ -236,6 +249,8 @@ interface ChangesViewProps {
   readonly commenting: Commenting;
   readonly notes?: ReadonlyArray<LineNote>;
   readonly seen?: SeenFiles;
+  /** What somebody looks for. */
+  readonly found?: FoundWords | undefined;
   /** Stands after the last file. */
   readonly end?: ReactNode;
 }
@@ -261,6 +276,7 @@ export function ChangesView({
   commenting: { all: comments, draw, onChoose, selection, onSelect },
   notes = NO_NOTES,
   seen: seenFiles,
+  found,
   end: afterFiles,
 }: ChangesViewProps) {
   // It is read once: from then on the view itself stays where it is while files come and go.
@@ -269,10 +285,53 @@ export function ChangesView({
     return anchor === undefined ? undefined : viewAnchorOf(anchor, files, (path) => loaded.get(path)?.diff.hunks);
   });
   const view = useRef<CodeViewHandle<Under, undefined>>(null);
+  const [marks] = useState(() => makeFoundMarks<Under>());
+  const marked = useRef(found);
+  useLayoutEffect(() => {
+    marked.current = found;
+    marks.draw(view.current?.getInstance(), found);
+  }, [marks, found]);
+  useEffect(() => marks.clear, [marks]);
+  const marking = useRef(false);
+  /** Once for all files that are drawn together, before anybody sees them. */
+  const markSoon = () => {
+    if (!marking.current) {
+      marking.current = true;
+      window.queueMicrotask(() => {
+        marking.current = false;
+        marks.draw(view.current?.getInstance(), marked.current);
+      });
+    }
+  };
+  const showing = useRef<FoundPlace>(undefined);
   useImperativeHandle(viewer, () => ({
     scrollTo: (to) => view.current?.scrollTo(to),
     focus: () => {
       view.current?.getInstance()?.getContainerElement()?.focus({ preventScroll: true });
+    },
+    showFound: (one) => {
+      const { path, place } = one;
+      showing.current = one;
+      if (typeof place === "string") {
+        view.current?.scrollTo({ type: "item", id: path, align: "start" });
+        return;
+      }
+      reveal(view.current, path, place);
+      const go = (then: () => void) => {
+        if (showing.current === one) {
+          const side = VIEW_SIDES[place.side];
+          view.current?.scrollTo({ type: "line", id: path, lineNumber: place.number, side, align: "center" });
+          afterDrawn(then);
+        }
+      };
+      go(() => {
+        // Of what was not drawn yet it only guessed how high it is.
+        go(() => {
+          if (showing.current === one) {
+            marks.bring(view.current?.getInstance());
+          }
+        });
+      });
     },
   }));
   const frame = useRef<number>(undefined);
@@ -496,6 +555,7 @@ export function ChangesView({
             if (phase === "unmount" || context.type !== "diff") {
               return;
             }
+            markSoon();
             const { id, fileDiff, annotations = [] } = context.item;
             tendSeparators(host, fileDiff);
             if (fileDiff.isPartial) {

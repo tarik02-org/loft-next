@@ -1,3 +1,4 @@
+import { DATABASE_AWAY } from "@loft/domain/databaseAway";
 import { SENT_AGAIN } from "@loft/domain/sentAgain";
 import * as Effect from "effect/Effect";
 import * as Latch from "effect/Latch";
@@ -214,5 +215,124 @@ it.effect("sends again only what was lost, where the connection stays", () =>
     expect(heard.filter(({ _tag }) => _tag === "Exit")).toMatchObject(
       [lost, kept, other].map((requestId) => ({ requestId })),
     );
+  }),
+);
+
+const AWAY = { _tag: "Failure", cause: [{ _tag: "Die", defect: DATABASE_AWAY }] } as const;
+const message = (text: string) => ({ threadId: "t", message: { text, attachmentIds: [] } });
+const exitsIn = (heard: ReadonlyArray<FromServerEncoded>) =>
+  heard.flatMap((one) => (one._tag === "Exit" ? [{ id: one.requestId, tag: one.exit._tag }] : []));
+
+it.effect(
+  "sends a message again in a moment where the server did not reach its database, and only then what came behind it",
+  () =>
+    Effect.gen(function* () {
+      const at = yield* setting;
+      const { connections, heard } = at;
+      const first = yield* at.ask("threads.send", message("one"));
+      yield* at.answer(first, AWAY);
+      yield* at.ask("threads.send", message("two"));
+      // What only reads is not held up.
+      yield* at.ask("threads.list");
+      expect(tagsIn(connections[0])).toEqual(["threads.send", "threads.list"]);
+      yield* TestClock.adjust("1 second");
+      yield* at.settle;
+      // Else the later one could be done as the database is back, and then undone by the one before it.
+      yield* at.answer(first, AWAY);
+      yield* at.ask("threads.send", message("three"));
+      yield* TestClock.adjust("1 second");
+      yield* at.settle;
+      const [asked, , ...again] = connections[0] ?? [];
+      expect(again).toEqual([asked, asked]);
+      yield* at.answer(first, DONE);
+      yield* at.settle;
+      expect(connections[0]).toHaveLength(5);
+      expect(connections[0]?.at(-1)?.payload).toMatchObject(message("two"));
+      yield* at.answer(String(connections[0]?.at(-1)?.id), DONE);
+      yield* at.settle;
+      expect(connections[0]?.at(-1)?.payload).toMatchObject(message("three"));
+      expect(exitsIn(heard)).toHaveLength(2);
+      heard.splice(1);
+      expect(exitsIn(heard)).toEqual([{ id: first, tag: "Success" }]);
+    }),
+);
+
+it.effect("sends it over the next connection if that comes first", () =>
+  Effect.gen(function* () {
+    const at = yield* setting;
+    const { connections } = at;
+    yield* at.answer(yield* at.ask("threads.send", message("one")), AWAY);
+    yield* at.lose;
+    yield* at.comeBack;
+    yield* TestClock.adjust("5 seconds");
+    yield* at.settle;
+    expect(connections.map((all) => all.length)).toEqual([1, 1]);
+  }),
+);
+
+it.effect("keeps to one after the other over the next connection too, and gives up on all of them", () =>
+  Effect.gen(function* () {
+    const at = yield* setting;
+    const { connections, heard } = at;
+    const first = yield* at.ask("threads.send", message("one"));
+    yield* at.answer(first, AWAY);
+    yield* at.ask("threads.send", message("two"));
+    yield* at.lose;
+    yield* at.ask("threads.send", message("three"));
+    yield* at.comeBack;
+    yield* TestClock.adjust("5 seconds");
+    yield* at.settle;
+    expect(connections[1]?.map(({ id }) => id)).toEqual([first]);
+    yield* at.answer(first, DONE);
+    yield* at.settle;
+    expect(connections[1]?.at(-1)?.payload).toMatchObject(message("two"));
+
+    yield* at.answer(String(connections[1]?.at(-1)?.id), AWAY);
+    yield* at.lose;
+    yield* TestClock.adjust("31 seconds");
+    yield* at.settle;
+    expect(heard.at(-1)).toMatchObject({
+      _tag: "ClientProtocolError",
+      requestIds: [expect.anything(), expect.anything()],
+    });
+  }),
+);
+
+it.effect("sends it again also where the connection stays, and something else was lost meanwhile", () =>
+  Effect.gen(function* () {
+    const at = yield* setting;
+    const { connections } = at;
+    const first = yield* at.ask("threads.send", message("one"));
+    const followed = yield* at.ask("changes.watch");
+    yield* at.answer(first, AWAY);
+    yield* at.loseOnly([followed]);
+    yield* TestClock.adjust("1 second");
+    yield* at.settle;
+    expect(tagsIn(connections[0])).toEqual(["threads.send", "changes.watch", "threads.send"]);
+  }),
+);
+
+it.effect("says so after half a minute, and at once of what only reads or broke in another way", () =>
+  Effect.gen(function* () {
+    const at = yield* setting;
+    const { connections, heard } = at;
+    const read = yield* at.ask("threads.list");
+    yield* at.answer(read, AWAY);
+    const broken = yield* at.ask("threads.send", message("broken"));
+    yield* at.answer(broken, { _tag: "Failure", cause: [{ _tag: "Die", defect: { name: "Error", message: "No" } }] });
+    expect(exitsIn(heard)).toEqual([
+      { id: read, tag: "Failure" },
+      { id: broken, tag: "Failure" },
+    ]);
+    const sent = yield* at.ask("threads.send", message("one"));
+    for (let second = 0; second < 30; second += 1) {
+      yield* at.answer(sent, AWAY);
+      yield* TestClock.adjust("1 second");
+      yield* at.settle;
+    }
+    expect(exitsIn(heard)).toHaveLength(2);
+    expect(connections[0]).toHaveLength(33);
+    yield* at.answer(sent, AWAY);
+    expect(heard.at(-1)).toMatchObject({ requestId: sent, exit: AWAY });
   }),
 );

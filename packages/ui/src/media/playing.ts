@@ -1,12 +1,12 @@
-// The players on the page know of each other: only one plays at a time, and one of the same video goes on where another
+// The players on the page know of each other: only one plays at a time, and one of the same file goes on where another
 // one was left.
 
-const players = new Set<HTMLVideoElement>();
+const players = new Set<HTMLMediaElement>();
 
-const isSame = (one: HTMLVideoElement, other: HTMLVideoElement) =>
+const isSame = (one: HTMLMediaElement, other: HTMLMediaElement) =>
   one !== other && one.getAttribute("src") === other.getAttribute("src");
 
-const goTo = (video: HTMLVideoElement, seconds: number) => {
+const goTo = (video: HTMLMediaElement, seconds: number) => {
   if (video.readyState >= HTMLMediaElement.HAVE_METADATA) {
     video.currentTime = seconds;
   } else {
@@ -17,7 +17,7 @@ const goTo = (video: HTMLVideoElement, seconds: number) => {
   }
 };
 
-const copyOver = (from: HTMLVideoElement, to: HTMLVideoElement) => {
+const copyOver = (from: HTMLMediaElement, to: HTMLMediaElement) => {
   goTo(to, from.currentTime);
   to.volume = from.volume;
   to.muted = from.muted;
@@ -26,7 +26,7 @@ const copyOver = (from: HTMLVideoElement, to: HTMLVideoElement) => {
 };
 
 /** Has a player be one of them, until what it answers is called: it gives back then how far it was. */
-export function joinPlayers(video: HTMLVideoElement): () => void {
+export function joinPlayers(video: HTMLMediaElement): () => void {
   const before = [...players].findLast((one) => isSame(one, video));
   if (before !== undefined) {
     const wasPlaying = !before.paused;

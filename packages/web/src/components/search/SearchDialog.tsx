@@ -28,6 +28,7 @@ import { useGroups, useProjects, useZones } from "@loft/client/queries/lists";
 import { lookAhead } from "#/dock/lookAhead.ts";
 import { SearchResults } from "#/components/search/SearchResults.tsx";
 import { useIsPhone } from "@loft/ui/useIsPhone";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { SettingsEntries } from "#/components/settings/SettingsEntries.tsx";
 import { projectWork, useOpenSettings } from "#/components/frame/SettingsLink.tsx";
 import { titled, useAllFound, useSearching } from "@loft/client/finding/searching";
@@ -305,7 +306,10 @@ function Search({ entries, commands, isForCommands, onClose }: SearchProps) {
       onClose={onClose}
     >
       <DialogTitle className="sr-only">Search</DialogTitle>
-      <label className="flex h-12 shrink-0 cursor-text max-sm:h-14 items-center gap-2.5 border-b ps-4 pe-12 closes-left:ps-12 closes-left:pe-4">
+      <label
+        ref={SPOTS.searchField.ref}
+        className="flex h-12 shrink-0 cursor-text max-sm:h-14 items-center gap-2.5 border-b ps-4 pe-12 closes-left:ps-12 closes-left:pe-4"
+      >
         {isFetching ? (
           <Spinner aria-hidden size="md" tone="muted" className="shrink-0" />
         ) : (

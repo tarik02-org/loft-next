@@ -152,7 +152,7 @@ function eventOf(
 /** Why a run ended without an answer, where no entry says it. */
 const REASONS: Readonly<Record<string, string>> = {
   no_model: MODEL_GONE,
-  interrupted: "The server stopped too often while the model answered.",
+  interrupted: "The server stopped while the model answered.",
   restart_limit: "The server stopped too often while the agent worked on this.",
   faulted: "The agent broke.",
   orphaned: "The agent could not go on with what an earlier version began.",
@@ -175,6 +175,7 @@ const endOf = (settled: ReadonlyArray<Input>): EngineEvent | undefined => {
     _tag: "Ended",
     state: "failed",
     ...(reason === undefined ? {} : { reason }),
+    ...(unanswered.reason === "interrupted" ? { isCutOff: true } : {}),
   };
 };
 

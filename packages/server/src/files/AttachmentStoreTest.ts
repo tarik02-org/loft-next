@@ -146,6 +146,10 @@ export const attachmentStoreTest = ({ attachments, files, environments, seen, te
         }
         remove(({ projectId }) => projectId === id);
       }),
+    removeOne: (one) =>
+      Effect.sync(() => {
+        remove(({ id, projectId }) => id === one && projectId === null);
+      }),
     removeUnsent: (after) =>
       Effect.map(Clock.currentTimeMillis, (now) => {
         remove(

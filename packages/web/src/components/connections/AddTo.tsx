@@ -19,6 +19,7 @@ import { createContext, useState } from "react";
 import type { ReactNode } from "react";
 
 import { KINDS } from "#/components/connections/kinds.ts";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { KnownConnections } from "#/components/connections/KnownConnections.tsx";
 import type { KnownService } from "#/components/connections/KnownConnections.tsx";
 import type { Service } from "#/components/connections/service.ts";
@@ -79,7 +80,7 @@ const offersOf = ({ known, onChoose }: Selection) =>
   );
 
 export const Choices = ({ title, ...selection }: Selection & { readonly title: string }) => (
-  <SettingsSection id={null} title={title}>
+  <SettingsSection ref={SPOTS.connections.ref} id={null} title={title}>
     {offersOf(selection).map(({ key, label, icon, onSelect }) => (
       <SettingsRow
         key={key}

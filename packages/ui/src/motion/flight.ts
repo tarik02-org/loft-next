@@ -19,8 +19,17 @@ export type Lift = ReadonlyMap<string, Lifted>;
 
 /** A little longer than what folds, as it goes further. */
 export const LONGER = 1.5;
-/** The part of the way in which one copy takes the place of the other. */
-const CHANGES = 0.45;
+/** The parts of the way in which one copy goes and the other comes: lines that lie over each other cannot be read. */
+const GOES = 0.35;
+const COMES = [0.25, 0.7] as const;
+
+/** How something gets to its place. */
+export interface Way {
+  readonly duration: number;
+  readonly easing: string;
+  /** From side to side, where that is not as up and down. */
+  readonly across?: string;
+}
 
 const partsIn = (element: Element) =>
   [element, ...element.querySelectorAll(`[${PART}]`)].flatMap((part) => {
@@ -134,12 +143,12 @@ function start(layer: HTMLElement, { box: from, copy: before }: Lifted, name: st
     layer.append(frame);
   }
   layer.append(after);
-  return (progress: number) => {
+  return (progress: number, across: number) => {
     const to = part.getBoundingClientRect();
     const scale = isText ? 1 : between(from.width / to.width, 1, progress);
-    const left = between(from.left - inner.left * scale, to.left, progress);
+    const left = between(from.left - inner.left * scale, to.left, across);
     const top = between(from.top - inner.top * scale, to.top, progress);
-    const change = Math.min(1, progress / CHANGES);
+    const change = Math.min(1, Math.max(0, (progress - COMES[0]) / (COMES[1] - COMES[0])));
     place(after, { left, top, width: to.width, height: to.height }, scale);
     after.style.opacity = String(isOther ? change : 1);
     if (isText && frame instanceof HTMLElement) {
@@ -154,7 +163,7 @@ function start(layer: HTMLElement, { box: from, copy: before }: Lifted, name: st
         height: from.height,
       });
       before.style.overflow = "hidden";
-      before.style.opacity = String(1 - change);
+      before.style.opacity = String(Math.max(0, 1 - progress / GOES));
     }
   };
 }
@@ -163,7 +172,7 @@ function start(layer: HTMLElement, { box: from, copy: before }: Lifted, name: st
  * Lets what was sent off under an ID land in its row, which is hidden meanwhile. To be called when the row is made; what
  * it answers ends the flight.
  */
-export function land(id: string, row: HTMLElement): (() => void) | undefined {
+export function land(id: string, row: HTMLElement, way?: Way): (() => void) | undefined {
   const lifted = lifts.get(id);
   if (lifted === undefined || isCalm() || document.hidden) {
     return undefined;
@@ -202,9 +211,11 @@ export function land(id: string, row: HTMLElement): (() => void) | undefined {
     for (const [, part] of parts) {
       part.style.visibility = "hidden";
     }
-    const { duration, easing } = motionOf(row);
-    // Only keeps the time, as the browser knows how to ease.
-    const clock = layer.animate({}, { duration: duration * LONGER, easing });
+    const usual = motionOf(row);
+    const { duration, easing, across = easing } = way ?? { ...usual, duration: usual.duration * LONGER };
+    // They only keep the time, as the browser knows how to ease.
+    const clock = layer.animate({}, { duration, easing });
+    const sideways = layer.animate({}, { duration, easing: across });
     const draw = () => {
       const progress = clock.effect?.getComputedTiming().progress ?? 1;
       if (progress >= 1 || clock.playState === "finished" || !row.isConnected) {
@@ -212,7 +223,7 @@ export function land(id: string, row: HTMLElement): (() => void) | undefined {
         return;
       }
       for (const one of draws) {
-        one(progress);
+        one(progress, sideways.effect?.getComputedTiming().progress ?? 1);
       }
       frame = window.requestAnimationFrame(draw);
     };
@@ -248,23 +259,36 @@ export function carry(name: string, element: HTMLElement | null): void {
   window.setTimeout(drop, LONGEST_CARRY);
 }
 
-/** Lets what was carried go on as this element, from where it was seen last. To be called when that is made. */
-export function takeOver(name: string, element: HTMLElement): (() => void) | undefined {
+/** Whether the page that something is carried to has not taken it over yet. */
+export const isCarrying = (): boolean => carried.size > 0;
+
+/**
+ * Lets what was carried go on as this element, from where it was seen last. To be called when that is made, or as it is
+ * shown, if it has its place already.
+ */
+export function takeOver(name: string, element: HTMLElement, isInPlace = false): (() => void) | undefined {
   const before = carried.get(name);
   if (before === undefined) {
+    return undefined;
+  }
+  const goOn = () => {
+    const { left, top } = element.getBoundingClientRect();
+    before.drop();
+    const [x, y] = [before.box.left - left, before.box.top - top];
+    if (Math.abs(x) >= 1 || Math.abs(y) >= 1) {
+      element.animate({ translate: [`${x}px ${y}px`, "0 0"] }, motionOf(element));
+    }
+  };
+  if (isInPlace) {
+    goOn();
     return undefined;
   }
   element.style.visibility = "hidden";
   let frame = window.requestAnimationFrame(() => {
     // A dock lays out its tabs in the frame after it is made.
     frame = window.requestAnimationFrame(() => {
-      const { left, top } = element.getBoundingClientRect();
       element.style.visibility = "";
-      before.drop();
-      const [x, y] = [before.box.left - left, before.box.top - top];
-      if (Math.abs(x) >= 1 || Math.abs(y) >= 1) {
-        element.animate({ translate: [`${x}px ${y}px`, "0 0"] }, motionOf(element));
-      }
+      goOn();
     });
   });
   return () => {

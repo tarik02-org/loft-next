@@ -67,7 +67,7 @@ export const makeSearch = Effect.fn("makeSearch")(function* () {
 
   const reachable = (seeker: Seeker | SeekerOutside | undefined) => {
     const within = withinReach(seeker);
-    const isWithin = within === undefined ? sql`true` : sql`w.id = ANY(${uuids(within)}::text[]::uuid[])`;
+    const isWithin = within === undefined ? sql`true` : sql`w.id = ANY(${uuids(within)}::uuid[])`;
     return seeker !== undefined && "threadId" in seeker
       ? sql`(t.id = ${seeker.threadId}::uuid OR (${isWithin} AND (
           w.id = ${seeker.projectId}::uuid OR w.zone_id = ${seeker.zoneId}::uuid
@@ -108,7 +108,7 @@ export const makeSearch = Effect.fn("makeSearch")(function* () {
     const known = withinReach(seeker);
     const isKnown = (id: string) => (known === undefined ? sql`true` : sql`${sql(id)}::text = ANY(${known})`);
     const own = seeker !== undefined && "threadId" in seeker ? seeker.threadId : null;
-    const visible = sql`w.deleted_at IS NULL AND ${reachable(seeker)} AND ${projectIds === undefined ? sql`true` : sql`w.id = ANY(${uuids(projectIds)}::text[]::uuid[])`}`;
+    const visible = sql`w.deleted_at IS NULL AND ${reachable(seeker)} AND ${projectIds === undefined ? sql`true` : sql`w.id = ANY(${uuids(projectIds)}::uuid[])`}`;
 
     // There are few titles, and the database could not fold them.
     const titles =

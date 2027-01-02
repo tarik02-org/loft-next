@@ -4,7 +4,15 @@ import { describe, expect, it } from "vite-plus/test";
 import { Server } from "./address.ts";
 import { Tell } from "./contract.ts";
 import { isOf } from "./hearing.ts";
-import { appCommandStep, destinationOf, isApp, isPermitted, isSignInPage, swipeStep } from "./navigation.ts";
+import {
+  appCommandStep,
+  destinationOf,
+  isApp,
+  isPermitted,
+  isSignInPage,
+  MICROPHONE,
+  swipeStep,
+} from "./navigation.ts";
 
 const SERVER = Server.make("https://loft.example.com");
 
@@ -60,7 +68,7 @@ describe("signing in at a service", () => {
 describe("what a page may ask of the system", () => {
   it("is the clipboard and the whole screen, for the server's own", () => {
     expect(isPermitted("clipboard-sanitized-write", SERVER, true, SERVER)).toBe(true);
-    for (const own of ["clipboard-read", "fullscreen"]) {
+    for (const own of ["clipboard-read", "fullscreen", MICROPHONE]) {
       expect(isPermitted(own, `${SERVER}/`, true, SERVER)).toBe(true);
       expect(isPermitted(own, "https://github.com/", true, SERVER)).toBe(false);
       expect(isPermitted(own, "", true, SERVER)).toBe(false);

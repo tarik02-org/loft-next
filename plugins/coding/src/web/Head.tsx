@@ -36,7 +36,11 @@ export const Head = ({ item, titleRef, children, editing }: HeadProps) =>
 const Title = ({ item: { title, author, updatedAt }, titleRef, children, editing }: HeadProps) => (
   <header data-anchor="title" className="group/title min-w-0 px-4 pt-4">
     <div className="flex min-w-0 items-start gap-1.5">
-      <h2 ref={titleRef} className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere text-foreground">
+      <h2
+        ref={titleRef}
+        data-find=""
+        className="min-w-0 text-lg leading-snug font-semibold wrap-anywhere text-foreground"
+      >
         {title}
       </h2>
       {editing !== undefined && (

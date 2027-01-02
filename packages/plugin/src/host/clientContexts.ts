@@ -61,6 +61,15 @@ export interface OpenTabs {
 }
 export const OpenTabsContext = createContext<OpenTabs | undefined>(undefined);
 
+/** The tab that something is in; none where there are no tabs. */
+export interface TabHere {
+  /** Whether keys are for it. */
+  readonly isActive: () => boolean;
+  /** Lets a person type in it. */
+  readonly focus: () => void;
+}
+export const TabHereContext = createContext<TabHere | undefined>(undefined);
+
 export interface Views {
   /** Of the project; where there is none, what the person has everywhere. */
   readonly place: ViewStore;

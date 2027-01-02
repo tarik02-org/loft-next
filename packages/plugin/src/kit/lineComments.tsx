@@ -1,6 +1,7 @@
 import type { ChangesOf, Commented } from "@loft/domain/LineComment";
 import type { Loaded } from "@loft/domain/changes";
 import { areInOneHunk, linesIn, mayBeLeftOut, nearestIn, rangeOf } from "@loft/domain/commentedLines";
+import { afterDrawn } from "@loft/ui/ChangesView";
 import type { ChangesViewHandle, Commenting, FileComment, LineNote, LineSelection } from "@loft/ui/ChangesView";
 import { LineCommentField } from "@loft/ui/LineCommentField";
 import { Button } from "@loft/ui/button";
@@ -20,12 +21,6 @@ export function useWantedLines(of: ChangesOf | undefined): Commented | undefined
 }
 
 const NOTHING_SAID: ReadonlyArray<LineNote> = [];
-
-const afterDrawn = (then: () => void) => {
-  window.requestAnimationFrame(() => {
-    window.requestAnimationFrame(then);
-  });
-};
 
 interface CommentingOptions {
   readonly of: ChangesOf;

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { ShortcutsContext } from "@loft/client/commands/context";
 import { useKnownShortcuts } from "@loft/client/commands/known";
+import { runByKey } from "#/commands/byKey.ts";
 import { noteLeftAlone } from "#/commands/leftAlone.ts";
 import { commandsFor } from "#/commands/pressed.ts";
 import { OFFERS, offerOf, useCommands } from "@loft/client/commands/offers";
@@ -33,7 +34,7 @@ export function CommandsRunning({ children }: { readonly children: ReactNode }) 
         event.stopPropagation();
         // A key that is held must not answer the next request too.
         if (!event.repeat || command.repeats === true) {
-          offer.run();
+          runByKey(() => offer.run());
         }
         return;
       }

@@ -18,7 +18,7 @@ How the app is served, loaded and kept up to date, and how it asks the server. H
 
 All requests go over one WebSocket, `/api/rpc`, with Effect RPC. Each area has a group in `domain/src/*Rpcs.ts`. Plugins share the connection, each with an RPC server of its own behind it, so one that hangs doesn't disturb the others. Each terminal has a socket of its own. Plain HTTP is left for cookies, files, webhooks and OAuth.
 
-**Sent again.** If the connection breaks before an answer, nobody knows whether the server did it. The app sends it again for half a minute. `sentAgain.ts` says for each request why that does no harm. What makes something carries an ID from the app, so it's made once. A new request doesn't compile until it says so.
+**Sent again.** If the connection breaks before an answer, nobody knows whether the server did it. The app sends it again for half a minute. `sentAgain.ts` says for each request why that does no harm. What makes something carries an ID from the app, so it's made once. A new request doesn't compile until it says so. The same goes for `DatabaseAway`, which the server answers if it lost its database before or after the commit. All other errors are told at once, as are those of a request that only reads.
 
 **Changes are told.** `changes.watch` names what changed, and the app reads those lists again. See [Database](database.md#how-changes-are-heard).
 
@@ -87,6 +87,10 @@ A proxy may serve the app's files itself, if `LOFT_WEB_DIR` is left out, which n
 - It never contains a secret. It's deleted on signing out, or when the server says the session is over.
 
 **Messages wait** on the device until the server has them, also if the page was closed. One with a secret doesn't: it returns to the field.
+
+**Recordings wait** on the device too, until their text is in the draft, or the server has them for an audio message (`client/src/speech`). What is known of one is in `localStorage`, and a part for each second in IndexedDB. After a reload, one that was ended is written down, by the same ID as before, and of one that was not the person is asked. What was typed leaves the field as the audio message is sent, and waits with the recording: both come back if the upload fails or the server refuses. A lock has two tabs not do the same. They go after a week, and when somebody signs out.
+
+**A recorder is stopped a moment after somebody has ended it** (`voice.ts`). What the microphone heard waits until the page has time for it, and `MediaRecorder.stop()` drops what still waits: in Chrome, a click after a second of work lost that second. So the page listens for 300 ms more, and until it has nothing else to do, but for 3 seconds at most.
 
 ## Wide and narrow
 

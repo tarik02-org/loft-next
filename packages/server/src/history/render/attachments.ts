@@ -18,12 +18,18 @@ const Listed = Schema.Struct({
 
 const encodeList = Schema.encodeSync(Schema.fromJsonString(Schema.Array(Listed)));
 
+const RECORDING_NOTE =
+  "The person said this message, or a part of it. A model wrote down the words, and may have misheard.";
 export const UNDECODABLE_IMAGE_NOTE = "Image couldn't be decoded; attached as a plain file.";
 
 /** The files of a message as an agent reads of them, with their numbers if its text speaks of them by these. */
 export const renderAttached = (
   attachments: ReadonlyArray<Placed>,
-  options?: { readonly images?: ImageNumbers; readonly undecodable?: ReadonlySet<AttachmentId> },
+  options?: {
+    readonly images?: ImageNumbers;
+    readonly undecodable?: ReadonlySet<AttachmentId>;
+    readonly recording?: AttachmentId;
+  },
 ): string =>
   tagged("attachments", [
     escaped(
@@ -36,6 +42,7 @@ export const renderAttached = (
             ...one,
             ...(image === undefined ? {} : { shownAs: `image ${image} of this message` }),
             ...(isUndecodable ? { note: UNDECODABLE_IMAGE_NOTE } : {}),
+            ...(one.id === options?.recording ? { note: RECORDING_NOTE } : {}),
           };
         }),
       ),

@@ -73,6 +73,28 @@ it("tells an answer that was kept without what it took", () => {
   });
 });
 
+it("takes no answer from a line that only says that there was none", () => {
+  const translate = makeTranslation({
+    messageOf: () => undefined,
+    model: () => ({ id: ModelId.make("claude"), price: null }),
+  });
+  const line = (model: string) => {
+    const read = readKept({
+      type: "assistant",
+      uuid: model,
+      message: {
+        id: model,
+        model,
+        content: [{ type: "text", text: "No response requested." }],
+        stop_reason: "stop_sequence",
+      },
+    });
+    return translate.kept(read._tag === "Known" ? [read.message] : []);
+  };
+  expect(line("<synthetic>")).toEqual({ told: [], isDone: false });
+  expect(line("claude")).toMatchObject({ told: [{ _tag: "Item" }], isDone: true });
+});
+
 it("says from where on all is as it was beside a summary", () => {
   const translate = makeTranslation({
     messageOf: (uuid) => (uuid === "asked" ? "message" : undefined),

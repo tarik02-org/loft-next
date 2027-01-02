@@ -3,7 +3,6 @@ import { memo, useContext, useEffect, useLayoutEffect, useRef, useState } from "
 import type { ReactNode } from "react";
 
 import { useCountdown } from "@loft/ui/useNow";
-import { OutlineBar } from "@loft/ui/Outline";
 import { Button } from "@loft/ui/button";
 import { FoldChevron } from "@loft/ui/FoldChevron";
 import { ElapsedTime, Shimmer } from "@loft/ui/parts";
@@ -15,6 +14,7 @@ import { cn } from "@loft/ui/utils";
 import * as Elapsed from "@loft/utils/Elapsed";
 import * as Plural from "@loft/utils/Plural";
 import { Tip } from "@loft/ui/Tip";
+import { ARRIVES, WaitingLine } from "#/components/timeline/WaitingLine.tsx";
 import { useCallAction } from "#/components/timeline/WorkRow.tsx";
 import { useViewHere } from "#/components/view/viewHere.ts";
 import { TimelineContext } from "#/components/timeline/context.ts";
@@ -229,17 +229,6 @@ function StopSummingUp() {
   );
 }
 
-const ARRIVES = "transition-opacity duration-200 starting:opacity-0 motion-reduce:transition-none";
-
-function Placeholder({ isJustAsked = false }: { readonly isJustAsked?: boolean }) {
-  return (
-    <span role="status" className={cn("flex min-h-7 min-w-0 items-center ps-1", ARRIVES, isJustAsked && "delay-300")}>
-      <span className="sr-only">Thinking</span>
-      <OutlineBar letters={20} className="breathes" />
-    </span>
-  );
-}
-
 type Retry = NonNullable<RowOf<"thinking">["retry"]>;
 
 function Retrying({ id, until, children }: Retry & { readonly children?: ReactNode }) {
@@ -251,9 +240,7 @@ function Retrying({ id, until, children }: Retry & { readonly children?: ReactNo
   }
 
   return (
-    <span
-      className={cn("flex min-h-7 items-center gap-1 ps-1 whitespace-nowrap text-sm text-muted-foreground", ARRIVES)}
-    >
+    <span className={cn("flex min-h-7 items-center gap-1 whitespace-nowrap text-sm text-muted-foreground", ARRIVES)}>
       <span className="tabular-nums">
         <span role="status">Retrying</span>
         <span role="timer">{` in ${seconds}s`}</span>
@@ -281,14 +268,16 @@ export function Thinking({ row }: { readonly row: RowOf<"thinking"> }) {
   const { groupId, since, thought, retry, isToStop = false } = row;
 
   if (retry !== undefined || row.icon === "brain") {
-    const status =
-      retry === undefined ? (
-        <Placeholder isJustAsked={row.isJustAsked === true} />
-      ) : (
-        <Retrying key={retry.id} {...retry}>
-          <Placeholder />
-        </Retrying>
-      );
+    const status = (
+      <WaitingLine since={since} asked={row.asked} isNew={row.isJustAsked === true}>
+        {retry &&
+          ((words) => (
+            <Retrying key={retry.id} {...retry}>
+              {words}
+            </Retrying>
+          ))}
+      </WaitingLine>
+    );
 
     if (groupId === undefined) {
       return status;

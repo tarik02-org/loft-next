@@ -1,4 +1,4 @@
-import * as Effect from "effect/Effect";
+import type * as Effect from "effect/Effect";
 import { onFailed } from "@loft/utils/ending";
 import type { Written } from "@loft/client/equipment/equipment";
 import { useCreateProject } from "@loft/client/queries/projects";
@@ -7,6 +7,7 @@ import { useShells } from "@loft/client/queries/terminals";
 import { branchNow, knownNow } from "@loft/client/queries/together";
 import type { Instance } from "@loft/domain/Instance";
 import type * as Project from "@loft/domain/Project";
+import type { SpeechPlace } from "@loft/domain/SpeechRpcs";
 import type * as Thread from "@loft/domain/Thread";
 import type { ZoneId } from "@loft/domain/Zone";
 import { Button } from "@loft/ui/button";
@@ -15,7 +16,8 @@ import { useNewThread } from "@loft/client/drafts/useNewThread";
 import { MESSAGE } from "@loft/client/drafts/threadDrafts";
 import { useOtherThread } from "@loft/client/drafts/useThreadDrafts";
 import { BookmarkIcon, BoxesIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { ComponentRef } from "react";
 import { flushSync } from "react-dom";
 
 import { InDraft } from "@loft/client/drafts/InDraft";
@@ -23,33 +25,43 @@ import { namingNow } from "@loft/client/finding/renaming";
 import { useZoneForNew } from "@loft/client/finding/shownZone";
 
 import { bannersOf } from "#/components/banners/drawn.tsx";
+import { TourChip } from "#/components/onboarding/TourChip.tsx";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { Composer } from "#/components/composer/Composer.tsx";
-import type { EditorHandle } from "#/components/editor/Editor.tsx";
 import { SkillCalls } from "#/components/editor/SkillCalls.tsx";
 import { canMention, suggested } from "@loft/client/message/mentionable";
 import { useServerSkills } from "@loft/client/message/useServerSkills";
 import type { StartPlace } from "@loft/client/choosing/environmentChoice";
+import { modelIn } from "@loft/client/models/modelChoice";
 import { EquipmentMenu } from "#/components/equipment/EquipmentMenu.tsx";
 import type { ProjectNaming } from "#/components/home/ProjectStart.tsx";
 import { ProjectStart } from "#/components/home/ProjectStart.tsx";
-import { EquipmentPickers } from "#/components/equipment/pickers.tsx";
+import { PlacePickers } from "#/components/equipment/pickers.tsx";
 import { useMainFolders } from "@loft/client/folders/mainFolders";
 import type { MainFolders } from "@loft/client/folders/mainFolders";
 import { useOpenSettings } from "#/components/frame/SettingsLink.tsx";
-import { Leaving, handOverTo, isSeenLeaving } from "#/components/home/Leaving.tsx";
+import { handOverTo } from "#/components/home/handOverTo.ts";
+import { Leaving, carryAll } from "#/components/home/Leaving.tsx";
 import { ModelPicker } from "#/components/models/ModelPicker.tsx";
 import { NewHead } from "#/components/phone/NewHead.tsx";
 import { useIsPhone } from "@loft/ui/useIsPhone";
 import { sendOff } from "@loft/ui/flight";
 import { cn } from "@loft/ui/utils";
 import type { Sent } from "@loft/client/message/sent";
+import { leftFor } from "@loft/client/drafts/leftFor";
+import { writeOn } from "@loft/client/drafts/writeBack";
+import { OpenThreads } from "@loft/client/thread/OpenThreads";
+import { useService } from "@loft/plugin/host/services";
+import { usePlaceStore } from "@loft/plugin/client/view";
+import { FIELD_ROOM } from "#/components/thread/fieldLook.ts";
 
 const NOTHING_GONE: ReadonlyArray<string> = [];
 
 interface HomeProps {
   /** The draft of the thread, also before there is anything in it. */
   readonly id: string;
-  readonly onStarted: (thread: Thread.Thread) => void;
+  /** Shows the thread, in place of this. Somebody may have gone elsewhere: it calls `onOpen` as it does. */
+  readonly onStarted: (thread: Thread.Thread, onOpen: () => void) => Effect.Effect<void>;
 }
 
 interface NewHomeProps extends HomeProps {
@@ -92,7 +104,7 @@ function NewHome({ id, parentId, isNewProject, onStarted }: NewHomeProps) {
 
 interface BesideProps extends HomeProps {
   readonly project: Project.Project;
-  /** Called once there is something in the draft, and a row for it on every device. */
+  /** Called once there is something in the draft, and a row for it on every device, or somebody speaks into it. */
   readonly onBegun?: (() => void) | undefined;
 }
 
@@ -103,7 +115,7 @@ export const HomeBeside = (props: BesideProps) => (
   </InDraft>
 );
 
-function NewBeside({ id, project, onStarted }: BesideProps) {
+function NewBeside({ id, project, onBegun, onStarted }: BesideProps) {
   const { equip, say, isBusy } = useProjectEquipping(project);
   const folders = useMainFolders(project);
   const isPhone = useIsPhone();
@@ -119,12 +131,13 @@ function NewBeside({ id, project, onStarted }: BesideProps) {
       onEquip={equip}
       folders={folders}
       onSay={say}
-      onStarted={(thread) => {
+      onSpeak={onBegun}
+      onStarted={(thread, onOpen) => {
         // With a second thread it comes to be a project, which has the name of the first one so far.
         if (!isPhone && isSecond) {
           namingNow.setState({ id: project.id, at: thread.id });
         }
-        onStarted(thread);
+        return onStarted(thread, onOpen);
       }}
     />
   );
@@ -151,6 +164,8 @@ interface StartProps extends HomeProps {
   readonly folders: MainFolders;
   /** Brings something in, or sends it away. */
   readonly onSay: (instance: Instance, isHere: boolean) => void;
+  /** Called as somebody begins to speak into it. */
+  readonly onSpeak?: (() => void) | undefined;
 }
 
 const Start = (props: StartProps) => (
@@ -173,9 +188,13 @@ function StartPage({
   onEquip,
   folders,
   onSay,
+  onSpeak,
   onStarted,
 }: StartProps) {
   const { zoneId } = at;
+  // One that is made with the message has what its parent says.
+  const parentId = project?.id ?? at.parentId;
+  const speechAt: SpeechPlace = parentId === null ? { _tag: "Zone", zoneId } : { _tag: "Project", projectId: parentId };
   const thread = useNewThread({ id, place, at, name, gone, onEquip });
   const { settings, offered, choice, equipped, equip, apart, missed, isStarting } = thread;
   const terminals = useShells(project?.id) ?? [];
@@ -186,21 +205,55 @@ function StartPage({
   const leavingMessage = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
-  const composer = useRef<Pick<EditorHandle, "element">>(null);
+  const composer = useRef<ComponentRef<typeof Composer>>(null);
   const isCreating = naming?.create.isPending === true;
   const [leaving, setLeaving] = useState<Sent>();
   const isPhone = useIsPhone();
+  const isLeaving = leaving !== undefined;
+  const isClosed = isStarting || isCreating;
+  const written = { store: usePlaceStore(), name: MESSAGE };
+  const threads = useService(OpenThreads);
+  /** Hands over what is here to the thread. */
+  const leaveFor = (sent: Sent, started: Thread.Thread) => {
+    const hasFocus = field.current?.contains(document.activeElement) === true;
+    carryAll(sent, leavingMessage.current, field.current);
+    leftFor.leave(started.id, { sent, hasFocus, isFromPage: isWithoutTabs });
+  };
+  /** Set while the thread is opened in place of this page: somebody may write until the last moment. */
+  const onGone = useRef<() => void>(undefined);
+  useLayoutEffect(
+    () => () => {
+      onGone.current?.();
+    },
+    [],
+  );
+  const handOver = (sent: Sent, started: Thread.Thread) =>
+    handOverTo(started, {
+      sent,
+      field,
+      isWithoutTabs,
+      threads,
+      onGone,
+      onStarted,
+      leave: () => {
+        leaveFor(sent, started);
+      },
+      writeOn: () => {
+        writeOn(written, started);
+      },
+    });
 
   return (
     <div
       data-start=""
-      className={isPhone ? "flex size-full min-h-0 flex-col" : "m-auto w-full px-(--workspace-gutter) pb-28"}
+      className={isPhone ? "relative flex size-full min-h-0 flex-col" : "m-auto w-full px-(--workspace-gutter) pb-28"}
     >
       {isPhone && isWithoutTabs && <NewHead draft={id} />}
+      {isPhone && isWithoutTabs && <TourChip className="mx-3 mt-2" />}
       {leaving !== undefined && (
         <Leaving sent={leaving} field={field} title={heading} message={leavingMessage} isWithoutTabs={isWithoutTabs} />
       )}
-      <div ref={heading} inert={isStarting || isCreating}>
+      <div ref={heading} inert={isClosed}>
         {naming === undefined ? (
           <h1 className={cn("mb-6 text-center text-2xl font-semibold tracking-tight", isPhone && "sr-only")}>
             {title}
@@ -210,48 +263,64 @@ function StartPage({
         )}
       </div>
       <div
-        ref={field}
-        inert={isStarting || isCreating}
-        className={isPhone ? "flex min-h-0 flex-1 flex-col" : "mx-auto max-w-(--chat-content-max-width)"}
+        ref={(element) => {
+          field.current = element;
+          const unmark = isWithoutTabs ? SPOTS.composer.ref(element) : undefined;
+          return () => {
+            field.current = null;
+            unmark?.();
+          };
+        }}
+        inert={isCreating}
+        className={
+          !isPhone
+            ? "mx-auto max-w-(--chat-content-max-width)"
+            : isLeaving
+              ? cn(FIELD_ROOM, "absolute inset-x-0 bottom-0")
+              : "flex min-h-0 flex-1 flex-col"
+        }
       >
         <Composer
           ref={composer}
-          isPage={isPhone}
+          isPage={isPhone && !isLeaving}
           draft={MESSAGE}
           other={other}
           projectId={project?.id}
           zoneId={zoneId}
           writtenIn={thread.writtenIn}
-          placeholder="Ask, or describe a task"
-          disabled={choice === undefined || isStarting || isCreating}
-          model={<ModelPicker isOfMessage {...offered} value={choice} level={thread.levels} onChange={thread.choose} />}
+          speaksTo={{ key: id, at: speechAt, settings, uses: modelIn(offered, choice?.model), onBegin: onSpeak }}
+          placeholder={isLeaving ? "Add to the running task" : "Ask, or describe a task"}
+          disabled={choice === undefined || isClosed}
+          model={
+            <div className="contents" inert={isClosed}>
+              <ModelPicker isOfMessage {...offered} value={choice} level={thread.levels} onChange={thread.choose} />
+            </div>
+          }
           context={
-            <>
-              <EquipmentPickers
-                value={equipped}
-                {...(isWithoutTabs && naming === undefined
-                  ? { naming: { next: () => composer.current?.element() } }
-                  : {})}
-                zoneId={zoneId}
-                {...(project === undefined ? {} : { projectId: project.id })}
-                folders={folders}
-                onChange={equip}
-              />
+            <div className="contents" inert={isClosed}>
+              {project === undefined && isWithoutTabs && naming === undefined && (
+                <PlacePickers
+                  value={equipped}
+                  naming={{ next: () => composer.current?.element() }}
+                  zoneId={zoneId}
+                  onChange={equip}
+                />
+              )}
               <EquipmentMenu
                 at={at}
+                value={equipped}
+                folders={folders}
                 settings={settings}
                 isBusy={isBusy}
+                onChange={equip}
                 onSay={onSay}
-                onAttach={(environmentId) => {
-                  equip({ ...equipped, environmentIds: [...equipped.environmentIds, environmentId] });
-                }}
               />
               {missed.length > 0 && (
                 <span role="status" className="shrink-0 px-1 text-xs whitespace-nowrap text-warning-foreground">
                   No longer available: {missed.join(", ")}
                 </span>
               )}
-            </>
+            </div>
           }
           banners={[
             ...(offered.models.length === 0
@@ -300,17 +369,10 @@ function StartPage({
               .send(message, {
                 left,
                 onLeave: (sent) => {
-                  if (isSeenLeaving()) {
-                    sendOff(sent.id, lifted);
-                    setLeaving(sent);
-                  }
+                  sendOff(sent.id, lifted);
+                  setLeaving(sent);
                 },
-                handOver: (sent, started) =>
-                  Effect.suspend(() => handOverTo(sent, leavingMessage.current, field.current)).pipe(
-                    Effect.map(() => {
-                      onStarted(started);
-                    }),
-                  ),
+                handOver,
               })
               .pipe(
                 onFailed(() => {

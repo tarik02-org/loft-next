@@ -9,7 +9,7 @@ import type { Model } from "@loft/domain/Model";
 import { ANY_MODEL, modelNamed, restrictionInWords, whichInWords } from "@loft/domain/Restriction";
 import { limitInWords, settingsInWords } from "#/models/settingsWords.ts";
 import { repositoryOf } from "@loft/domain/Repository";
-import { NO_APPROVER, NO_IMAGES } from "@loft/domain/Settings";
+import { NO_APPROVER, NOTHING } from "@loft/domain/Settings";
 import type { Unanswered } from "@loft/domain/Settings";
 import type { MachineSettings } from "@loft/domain/Retention";
 import { chosenIn } from "@loft/domain/Profile";
@@ -60,6 +60,8 @@ const TITLES = {
   subagentModel: "Model for subagents",
   smallModel: "Default model for tasks",
   imageModel: "What makes images",
+  speechModel: "What writes down speech",
+  speechInstructions: "Dictation instructions",
   handover: "Handoff",
   settleAfterDays: "Settle after, days",
   settleWhenDone: "Settle when the work is done",
@@ -196,7 +198,8 @@ export function describeFact(
         value: modelName(fact.value, { models, profiles }),
       };
     case "imageModel":
-      return { title: TITLES.imageModel, value: fact.value === NO_IMAGES ? "Nothing" : fact.value };
+    case "speechModel":
+      return { title: TITLES[fact.setting], value: fact.value === NOTHING ? "Nothing" : fact.value };
     case "commits":
       return { title: OF_COMMITS[fact.name], value: fact.value === NOT_SIGNED ? "Nothing" : fact.value };
     case "settleDoneAfterHours":
@@ -216,6 +219,7 @@ export function describeFact(
     case "approverInstructions":
     case "speed":
     case "effort":
+    case "speechInstructions":
     case "settleAfterDays":
     case "eventWakesPerMinute":
     case "eventWakesPerHour":

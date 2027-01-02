@@ -17,6 +17,17 @@ None is required. For a server, you mostly set `LOFT_ORIGIN`, and sometimes `LOF
 | `LOFT_LOCAL_ENVIRONMENT` | `false`             | Lets agents work [on the server itself](sandboxes.md#agents-on-the-server-itself). It is on for Loft on your own computer                             |
 | `LOFT_KEY_IS_LOST`       | `false`             | For one start, if [`secrets.key` is lost](backup.md#restore)                                                                                          |
 
+## PostgreSQL behind a pooler
+
+Loft connects with `jit = off` and `random_page_cost = 1.1`, which fit its many small questions. A pooler such as PgBouncer may refuse connections that bring settings. Loft then connects without them, says so in its log, and is slower. Set them for its user in PostgreSQL instead, here `loft`:
+
+```sql
+ALTER ROLE loft SET jit = off;
+ALTER ROLE loft SET random_page_cost = 1.1;
+```
+
+The pooler has to keep a session per connection (`pool_mode = session`).
+
 ## Several servers
 
 Each server accepts HTTP requests and runs threads. They use the same PostgreSQL database, not the same data directory. Without `LOFT_CLUSTER_PORT` Loft runs as before, including on the built-in database.
@@ -28,7 +39,11 @@ Each server accepts HTTP requests and runs threads. They use the same PostgreSQL
 
 The servers share what you set up, plugins and the [keys of your hosts](#host-keys). They don't share Bitwarden yet: a vault opens only at the server that you added or unlocked it at. A link of `reset-password` works only at the server whose data folder the command used: if Loft says that it isn't valid, try it again.
 
-Do not mix clustered and ordinary servers. Loft doesn't update or restart itself here, and takes no build of an agent. Stop all nodes before upgrading or switching back to one ordinary server. Allow time for connections to reopen and [leases to expire](../internals/overview.md#thread-ownership). A model response interrupted by a crash may need **Continue**.
+Do not mix clustered and ordinary servers. Loft doesn't update or restart itself here, and takes no build of an agent. Stop all nodes before upgrading or switching back to one ordinary server. Allow time for connections to reopen and [leases to expire](../internals/overview.md#thread-ownership). If a server crashes, another one takes its threads over, and [asks for an interrupted answer once more](install.md#stop-it).
+
+### Without the database
+
+If a server can't reach the database, `/api/health` answers `503`, so have the proxy ask for it every few seconds. After five seconds the server looks whether another one is ready at `LOFT_ORIGIN`. If so, it leads its open pages there, and they keep what they show. If none is ready, the pages stay where they are. What you send meanwhile waits for up to half a minute, and is there once.
 
 ### Host keys
 

@@ -39,3 +39,9 @@ export const bySecond = (milliseconds: number): string => {
   const seconds = Math.floor(milliseconds / 1000);
   return seconds < 60 ? `${seconds}s` : exactly(seconds * 1000);
 };
+
+/** Of a recording, in seconds: `0:07`, `12:40`. */
+export const clock = (seconds: number): string => {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+};

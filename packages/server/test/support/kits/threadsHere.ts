@@ -46,6 +46,8 @@ import { ThreadInbox, pending } from "../../../src/history/ThreadInbox.ts";
 import { ThreadServerStoreTest } from "../../../src/mcp/ThreadServerStoreTest.ts";
 import type { Mark } from "../../../src/history/Mark.ts";
 import { MarkStore } from "../../../src/history/MarkStore.ts";
+import type { SpokenStore } from "../../../src/history/SpokenStore.ts";
+import { SpokenStoreTest } from "../../../src/history/SpokenStoreTest.ts";
 import { ThreadInboxTest } from "../../../src/history/ThreadInboxTest.ts";
 import { scriptName, ThreadRows, ThreadRowsTest } from "../../../src/history/ThreadRowsTest.ts";
 import { ThreadStore } from "../../../src/history/ThreadStore.ts";
@@ -72,7 +74,7 @@ import { ThreadWakes } from "../../../src/threads/ThreadWakes.ts";
 import { Waiting } from "../../../src/threads/Waiting.ts";
 import { PLAIN } from "../plainThread.ts";
 
-type Stores = HappeningStore | SqlClient.SqlClient | ThreadInbox | ThreadStore;
+type Stores = HappeningStore | SqlClient.SqlClient | SpokenStore | ThreadInbox | ThreadStore;
 
 /** What was asked, in one word where nobody wrote it. */
 const wordOf = (message: Thread.MessageItem) =>
@@ -370,9 +372,13 @@ export const makeThreadsOver = (stores: Context.Context<Stores>, project: Effect
   };
 };
 
-const Memory = Layer.mergeAll(ThreadStoreTest, ThreadInboxTest, HappeningStoreTest, WithoutDatabase).pipe(
-  Layer.provideMerge(ThreadRowsTest),
-);
+const Memory = Layer.mergeAll(
+  ThreadStoreTest,
+  ThreadInboxTest,
+  SpokenStoreTest,
+  HappeningStoreTest,
+  WithoutDatabase,
+).pipe(Layer.provideMerge(ThreadRowsTest));
 
 /** The same in memory. */
 export const makeThreadsHere = Effect.gen(function* () {

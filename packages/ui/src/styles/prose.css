@@ -376,6 +376,11 @@
   background-color: var(--found-now);
 }
 
+/* As what is selected. */
+[data-has-held] [data-find-marks] ::highlight(loft-held) {
+  background-color: var(--selection);
+}
+
 /* All of it is one text, of lines of the same height: `RunningText.tsx`. */
 .running-text {
   :where(ul, ol, li) {

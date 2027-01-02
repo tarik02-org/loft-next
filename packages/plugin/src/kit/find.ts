@@ -1,13 +1,14 @@
-import { useView } from "@loft/plugin/client/view";
+import type { FindBarProps } from "@loft/ui/FindBar";
 import { onResize } from "@loft/ui/onResize";
+import { useIsLong } from "@loft/ui/useIsLong";
 import * as SearchWords from "@loft/utils/SearchWords";
 import * as Schema from "effect/Schema";
 import { useContext, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { useCommands } from "@loft/client/commands/offers";
-import type { FindBarProps } from "@loft/ui/FindBar";
-import { focusPanel, PanelContext } from "#/dock/panel.ts";
+import { useOffers } from "../client/Command.ts";
+import { useView } from "../client/view.tsx";
+import { TabHereContext } from "../host/clientContexts.ts";
 
 // What a tab with a find bar needs, whatever it looks through: first `useLooking`, which says what is looked for, and
 // then, with what was found, `useFindBar`. `useRedrawing` keeps the marks over what is on the page.
@@ -76,24 +77,31 @@ interface Found<One> {
   /** Where that is, as `whereNow` says it. */
   readonly at: number | undefined;
   readonly error?: string | undefined;
+  /** What is on its way: an answer about other words than `phrase`, or more of what is looked through or gone to. */
+  readonly waitsFor?: "answer" | "more" | undefined;
+  /** What could not be looked through, in words. */
+  readonly lacks?: string | undefined;
   /** The one after the current one, or before it. */
   readonly beside: (by: 1 | -1) => One | undefined;
   /** Nothing where there is nothing to look through. */
   readonly start: (() => void) | undefined;
   /** Before it is closed by hand. */
   readonly onClose?: () => void;
-  /** Whether the commands are for this also where there are no tabs. */
-  readonly isAlone?: boolean;
 }
 
 /** The bar and its commands, for what `useLooking` says. Nothing while it is not open. */
 export function useFindBar<One>(
   looking: ReturnType<typeof useLooking<One>>,
-  { label, phrase, total, number, at, error, beside, start, onClose, isAlone = false }: Found<One>,
+  { label, phrase, total, number, at, error, waitsFor, lacks, beside, start, onClose }: Found<One>,
 ): FindBarProps | undefined {
-  const panel = useContext(PanelContext);
+  const tab = useContext(TabHereContext);
+  const isWaiting = waitsFor !== undefined;
+  const isSearching = useIsLong(isWaiting) && isWaiting;
   const step = (by: 1 | -1) => {
-    looking.choose(phrase, beside(by));
+    // The first of the new ones is shown as they come, and nobody has seen that yet.
+    if (waitsFor !== "answer") {
+      looking.choose(phrase, beside(by));
+    }
   };
   const stepBy = (by: 1 | -1) =>
     total === undefined || total === 0
@@ -101,10 +109,10 @@ export function useFindBar<One>(
       : () => {
           step(by);
         };
-  useCommands(
+  useOffers(
     { "thread.find": start, "thread.findNext": stepBy(1), "thread.findPrevious": stepBy(-1) },
     // In any other tab, the browser's own search is of more use.
-    { when: () => (panel === undefined ? isAlone : panel.dock.api.activePanel?.id === panel.api.id) },
+    { when: () => tab?.isActive() ?? true },
   );
   return looking.isOpen && start !== undefined
     ? {
@@ -112,20 +120,33 @@ export function useFindBar<One>(
         words: looking.words,
         asked: looking.asked,
         count: total === undefined ? undefined : { current: number === undefined ? 0 : number + 1, total },
+        isSearching,
+        lacks,
         error,
         onChange: (next) => {
           looking.write(next, at);
         },
-        onStep: step,
+        onStep: isSearching && waitsFor === "answer" ? undefined : step,
         onClose: () => {
           onClose?.();
           looking.end();
-          if (!looking.giveFocusBack() && panel !== undefined) {
-            focusPanel(panel.api);
+          if (!looking.giveFocusBack()) {
+            tab?.focus();
           }
         },
       }
     : undefined;
+}
+
+/** For a page that has a field of its own to search it: the key of the find bar goes there. Answers what does so. */
+export function useFindField(field: RefObject<HTMLInputElement | null>): () => void {
+  const tab = useContext(TabHereContext);
+  const start = () => {
+    field.current?.focus();
+    field.current?.select();
+  };
+  useOffers({ "thread.find": start }, { when: () => tab?.isActive() ?? true });
+  return start;
 }
 
 interface RedrawingOptions {

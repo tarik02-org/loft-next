@@ -35,6 +35,7 @@ import { picturesThere } from "../client/changedPictures.ts";
 import { carriedChanges } from "../client/changesShown.ts";
 import { ChangesPane } from "@loft/plugin/kit/ChangesPane";
 import { useCheckoutChanges } from "../client/checkoutChanges.ts";
+import { wantedCheckout } from "../client/wantedCheckout.ts";
 
 const SCOPES: Readonly<Record<Since, string>> = { branch: "Changes", commit: "Uncommitted" };
 /** With a library that is not small. */
@@ -68,6 +69,21 @@ export function ChangesTab({ projectId, shown }: ChangesTabProps) {
   useEffect(() => {
     choose(wanted, checkouts.data);
   }, [wanted, checkouts.data]);
+
+  const pressed = useWanted(wantedCheckout, projectId);
+  const lead = useEffectEvent((to: NonNullable<typeof pressed>) => {
+    setChosen(to.id);
+    if (to.since !== undefined) {
+      setSince(to.since);
+    }
+    wantedCheckout.done(projectId, to);
+  });
+  useEffect(() => {
+    if (pressed !== undefined) {
+      lead(pressed);
+    }
+  }, [pressed]);
+
   return (
     <div className="flex h-full min-w-0 flex-col bg-background">
       {current === undefined && checkouts.isPending ? (
@@ -207,8 +223,9 @@ function Shown({ projectId, checkout, since, shown, onSince, pickers }: ShownPro
   const entries = environment === undefined ? [] : placeEntries({ environment, path: checkout.path });
   const isPhone = useIsPhone();
   const { wanted: wantedLines } = useLines();
-  const { changes, error, loaded, errors, added, removed, isReading, readAgain, isPlaced, load, readWhole, onMissing } =
-    useCheckoutChanges({ checkout, since, shown, loadReader, wantedLines, onSince });
+  const shownChanges = useCheckoutChanges({ checkout, since, shown, loadReader, wantedLines, onSince });
+  const { changes, error, loaded, errors, added, removed, isReading, isPlaced } = shownChanges;
+  const { readAgain, load, setIsSearched, readWhole, onMissing } = shownChanges;
   return (
     <ChangesPane
       of={{ _tag: "Repository", id: checkout.id, since }}
@@ -245,6 +262,7 @@ function Shown({ projectId, checkout, since, shown, onSince, pickers }: ShownPro
       }
       canHideSpaces
       onNear={load}
+      onLook={setIsSearched}
       readWhole={readWhole}
       onOpen={(path) => {
         const id = fileId(projectId, { place: { _tag: "Repository", repositoryId: checkout.id }, path });

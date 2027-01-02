@@ -44,9 +44,11 @@ export function useCheckoutChanges({
   const { folded: foldedByHand, scroll } = useChangesPlace();
   const folded = useFolding(foldedByHand, files);
   const [near, setNear] = useState<ReadonlySet<string>>(new Set());
+  const [isSearched, setIsSearched] = useState(false);
   const [first] = useState(scroll.read);
   const start = first === undefined ? undefined : fileToShow(first, files);
-  const patches = usePatches(checkout.id, wanted, filesRead(files, { near, folded, start }), shown, loadReader);
+  const read = filesRead(files, { near, folded, start, isSearched });
+  const patches = usePatches(checkout.id, wanted, read, shown, loadReader);
   const { loaded } = patches;
   const readWhole = useReadWholePatch(checkout.id, wanted, files, loadReader);
   const load = (path: string) => {
@@ -74,6 +76,7 @@ export function useCheckoutChanges({
     /** Whether the view can be drawn, at the place where it was. */
     isPlaced,
     load,
+    setIsSearched,
     readWhole,
     onMissing: () => {
       const lines = wantedLines.get(LINES);

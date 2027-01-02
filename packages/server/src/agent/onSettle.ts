@@ -23,7 +23,7 @@ export const onSettle = Effect.fn("onSettle")(function* (stop: (id: ThreadId, ca
     const settled =
       threadId === undefined
         ? sql`SELECT id FROM threads WHERE project_id IN (
-          SELECT id FROM projects WHERE settled AND id = ANY(${uuids(projectIds)}::text[]::uuid[])
+          SELECT id FROM projects WHERE settled AND id = ANY(${uuids(projectIds)}::uuid[])
         )`
         : sql`WITH RECURSIVE family AS (
           SELECT id FROM threads WHERE id = ${uuid(threadId)} AND closed_at IS NOT NULL

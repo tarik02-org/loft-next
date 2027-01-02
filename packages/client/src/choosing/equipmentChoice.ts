@@ -70,9 +70,8 @@ export const detailOf = ({ instance: { kindName }, standing }: Placed): string =
 };
 
 interface EquipmentChoiceOptions {
-  /** Where it is brought in: a project, or what will be one. With `ofThread`, as that thread has it. */
+  /** Where it is brought in: a project, or what will be one. For a thread, as that has it. */
   readonly at: Written;
-  readonly ofThread: OfThread | undefined;
   readonly settings: Settings.Resolved;
   /** Whether the commands mean this one. */
   readonly isCurrent: () => boolean;
@@ -85,20 +84,10 @@ interface EquipmentChoiceOptions {
 }
 
 /** What is there to work with, and all that a person can bring in or send away. */
-export function useEquipmentChoice({
-  at,
-  ofThread,
-  settings,
-  isCurrent,
-  onOpen,
-  onSay,
-  onAttach,
-}: EquipmentChoiceOptions) {
+export function useEquipmentChoice({ at, settings, isCurrent, onOpen, onSay, onAttach }: EquipmentChoiceOptions) {
   const lists = useEquipmentLists();
   const known = placed(lists, at, settings);
   const all = known.filter(({ instance: { ref } }) => kindOf(ref) !== ENV);
-  const here = all.filter(({ standing }) => standing === "here");
-  const brought = here.filter((one) => groupOf(one, ofThread) !== "On");
   const toggle = ({ instance, standing }: Placed) => {
     onSay(instance, standing !== "here");
   };
@@ -147,10 +136,8 @@ export function useEquipmentChoice({
   );
   return {
     all,
-    /** The names of what was brought in. */
-    names: brought.map(({ instance }) => shortName(instance)).join(", "),
-    /** How many more are on from the start. */
-    others: here.length - brought.length,
+    /** The names of what agents have here. */
+    here: all.flatMap(({ standing, instance }) => (standing === "here" ? [shortName(instance)] : [])),
     toggle,
   };
 }

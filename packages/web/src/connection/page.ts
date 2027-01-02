@@ -7,6 +7,7 @@ import { onLeaving } from "#/connection/leaving.ts";
 import { keptHere } from "#/connection/keptHere.ts";
 import { forgetSent, resumable, sendFile } from "#/connection/sending.ts";
 import { lookForNewer } from "#/connection/upgrade.ts";
+import { voice } from "#/connection/voice.ts";
 import { host } from "#/host/here.ts";
 
 /** This page, for all that needs none. */
@@ -41,6 +42,7 @@ export const makePage = (): Place => ({
   sendFile,
   resumable,
   passkeys,
+  voice,
   onSignedOut: Effect.andThen(
     Effect.sync(() => {
       forgetSent();

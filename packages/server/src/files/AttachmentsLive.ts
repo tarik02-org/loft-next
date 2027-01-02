@@ -246,6 +246,8 @@ export const makeAttachments = Effect.fn("makeAttachments")(function* () {
     );
   });
 
+  const forgetUnsent = Effect.fn("Attachments.forgetUnsent")((id: Attachment.AttachmentId) => ask(store.removeOne(id)));
+
   const tidy = Effect.gen(function* () {
     yield* ask(store.removeUnsent(UNSENT_LASTS));
     yield* ask(uploads.removeLeft(UNSENT_LASTS));
@@ -272,6 +274,7 @@ export const makeAttachments = Effect.fn("makeAttachments")(function* () {
     share,
     removeAll,
     claim,
+    forgetUnsent,
     tidy,
   });
 });

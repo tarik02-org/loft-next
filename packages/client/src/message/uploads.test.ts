@@ -8,6 +8,7 @@ import { expect, it } from "@effect/vitest";
 
 import type { PickedFile } from "#/connection/place.ts";
 import { UploadFailed } from "#/connection/uploading.ts";
+import { changeMessage, messageNow, NOTHING } from "#/message/messageDraft.ts";
 import { makeUploads } from "#/message/uploads.ts";
 
 const MB = 1024 * 1024;
@@ -40,6 +41,7 @@ const makeSending = () => {
   return {
     going,
     uploads,
+    store,
     stateOf,
     add: (...files: ReadonlyArray<PickedFile>) => {
       uploads.add({ store, name: "draft" }, files);
@@ -72,5 +74,24 @@ it.live("sends one again that failed, and never one that is too large", () =>
     }
     expect(stateOf("a")).toEqual({ _tag: "Uploading" });
     yield* ends("a", "Done");
+  }),
+);
+
+it.live("has one that is on its way come into the draft that it was moved to", () =>
+  Effect.gen(function* () {
+    const { uploads, store, add, ends } = makeSending();
+    const [from, to] = [
+      { store, name: "draft" },
+      { store, name: "thread" },
+    ];
+    changeMessage(from, (current) => ({ ...current, document: { type: "doc", content: [] } }));
+    add({ name: "a", size: 1 });
+    const written = messageNow(from);
+    uploads.move(from, to);
+    changeMessage(to, () => written);
+    changeMessage(from, () => NOTHING);
+    yield* ends("a", "Done");
+    expect(messageNow(to)).toMatchObject({ files: [{ name: "a" }] });
+    expect(messageNow(from)).toEqual(NOTHING);
   }),
 );

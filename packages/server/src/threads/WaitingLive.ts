@@ -214,7 +214,7 @@ export const makeWaitingQueries = Effect.fn("makeWaitingQueries")(function* () {
     FROM threads o WHERE o.id IN (${which}) ORDER BY o.created_at, o.id
   `;
 
-  const these = (ids: ReadonlyArray<ThreadId>) => sql`SELECT unnest(${uuids(ids)}::text[]::uuid[])`;
+  const these = (ids: ReadonlyArray<ThreadId>) => sql`SELECT unnest(${uuids(ids)}::uuid[])`;
 
   /** Most threads rest for good. Those that do not, and whoever is to have an answer of one of these. */
   const goingOn = (also: ReadonlyArray<ThreadId>) => sql`
@@ -258,11 +258,11 @@ export const makeWaitingQueries = Effect.fn("makeWaitingQueries")(function* () {
     const threads =
       wantedThreads.length === 0
         ? []
-        : yield* asThreads(sql`SELECT id::text, title FROM threads WHERE id = ANY(${wantedThreads}::text[]::uuid[])`);
+        : yield* asThreads(sql`SELECT id::text, title FROM threads WHERE id = ANY(${wantedThreads}::uuid[])`);
     const projects =
       wantedProjects.length === 0
         ? []
-        : yield* asProjects(sql`SELECT id::text, name FROM projects WHERE id = ANY(${wantedProjects}::text[]::uuid[])`);
+        : yield* asProjects(sql`SELECT id::text, name FROM projects WHERE id = ANY(${wantedProjects}::uuid[])`);
     const named: Named = {
       threads: new Map(threads.map(({ id, title }) => [id, title])),
       projects: new Map(projects.map(({ id, name }) => [id, name])),
@@ -336,7 +336,7 @@ export const makeWaiting = (store: WaitingQueries) => {
   const allInWaiting = Effect.map(
     Effect.suspend(() => known()),
     (all) => new Map([...waitsAmong(all)].filter(([, waits]) => waits.length > 0)),
-  );
+  ).pipe(Effect.withSpan("Waiting.all"));
 
   const register = Effect.fn("Waiting.register")((plugin: PluginId, waits: WaitingFor) =>
     Effect.asVoid(

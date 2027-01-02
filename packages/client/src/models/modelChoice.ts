@@ -62,6 +62,10 @@ const isOffered = ({ models, profiles }: Offered, chosen: Chosen | undefined): b
     ? models.some(({ id }) => id === chosen)
     : chosen !== undefined && profiles.some(({ id }) => id === chosen.profile);
 
+/** The model that is asked by what somebody chose; nothing while nobody has, or once its profile is gone. */
+export const modelIn = ({ profiles }: Pick<Offered, "profiles">, chosen: Chosen | undefined): ModelId | undefined =>
+  typeof chosen === "string" ? chosen : profiles.find(({ id }) => id === chosen?.profile)?.model;
+
 /** What a thread has. One whose profile was deleted has its model. */
 export const choiceOf = ({
   model,

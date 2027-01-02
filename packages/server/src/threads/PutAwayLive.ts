@@ -48,7 +48,7 @@ export const makePutAway = Effect.fn("makePutAway")(function* () {
     return yield* asSaid(sql`
       WITH RECURSIVE inside (top, id) AS (
         SELECT p.id, p.id FROM projects p
-        WHERE p.id = ANY(${uuids(ids)}::text[]::uuid[]) AND p.settled AND p.deleted_at IS NULL
+        WHERE p.id = ANY(${uuids(ids)}::uuid[]) AND p.settled AND p.deleted_at IS NULL
           AND coalesce(p.snoozed_until <= ${time}, true)
         UNION ALL
         SELECT i.top, c.id FROM inside i JOIN projects c ON c.parent_id = i.id
@@ -88,7 +88,7 @@ export const makePutAway = Effect.fn("makePutAway")(function* () {
     }
     const resting = yield* sql`
       SELECT t.id::text, t.project_id::text AS "projectId", t.closed_at IS NOT NULL AS "isClosed" FROM threads t
-      WHERE t.id = ANY(${uuids(ids)}::text[]::uuid[]) AND t.state <> 'running'
+      WHERE t.id = ANY(${uuids(ids)}::uuid[]) AND t.state <> 'running'
     `.pipe(asResting, ask);
     const open = new Set(resting.flatMap(({ projectId, isClosed }) => (isClosed ? [] : [projectId])));
     const done = yield* settled([...open]);

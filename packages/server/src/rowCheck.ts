@@ -19,6 +19,7 @@ import { makeToldFolderStore } from "./folders/ToldFolderStoreLive.ts";
 import { makeBranchStore } from "./history/BranchStoreLive.ts";
 import { makeItemStore } from "./history/ItemStoreLive.ts";
 import { makeSessionStore } from "./history/SessionStoreLive.ts";
+import { makeSpokenStore } from "./history/SpokenStoreLive.ts";
 import { makeThreadInbox } from "./history/ThreadInboxLive.ts";
 import { makeThreadStore } from "./history/ThreadStoreLive.ts";
 import { makeTurnStore } from "./history/TurnStoreLive.ts";
@@ -63,6 +64,7 @@ const STORES: Readonly<Record<string, Effect.Effect<unknown, unknown, SqlClient.
   session_parts: storedContextParts,
   settings_presets: Effect.flatMap(Effect.provide(makeCatalog(), InstanceNamesLive), ({ presets }) => presets),
   skills: Effect.flatMap(makeSkillStore(), ({ all }) => all),
+  spoken_messages: Effect.flatMap(makeSpokenStore(), ({ all }) => all),
   stored_files: storedFileRows,
   subscriptions: Effect.flatMap(makeSubscriptionStore(), ({ all }) => all),
   uploads: Effect.flatMap(makeUploadStore(), ({ all }) => all),

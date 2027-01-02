@@ -14,7 +14,7 @@ import type { Upload } from "#/message/uploads.ts";
 
 export const NOTHING: MessageDraft = { document: null, files: [] };
 
-const isNothing = ({
+export const isNothing = ({
   document,
   files,
   coming = [],

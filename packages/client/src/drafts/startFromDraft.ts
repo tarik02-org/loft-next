@@ -5,7 +5,7 @@ import type { Reason } from "@loft/utils/Reason";
 import * as Effect from "effect/Effect";
 
 import { asOne } from "#/connection/asOne.ts";
-import { setStarting } from "#/drafts/starting.ts";
+import { setStarting, startedHere } from "#/drafts/starting.ts";
 import { THREAD } from "#/drafts/threadDrafts.ts";
 import { whileUnstarted } from "#/drafts/unstarted.ts";
 import type { MessageDraft } from "#/message/drafts.ts";
@@ -41,6 +41,7 @@ export const startFromDraft = (store: ListedStore, id: string, { left, wanted, s
       );
     });
     setStarting(id, { title, isStarted: true });
+    startedHere.setState({ last: { draft: id, threadId: thread.id } });
     sentHere.put(thread.id, sent);
     yield* Effect.ensuring(
       handOver(sent, thread),

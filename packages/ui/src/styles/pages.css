@@ -21,7 +21,19 @@
   view-transition-name: toasts;
 }
 
-::view-transition-old(toasts) {
+:root[data-turns] .spotlight {
+  view-transition-name: spotlight;
+}
+
+/* The words of a spotlight in the corner lie over the end of what is scrolled, which can be scrolled out from under them. */
+:root[data-in-corner] [data-keeps-scroll]::after {
+  content: "";
+  display: block;
+  height: 14rem;
+}
+
+::view-transition-old(toasts),
+::view-transition-old(spotlight) {
   display: none;
 }
 

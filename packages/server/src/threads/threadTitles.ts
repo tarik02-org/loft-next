@@ -9,7 +9,13 @@ export const shortened = (title: string): string =>
 
 /** What a thread is called by its first message. */
 export const titleOf = (
-  { text, captures, lineComments, folders }: Pick<Thread.SendMessage, "text" | "captures" | "lineComments" | "folders">,
+  {
+    text,
+    captures,
+    lineComments,
+    folders,
+    recording,
+  }: Pick<Thread.SendMessage, "text" | "captures" | "lineComments" | "folders" | "recording">,
   files: ReadonlyArray<Attachment.Attachment>,
 ) => {
   const said = [Mention.withPlainMentions(text), ...(lineComments ?? []).map(({ comment }) => comment)];
@@ -20,7 +26,11 @@ export const titleOf = (
     .replace(/(?<sign>\*\*|~~|`)(?<words>\S(?:.*?\S)?)\k<sign>/g, "$<words>");
   const title =
     line === ""
-      ? (captures?.[0]?.title ?? files[0]?.name ?? lineComments?.[0]?.path ?? folders?.[0]?.path ?? "New thread")
+      ? (captures?.[0]?.title ??
+        files.find(({ id }) => id !== recording?.attachmentId)?.name ??
+        lineComments?.[0]?.path ??
+        folders?.[0]?.path ??
+        (recording === undefined ? "New thread" : "Voice message"))
       : line;
   return shortened(title);
 };

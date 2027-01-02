@@ -1,6 +1,7 @@
 import type { Mention } from "@loft/domain/Mention";
 import type { Capture } from "@loft/plugin/client/Capture";
 import type { DraftLineComment, LineComments } from "@loft/plugin/client/lineComments";
+import { makeWanted } from "@loft/plugin/client/wanted";
 import * as Effect from "effect/Effect";
 import { createStore } from "zustand";
 
@@ -115,4 +116,7 @@ export function makeComposers(onNextFrame: Place["onNextFrame"]) {
     }),
   };
 }
+/** By the key of a quote: the person says something of it next, in the field that it comes to. */
+export const wantedComment = makeWanted<string, object>();
+
 export const composers = makeComposers((then) => Effect.runSync(here).onNextFrame(then));

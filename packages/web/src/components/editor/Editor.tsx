@@ -11,7 +11,7 @@ import { Placeholder } from "@tiptap/extensions";
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import type { Node as ProseNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, Selection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
@@ -77,6 +77,10 @@ export interface EditorHandle {
   readonly markdown: () => string;
   readonly show: (document: Document | undefined) => void;
   readonly insertQuote: (text: string) => void;
+  /** Where the caret is, with a space to the words beside it. It takes no focus. */
+  readonly insertText: (text: string) => void;
+  /** All that is written before the caret. */
+  readonly before: () => string;
   /** Where the caret is, or at a point of the screen if there is text: beside a word, and not within it. */
   readonly insertMentions: (
     mentions: ReadonlyArray<Mention>,
@@ -200,6 +204,10 @@ const apart = (field: TiptapEditor) =>
     closeHistory(tr);
     return true;
   });
+
+/** What stands beside a place in its line, with a sign for each mention. */
+const besideIn = (line: ProseNode, from: number, to: number): string =>
+  line.textBetween(from, to, "", ({ type }) => (type.name === MENTION ? "@" : " "));
 
 /** Speaks of files and captures between two places. Code has no mentions, so those are behind it. */
 function speakOf(field: TiptapEditor, mentions: ReadonlyArray<Mention>, from: number, to: number): void {
@@ -721,6 +729,25 @@ export function Editor({
       },
       takeHint: () => {
         writeHint(editor);
+      },
+      insertText: (text) => {
+        const { schema, selection, tr } = editor.state;
+        if (selection instanceof NodeSelection) {
+          // A file would go with its mention, which somebody has only pressed.
+          tr.setSelection(Selection.near(selection.$to, -1));
+        }
+        const { $from, $to } = tr.selection;
+        const isBehindWord = /[^\s([{«“„]$/.test(besideIn($from.parent, 0, $from.parentOffset));
+        const isBeforeWord = /^[^\s.,;:!?)\]}»”]/.test(besideIn($to.parent, $to.parentOffset, $to.parent.content.size));
+        const lines = linesOf(`${isBehindWord ? " " : ""}${text}${isBeforeWord ? " " : ""}`, () => false).map((line) =>
+          schema.nodeFromJSON(line),
+        );
+        // Its first and last lines join the ones it is put in.
+        editor.view.dispatch(tr.replaceSelection(new Slice(Fragment.from(lines), 1, 1)).scrollIntoView());
+      },
+      before: () => {
+        const { doc, selection } = editor.state;
+        return doc.textBetween(0, selection.from, "\n", " ");
       },
       insertQuote: (text) => {
         const quote = [{ type: "blockquote", content: linesOf(text.trim()) }, { type: "paragraph" }];

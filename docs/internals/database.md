@@ -17,7 +17,8 @@ A small service may keep its few statements itself. Nobody writes to the tables 
 **Reading**
 
 - Rows are read by a schema: ``sql`…`.pipe(rows(StoredProvider))``. `sql<Row>` only claims what a row is, and lint refuses it.
-- Compare IDs as they are: `id = ${uuid(id)}`. With `id::text = …`, PostgreSQL finds no index and reads the whole table.
+- Compare IDs as they are: `id = ${uuid(id)}`. With `id::text = …`, PostgreSQL finds no index and reads the whole table. Several are `id = ANY(${uuids(ids)}::uuid[])`. With `::text[]::uuid[]`, it casts all of them again for each row, and lint refuses it.
+- What a thread shows runs through its branches: `makeLines`. For only the last row, use `lastOf`, which reads from the end. `visible` with `LIMIT 1` reads the whole thread.
 - The schema of a row has no limits of size or number. A limit that is lowered later must not lock a person out of their own data.
 - A list that work depends on, such as a queue, uses `makeFitting`. It leaves out a row that can't be read and logs its ID, so one bad row doesn't stop everything. Never take a row that was left out for one that doesn't exist.
 
@@ -36,7 +37,11 @@ A small service may keep its few statements itself. Nobody writes to the tables 
 - What only one server at a time holds, such as a thread or a socket, goes by the time of the database: `databaseNow`. Other servers look whether it is still held, and the clocks of two machines may differ. Set and compare such a column with nothing else. The tables of what is to be told by notifications do the same, as triggers write them.
 - Programs outside hear of ended turns a second late, so that they miss none. The clocks of two servers may therefore not differ by more than that.
 
+**Plans.** Connections to PostgreSQL turn `jit` off and set `random_page_cost` to 1.1 (`postgresOptions`). With its defaults, PostgreSQL compiles statements that take less time than that, and reads all of `items` for one thread. Look at a new statement over a large table with `EXPLAIN (ANALYZE, BUFFERS)`, with both settings and also with `plan_cache_mode = force_generic_plan`: after a few runs a statement usually keeps one plan for all parameters.
+
 **Many plugins, one trip.** Every message asks each plugin what it has. `together` joins their questions into one statement, and `Moment` answers the same question once per message. Whether something is _allowed_ is never answered from there. `turnCost.test.ts` counts the statements of a plain message.
+
+**Many rows, one question.** Who asks what settings say of each of many sandboxes or projects takes `Projects.settingsOfMany`, which reads projects, zones and defaults once and works out the rest in memory. It is had anew each time, and decides nothing about access. `machineStatements.test.ts` holds the list of sandboxes and their keeper to it.
 
 ## Migrations
 

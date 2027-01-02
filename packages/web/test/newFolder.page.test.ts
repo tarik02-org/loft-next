@@ -118,7 +118,7 @@ const says = (words: string) => oneHere("[role=dialog]")?.textContent.includes(w
 /** Types it into the field for a folder of the thread's environment. */
 async function looksFor(name: string, text: string) {
   await app.open(name);
-  await app.press(`Environments: host-${name}`);
+  await app.press(`Equipment: host-${name}`);
   await app.press(`Choose a folder on host-${name}`);
   await app.fill("Folder", text);
   return oneHere("[role=dialog] input");

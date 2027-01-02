@@ -133,6 +133,21 @@ If the model you chose can't be used in a place, no image is made there. Loft do
 
 For now this works with OpenAI, and with gateways and services that make images in the same way. If Loft doesn't recognize a model, say under **Makes** in its settings that it makes images.
 
+## What writes down speech
+
+When you [speak instead of typing](threads.md#speak-instead-of-typing), a model writes it down. Choose it in **Settings → General** under **What writes down speech**, for everywhere, a zone or a project:
+
+- **Models that hear**, such as GPT-6.3 Astra, know names from what is around them and leave out hesitations. They take a few seconds.
+- **Services for transcripts**, such as `gpt-transcribe`, are faster and write down every word.
+
+If you choose none, Loft only takes a model from the thread's own provider, so no other company hears you. If that one has none, the microphone leads you to the choice. Without any model that can, there is no microphone.
+
+Under **Dictation instructions**, say in your own words what comes up and how you want it written, such as `Loft, kubectl, Grafana. Write numbers as digits.` Models that hear follow all of it. For services, it is only a hint how words are spelled.
+
+Loft also passes on the names of the project, the thread, its branches and repositories, and the end of your draft.
+
+If your provider doesn't list a model that it has, add it by its name in **Settings → Models**.
+
 ## What is left
 
 If you're signed in to Claude Code, the page **Usage** shows how much of your plan's limits is used, and when each one resets. Loft hears that as agents work, and asks when you open the page. For that it starts Claude Code on its server for a moment. No model is asked anything.

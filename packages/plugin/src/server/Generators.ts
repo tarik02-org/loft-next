@@ -1,5 +1,6 @@
 import type { ImageType } from "@loft/domain/Attachment";
 import type { Protocol } from "@loft/domain/Provider";
+import type { RecordingType } from "@loft/domain/speech";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -37,6 +38,25 @@ export interface MadeImage {
   readonly used?: { readonly input: number; readonly output: number };
 }
 
+export interface WantedTranscript {
+  readonly provider: Omit<ModelProvider, "models">;
+  readonly model: ProvidedModel;
+  readonly recording: { readonly mimeType: RecordingType; readonly bytes: Uint8Array };
+  /** Names and words that may come up, the likeliest first. They are to be spelled so, and not to be put in. */
+  readonly names: ReadonlyArray<string>;
+  /** What the person wants of it in their own words, which a service that only writes down can't follow; empty if nothing. */
+  readonly instructions: string;
+  /** What was written before it, to go by; empty if nothing was. */
+  readonly before: string;
+}
+
+export interface MadeTranscript {
+  /** Empty where nothing was said. */
+  readonly text: string;
+  /** In tokens, where the provider says it. */
+  readonly used?: { readonly input: number; readonly output: number };
+}
+
 /** Why nothing was made, for an agent and a person. */
 export class NotMade extends Schema.TaggedError<NotMade>()("NotMade", { detail: Schema.String }) {
   override get message(): string {
@@ -55,8 +75,19 @@ export interface ImageGenerator {
   readonly make: (wanted: WantedImage) => Effect.Effect<MadeImage, NotMade>;
 }
 
+export interface TranscriptGenerator {
+  readonly makes: "transcript";
+  /**
+   * The ways to speak to models that it knows. It is asked for all that hear and are spoken to in one of these, and for
+   * those that do nothing else, whose way is one of their own.
+   */
+  readonly protocols: ReadonlyArray<Protocol>;
+  /** Asks once, as with images. */
+  readonly make: (wanted: WantedTranscript) => Effect.Effect<MadeTranscript, NotMade>;
+}
+
 /** Another kind of thing that a model makes is a member here, with its own `makes`. */
-export type Generator = ImageGenerator;
+export type Generator = ImageGenerator | TranscriptGenerator;
 
 /**
  * Has models of providers make something else than an answer. Which providers there are, their keys, and who may use what

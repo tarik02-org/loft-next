@@ -38,6 +38,8 @@ interface SlashOptions extends Pick<ReturnType<typeof useMessageDraft>, "change"
 }
 
 export interface SlashHere extends SlashCommands {
+  /** Whether a message is a command, also one that can't be done now. */
+  readonly isCommand: (message: string) => boolean;
   /** Does the command that a message is, which is no word for the agent. Answers whether it was one. */
   readonly isDone: (message: string) => boolean;
 }
@@ -103,6 +105,7 @@ export function useSlashCommands({
     run: (command) => {
       run({ command, text: "" });
     },
+    isCommand: (message) => slashCall(message, commands) !== undefined,
     isDone: (message) => {
       const call = slashCall(message, commands);
       if (call !== undefined) {
