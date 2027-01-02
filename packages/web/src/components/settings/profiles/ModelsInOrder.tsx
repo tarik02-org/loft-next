@@ -42,29 +42,31 @@ export function ModelsInOrder({ models, chosen, onChange }: ModelsInOrderProps) 
           })}
         </ol>
       )}
-      <PickerField
-        label="Models"
-        isLabeled={false}
-        shown="Add model"
-        isAsking={false}
-        isOpen={available.length > 0}
-        isUsual={false}
-      >
-        {(done) => (
-          <Available
-            label="models"
-            placeholder="Search models…"
-            targets={available.map(({ id, name, provider }) => ({ value: id, name, detail: provider }))}
-            onAdd={(value) =>
-              done(() => {
-                if (typeof value === "string") {
-                  onChange([...chosen, value]);
-                }
-              })
-            }
-          />
-        )}
-      </PickerField>
+      <div className="flex">
+        <PickerField
+          label="Models"
+          isLabeled={false}
+          shown="Add model"
+          isAsking={false}
+          isOpen={available.length > 0}
+          isUsual={false}
+        >
+          {(done) => (
+            <Available
+              label="models"
+              placeholder="Search models…"
+              targets={available.map(({ id, name, provider }) => ({ value: id, name, detail: provider }))}
+              onAdd={(value) =>
+                done(() => {
+                  if (typeof value === "string") {
+                    onChange([...chosen, value]);
+                  }
+                })
+              }
+            />
+          )}
+        </PickerField>
+      </div>
     </FieldGroup>
   );
 }

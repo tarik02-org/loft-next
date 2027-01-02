@@ -102,22 +102,24 @@ function useSpeechRows({ offers: { models, orders }, chosen, order }: SpeechChoi
 function SpeechList({ speech, onPick }: SpeechListProps) {
   const { query, setQuery, rows } = useSpeechRows(speech);
   return (
-    // As wide as the other list, or what is pressed would go from under the pointer.
-    <div className="flex h-100 min-h-0 w-167 max-w-(--available-width) flex-col bg-muted/40">
-      <SearchList items={rows.map(({ key }) => key)} words={query} onWords={setQuery}>
-        <ModelSearch isFocused />
-        <SearchRows aria-label="Models that write down speech" className="min-h-0 flex-1 overflow-y-auto p-1">
-          {rows.map(({ key, value, name, about, mark, isChosen }) => (
-            <SearchRow key={key} value={key} aria-selected={isChosen} className={ROW} onClick={() => onPick(value)}>
-              {mark}
-              <span className="min-w-0 truncate">{name}</span>
-              {isChosen && <CheckIcon aria-hidden className="size-3.5 shrink-0" />}
-              <span className="ms-auto min-w-0 truncate text-xs text-faint-foreground">{about}</span>
-            </SearchRow>
-          ))}
-          {rows.length === 0 && <SearchLine>No results</SearchLine>}
-        </SearchRows>
-      </SearchList>
+    <div className="flex h-100 max-h-(--available-height) max-w-(--available-width) overflow-hidden">
+      {/* As wide as the other list, or what is pressed would go from under the pointer. */}
+      <div className="flex w-167 min-w-0 flex-col bg-muted/40">
+        <SearchList items={rows.map(({ key }) => key)} words={query} onWords={setQuery}>
+          <ModelSearch isFocused />
+          <SearchRows aria-label="Models that write down speech" className="min-h-0 flex-1 overflow-y-auto p-1">
+            {rows.map(({ key, value, name, about, mark, isChosen }) => (
+              <SearchRow key={key} value={key} aria-selected={isChosen} className={ROW} onClick={() => onPick(value)}>
+                {mark}
+                <span className="min-w-0 truncate">{name}</span>
+                {isChosen && <CheckIcon aria-hidden className="size-3.5 shrink-0" />}
+                <span className="ms-auto min-w-0 truncate text-xs text-faint-foreground">{about}</span>
+              </SearchRow>
+            ))}
+            {rows.length === 0 && <SearchLine>No results</SearchLine>}
+          </SearchRows>
+        </SearchList>
+      </div>
     </div>
   );
 }
