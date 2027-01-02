@@ -26,6 +26,12 @@ export function useCheckouts(projectId: ProjectId, shown = true) {
   });
 }
 
+/** How much is changed there, in numbers. */
+export function linesOf({ files }: Changes) {
+  const sum = (side: "added" | "removed") => files.reduce((total, file) => total + (file[side] ?? 0), 0);
+  return { files: files.length, added: sum("added"), removed: sum("removed") };
+}
+
 /** Git is asked in the environment, so only while somebody looks. */
 const changesQuery = (
   { client }: Coding,

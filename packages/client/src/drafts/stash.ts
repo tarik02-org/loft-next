@@ -1,8 +1,6 @@
 import type { Credential } from "@loft/domain/Credential";
 import { isAttached, renderMention, replaceMentions } from "@loft/domain/Mention";
 import type { Project } from "@loft/domain/Project";
-import { parseFragmentId } from "@loft/domain/Reference";
-import type { Thread } from "@loft/domain/Thread";
 import { ZoneId } from "@loft/domain/Zone";
 import type { Zone } from "@loft/domain/Zone";
 import { isIn } from "@loft/domain/Zones";
@@ -33,7 +31,6 @@ export type Stashed = typeof Stashed.Type;
 interface ZonesOfThings {
   readonly zones: ReadonlyArray<Pick<Zone, "id">>;
   readonly projects: ReadonlyArray<Pick<Project, "id" | "zoneId">>;
-  readonly threads: ReadonlyArray<Pick<Thread, "id" | "projectId">>;
   readonly credentials: ReadonlyArray<Pick<Credential, "ref" | "zones" | "projectId">>;
 }
 
@@ -58,22 +55,15 @@ interface Parted {
 }
 
 /**
- * What of a message may go into a zone. Its words, files and folders are the person's, and
- * go anywhere. What is of something in another zone does not: what it cites, lines and pages that it has, and secrets of
- * the keychain. `from` is where the message was written, for what does not say itself where it is from.
+ * What of a message may go into a zone. Its words, files and folders are the person's, and go anywhere, as does what it
+ * cites, which the person hands on. What is of something in another zone does not: lines and pages that it has, and
+ * secrets of the keychain. `from` is where the message was written, which these do not say themselves.
  */
 export function partedFor(message: MessageDraft, from: ZoneId, to: ZoneId, known: ZonesOfThings): Parted {
-  const { captures = [], citations = [], lineComments = [], secrets = [], ...own } = message;
+  const { captures = [], lineComments = [], secrets = [], ...own } = message;
   if (known.zones.length < 2) {
     return { goes: message, stays: undefined };
   }
-  const zoneOfCited = (id: string): ZoneId => {
-    const place = parseFragmentId(id);
-    const thread = known.threads.find((one) => one.id === place?.threadId);
-    const project = known.projects.find((one) => one.id === thread?.projectId);
-    return project?.zoneId ?? from;
-  };
-  const cited = Map.groupBy(citations, ({ id }) => zoneOfCited(id) === to);
   const given = Map.groupBy(secrets, (secret) => {
     const credential = secret._tag === "Stored" ? known.credentials.find(({ ref }) => ref === secret.ref) : undefined;
     const home = known.projects.find(({ id }) => id === credential?.projectId);
@@ -82,7 +72,6 @@ export function partedFor(message: MessageDraft, from: ZoneId, to: ZoneId, known
   const isFromHere = from === to;
   const left = {
     captures: isFromHere ? [] : captures,
-    citations: cited.get(false) ?? [],
     lineComments: isFromHere ? [] : lineComments,
     secrets: given.get(false) ?? [],
   };
@@ -95,7 +84,7 @@ export function partedFor(message: MessageDraft, from: ZoneId, to: ZoneId, known
       stay.size === 0 ? own : { ...own, document: renamedIn(own.document, (id) => (stay.has(id) ? undefined : id)) },
       {
         captures: isFromHere ? captures : [],
-        citations: (cited.get(true) ?? []).map((one) =>
+        citations: (own.citations ?? []).map((one) =>
           Object.assign({}, one, { comment: withoutNamed(one.comment, [...stay]) }),
         ),
         lineComments: isFromHere ? lineComments : [],

@@ -304,7 +304,7 @@ export const makeRequestStore = Effect.fn("makeRequestStore")(function* () {
         SELECT o.ask->'action' AS action, o.ask->>'about' AS about, o.answer,
           ${millisOf(sql, "o.answered_at")} AS "answeredAt"
         FROM requests o
-        WHERE o.thread_id = ANY(${uuids(ids)}::text[]::uuid[]) AND o.answered_at >= ${timeOf(since)}
+        WHERE o.thread_id = ANY(${uuids(ids)}::uuid[]) AND o.answered_at >= ${timeOf(since)}
           AND o.ask->>'_tag' = 'Approval' AND o.answer->>'_tag' = 'Approved'
           AND NOT o.answer ?| ARRAY['access', 'approver', 'longer']
         ORDER BY o.answered_at DESC LIMIT ${most}

@@ -1,5 +1,4 @@
-import { EnvironmentPicker } from "#/components/equipment/EnvironmentPicker.tsx";
-import type { EnvironmentPickerProps } from "#/components/equipment/EnvironmentPicker.tsx";
+import type { ControlOfEnvironments } from "#/components/equipment/EquipmentControl.tsx";
 import { ProjectPicker } from "#/components/projects/ProjectPicker.tsx";
 import type { NamingHere } from "#/components/projects/ProjectPicker.tsx";
 import { withUsual } from "@loft/client/choosing/environmentChoice";
@@ -10,23 +9,13 @@ import { useShownZone } from "@loft/client/finding/shownZone";
 import { ZonePicker } from "#/components/zones/ZonePicker.tsx";
 import { onlyIn } from "@loft/domain/Zones";
 
-interface EquipmentPickersProps extends EnvironmentPickerProps {
-  /** Before there is a project: how a new one gets a name. */
-  readonly naming?: Pick<NamingHere, "next"> | undefined;
+interface PlacePickersProps extends Pick<ControlOfEnvironments, "value" | "zoneId" | "onChange"> {
+  /** How a new project gets a name. In the project heading that has a field of its own. */
+  readonly naming?: Pick<NamingHere, "next">;
 }
 
-/** The zone of a new project, what it is inside of, and the environments that threads work with, with the folder of each. */
-export function EquipmentPickers(props: EquipmentPickersProps) {
-  return (
-    <>
-      {props.projectId === undefined && props.naming !== undefined && <PlacePickers {...props} />}
-      <EnvironmentPicker {...props} />
-    </>
-  );
-}
-
-/** In the project heading the name has a field of its own. */
-export function PlacePickers(props: Pick<EquipmentPickersProps, "value" | "naming" | "zoneId" | "onChange">) {
+/** The zone of a new project, and what it is inside of. */
+export function PlacePickers(props: PlacePickersProps) {
   const lists = useEquipmentLists();
   const shown = useShownZone();
   const known = useProjectsToPick();

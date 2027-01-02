@@ -18,13 +18,13 @@ Loft puts a small helper program there, in `~/.local/share/pi/tools` on Linux. N
 
 ## Use one in a thread
 
-Choose environments and folders under the message. You can add one to a running thread as well, and agents can ask you for one. **Add to project** makes it available to all threads of the project.
+Choose environments and folders under the message, in the same menu as [the rest that agents can use](equipment.md#add-something-to-a-thread). You can add one to a running thread as well, and agents can ask you for one. **Add to project** makes it available to all threads of the project.
 
 ## Sandboxes
 
 A **template** says what a sandbox is made from: an image, processors, memory, a setup script, and the folders to keep. Create templates on the page Environments. They need [a server that runs sandboxes](../server/sandboxes.md).
 
-You can create a sandbox from a thread: press a template in the list of environments below the message. Agents can create one, too: [by themselves on the level Standard](permissions.md#levels), on **Ask first** and **Colleague** after asking you. How many can be awake together [is set for each server](../server/sandboxes.md#how-many-are-awake). Loft looks after it:
+You can create a sandbox from a thread: press a template under **New environment** in that menu. Agents can create one, too: [by themselves on the level Standard](permissions.md#levels), on **Ask first** and **Colleague** after asking you. How many can be awake together [is set for each server](../server/sandboxes.md#how-many-are-awake). Loft looks after it:
 
 | It is        | When                                              | What is left                              |
 | ------------ | ------------------------------------------------- | ----------------------------------------- |

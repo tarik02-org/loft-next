@@ -204,6 +204,17 @@ export function selectedTexts(root: Element, range = selectedRange()): ReadonlyA
 /** The names of `::highlight()` in the styles. */
 const NAMES = { all: "loft-find", current: "loft-find-current" } as const;
 
+/** The words that somebody has selected and does something with, while a field elsewhere has the selection of the page. */
+const HELD = "loft-held";
+export const showHeld = (words: Range | undefined): void => {
+  if (words === undefined) {
+    CSS.highlights.delete(HELD);
+  } else {
+    CSS.highlights.set(HELD, new Highlight(words));
+  }
+  document.documentElement.toggleAttribute("data-has-held", words !== undefined);
+};
+
 const highlightOf = (name: string): Highlight => {
   const known = CSS.highlights.get(name) ?? new Highlight();
   CSS.highlights.set(name, known);

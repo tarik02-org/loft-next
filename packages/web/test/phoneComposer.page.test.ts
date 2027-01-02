@@ -57,6 +57,7 @@ beforeAll(async () => {
           path: "/work/chart",
           environmentId: EnvironmentId.make("nimbus"),
           environment: "nimbus",
+          isMain: true,
         },
       ],
       changes: () => ({ branch: "main", base: null, ahead: 0, behind: 0, files: [], isCut: false }),
@@ -88,15 +89,15 @@ it("has nothing in its row but the plus, the model and the button to send", asyn
 
 it("has what the thread works with behind the plus, each a step to go back from", async () => {
   await app.touch("Attach");
-  await app.until("the rows", () => names(document.querySelector("[role=dialog]")).includes("Environments: nimbus"));
+  await app.until("the rows", () => names(document.querySelector("[role=dialog]")).includes("Equipment: nimbus"));
   expect(names(document.querySelector("[role=dialog]")).slice(0, 4)).toEqual([
     "Files…",
     "Credential…",
     "Move to stash",
     "Stash…",
   ]);
-  await app.touch("Environments: nimbus");
-  await app.until("the environments", () => sheets().includes("Environments"));
+  await app.touch("Equipment: nimbus");
+  await app.until("what agents can use", () => sheets().includes("Equipment"));
   window.history.back();
   await app.until("the first sheet alone", () => sheets().join() === "Attach");
   // What is chosen now is at the end of its row.

@@ -19,7 +19,7 @@ import { schemaOnce } from "./schemaOnce.ts";
 import { sdkInItsPlace } from "./sdkInItsPlace.ts";
 import { servicesByName } from "./servicesByName.ts";
 import { sharedIntervals } from "./sharedIntervals.ts";
-import { typedRows, wholeIds } from "./statements.ts";
+import { castOnce, typedRows, wholeIds } from "./statements.ts";
 import { statusesByMatch } from "./statusesByMatch.ts";
 import { suppressionSaysWhy } from "./suppressionSaysWhy.ts";
 import { testsAreEffects } from "./testsAreEffects.ts";
@@ -33,6 +33,7 @@ export default definePlugin({
   meta: { name: "loft" },
   rules: {
     "addresses-by-url-path": addressesByUrlPath,
+    "cast-once": castOnce,
     "client-draws-nothing": clientDrawsNothing,
     "contract-keeps-nothing": contractKeepsNothing,
     "errors-by-name": errorsByName,

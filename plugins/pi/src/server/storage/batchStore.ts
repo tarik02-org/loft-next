@@ -35,7 +35,7 @@ export const makeBatchStore = (sql: SqlClient.SqlClient, session: string) => {
   /** Rows as one value, however many there are: a statement takes only so many. */
   const given = (values: ReadonlyArray<unknown>) => sql`json_to_recordset(${encodeRecord(values)}::text::json)`;
   const entryParts = entryPartsOf(sql);
-  const idsOf = (ids: ReadonlyArray<number>) => sql`${ids.map(String)}::text[]::bigint[]`;
+  const idsOf = (ids: ReadonlyArray<number>) => sql`${ids.map(String)}::bigint[]`;
 
   /** Nobody else commits to the session from then on, until the transaction ends. */
   const stateBefore = (batch: Batch): Effect.Effect<StateBefore, SqlError.SqlError> =>

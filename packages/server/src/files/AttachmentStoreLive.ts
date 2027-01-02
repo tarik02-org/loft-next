@@ -85,7 +85,7 @@ export const makeAttachmentStore = Effect.fn("makeAttachmentStore")(function* ()
     Effect.map(attachments(sql`a.id = ${uuid(id)}`), ([attachment]) => attachment),
   );
   const some = Effect.fn("AttachmentStore.some")((ids: ReadonlyArray<AttachmentId>) =>
-    attachments(sql`a.id = ANY(${uuids(ids)}::text[]::uuid[])`),
+    attachments(sql`a.id = ANY(${uuids(ids)}::uuid[])`),
   );
   const ofProject = Effect.fn("AttachmentStore.ofProject")((id: ProjectId) => attachments(isIn(id)));
 

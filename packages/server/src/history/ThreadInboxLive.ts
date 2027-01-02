@@ -285,7 +285,7 @@ export const makeThreadInbox = Effect.fn("makeThreadInbox")(function* () {
   const part = Effect.fn("ThreadInbox.part")(function* (messageIds: ReadonlyArray<string>) {
     yield* sql`
       UPDATE thread_inbox SET held = false, throttled = true
-      WHERE id = ANY(${uuids(messageIds)}::text[]::uuid[]) AND delivered_at IS NULL AND held
+      WHERE id = ANY(${uuids(messageIds)}::uuid[]) AND delivered_at IS NULL AND held
     `;
   });
 
@@ -295,13 +295,13 @@ export const makeThreadInbox = Effect.fn("makeThreadInbox")(function* () {
       yield* sql`
         UPDATE thread_inbox SET throttled = false, with_id = CASE WHEN id IS DISTINCT FROM ${uuid(first)} THEN ${first}::uuid END,
           woke_at = CASE WHEN id = ${uuid(first)} THEN ${timeOf(at)} END
-        WHERE id = ANY(${uuids(messageIds)}::text[]::uuid[])
+        WHERE id = ANY(${uuids(messageIds)}::uuid[])
       `;
     }
   });
 
   const attachNotes = Effect.fn("ThreadInbox.attachNotes")(function* (messageId: string, notes: ReadonlyArray<string>) {
-    yield* sql`UPDATE thread_inbox SET with_id = ${uuid(messageId)} WHERE id = ANY(${uuids(notes)}::text[]::uuid[])`;
+    yield* sql`UPDATE thread_inbox SET with_id = ${uuid(messageId)} WHERE id = ANY(${uuids(notes)}::uuid[])`;
   });
 
   const toldWith = Effect.fn("ThreadInbox.toldWith")((messageId: string) =>
@@ -431,7 +431,7 @@ export const makeThreadInbox = Effect.fn("makeThreadInbox")(function* () {
     if (asker !== null && added.length > 0) {
       yield* sql`
         UPDATE thread_inbox SET asked_by = NULL
-        WHERE thread_id = ${id} AND asked_by = ${asker} AND NOT id = ANY(${uuids(idsOf(added))}::text[]::uuid[])
+        WHERE thread_id = ${id} AND asked_by = ${asker} AND NOT id = ANY(${uuids(idsOf(added))}::uuid[])
       `;
     }
     return added.length > 0;
@@ -462,12 +462,12 @@ export const makeThreadInbox = Effect.fn("makeThreadInbox")(function* () {
     sql`
       -- Held alone would be a stop by the person, after which nothing wakes the thread.
       UPDATE thread_inbox SET held = true, throttled = true
-      WHERE id = ANY(${uuids(messageIds)}::text[]::uuid[]) AND NOT (held AND throttled) RETURNING id::text
+      WHERE id = ANY(${uuids(messageIds)}::uuid[]) AND NOT (held AND throttled) RETURNING id::text
     `.pipe(asIds, Effect.map(idsOf)),
   );
 
   const letGo = Effect.fn("ThreadInbox.letGo")(function* (messageIds: ReadonlyArray<string>) {
-    yield* sql`UPDATE thread_inbox SET held = false, throttled = false WHERE id = ANY(${uuids(messageIds)}::text[]::uuid[])`;
+    yield* sql`UPDATE thread_inbox SET held = false, throttled = false WHERE id = ANY(${uuids(messageIds)}::uuid[])`;
   });
 
   const putLast = Effect.fn("ThreadInbox.putLast")(function* (messageIds: ReadonlyArray<string>) {

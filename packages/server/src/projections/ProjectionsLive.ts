@@ -69,7 +69,7 @@ export const makeProjections = Effect.fn("makeProjections")(function* () {
       LEFT JOIN projection_cursors c ON c.branch_id = b.id AND c.plugin = ${plugin} AND c.name = ${name}
       CROSS JOIN LATERAL (SELECT max(position) AS last FROM items i WHERE i.branch_id = b.id) l
       WHERE l.last > coalesce(c.position, 0)
-        AND ${among === "all" ? sql`true` : sql`b.thread_id = ANY(${uuids(among)}::text[]::uuid[])`}
+        AND ${among === "all" ? sql`true` : sql`b.thread_id = ANY(${uuids(among)}::uuid[])`}
       ORDER BY b.created_at, b.id LIMIT ${MOST_BRANCHES}
     `.pipe(asBranches, query);
     const places = yield* sql`

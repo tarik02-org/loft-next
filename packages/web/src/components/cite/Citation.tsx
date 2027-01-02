@@ -6,6 +6,7 @@ import { mentionsIn } from "@loft/domain/Mention";
 import type { Mention } from "@loft/domain/Mention";
 import { parseFragmentId } from "@loft/domain/Reference";
 import type { Fragment } from "@loft/domain/Reference";
+import type { ZoneId } from "@loft/domain/Zone";
 import { WithMentions } from "@loft/ui/MentionLink";
 import { AloneContext } from "@loft/ui/MentionChip";
 import { FewLines } from "@loft/ui/LineCommentField";
@@ -26,6 +27,7 @@ import type { Quotation, Said, SaidBy } from "@loft/client/thread/quotations";
 import { Files } from "#/components/timeline/Files.tsx";
 import { CITED } from "@loft/ui/flight";
 import { showReference } from "@loft/client/thread/showReference";
+import { useZoneLeft } from "@loft/client/thread/useZoneLeft";
 
 /** A tip is to be read, not to be scrolled. */
 const LONGEST_TIP = 700;
@@ -264,6 +266,12 @@ export function CitationBlock({ place, children }: { readonly place: CitedPlace;
   ));
 }
 
+/** That words go where their zone does not reach, if they do. */
+function LeavesZone({ place, to }: { readonly place: CitedPlace; readonly to: ZoneId }) {
+  const left = useZoneLeft(place.id, to);
+  return left !== undefined && <p className="text-xs text-warning-foreground">{left}</p>;
+}
+
 /** Leads to lines of changes, or to a file in them, where there are tabs that show them. */
 export const ShowLinesContext = createContext<(lines: Commented) => void>(() => undefined);
 
@@ -317,12 +325,19 @@ interface WithComment {
 export const citedBlocks = <Words extends CitedPlace & WithComment, Lines extends Commented & WithComment>(
   citations: ReadonlyArray<Words>,
   lineComments: ReadonlyArray<Lines>,
+  /** Of one that is being written, the zone that it goes to. */
+  zoneId?: ZoneId,
 ) => [
   ...citations.map((of) => ({
     of,
     label: of.label,
     comment: of.comment,
-    draw: (said: ReactNode) => <CitationBlock place={of}>{said}</CitationBlock>,
+    draw: (said: ReactNode) => (
+      <CitationBlock place={of}>
+        {zoneId !== undefined && <LeavesZone place={of} to={zoneId} />}
+        {said}
+      </CitationBlock>
+    ),
   })),
   ...lineComments.map((of) => ({
     of,

@@ -36,6 +36,16 @@ export function alongOf(handed: Omit<HandedOn, "lines"> | undefined): { readonly
 /** What somebody with limits is told of the items of each thread. Without it, all of them are as they are. */
 export type ToldOf = (threadId: ThreadId) => Telling;
 
+/** Where a person's message goes. */
+export interface QuotedFor {
+  /** None for a thread that it begins. */
+  readonly threadId?: ThreadId | undefined;
+  /** That of the message in whose place it is, which has what it quoted already. */
+  readonly position?: number | undefined;
+  /** What the message has itself. */
+  readonly captures?: ReadonlyArray<Capture> | undefined;
+}
+
 /**
  * Hands on what was said in threads. Whoever does it for an agent has looked whether that may read them, and says what it
  * is told there: a message in reach may quote what is not, with files of that.
@@ -49,6 +59,14 @@ export class Forwards extends Context.Service<
      * linked to are read for it, so this is nothing for a transaction.
      */
     readonly gather: (places: ReadonlyArray<string>, told?: ToldOf) => Effect.Effect<HandedOn, NotFound | Rejected>;
+    /**
+     * What a person quotes of other threads below their message, with the message as it quotes that. What is said of a
+     * place is said of the first of its parts. Refused where one is gone.
+     */
+    readonly quoted: (
+      text: string,
+      at: QuotedFor,
+    ) => Effect.Effect<{ readonly text: string; readonly handed?: HandedOn }, Rejected>;
     /** What `gather` would answer, with the files that are there. Nothing is copied. */
     readonly look: (places: ReadonlyArray<string>, told?: ToldOf) => Effect.Effect<HandedOn, NotFound>;
     /** The same once more for another message, without files that cannot be read now, whose names are in `missing`. */
