@@ -40,6 +40,8 @@ catalog:
   # what a style sheet names, and what a page does: both are put into it
   "@csstools/css-tokenizer": ^4.0.3
   parse5: ^8.1.1
+  # the arguments of a call while the model writes them
+  partial-json: ^0.1.7
   # it draws diagrams of Mermaid, without a page
   pele: ^1.13.0
   "@distilled.cloud/confluence": ^1.0.0-rc.25

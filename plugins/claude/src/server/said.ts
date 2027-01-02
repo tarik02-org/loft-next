@@ -121,10 +121,20 @@ const Streamed = Schema.Struct({
   type: Schema.Literal("stream_event"),
   event: Schema.Union([
     Schema.Struct({ type: Schema.Literal("message_start"), message: Schema.Struct({ usage: Counted }) }),
-    Schema.Struct({ type: Schema.Literal("content_block_start") }),
+    Schema.Struct({
+      type: Schema.Literal("content_block_start"),
+      content_block: Schema.Union([
+        Schema.Struct({ type: Schema.Literal("tool_use"), id: Schema.String, name: Schema.String }),
+        otherThan(["tool_use"]),
+      ]),
+    }),
     Schema.Struct({
       type: Schema.Literal("content_block_delta"),
-      delta: Schema.Struct({ text: Schema.optionalKey(Schema.String), thinking: Schema.optionalKey(Schema.String) }),
+      delta: Schema.Struct({
+        text: Schema.optionalKey(Schema.String),
+        thinking: Schema.optionalKey(Schema.String),
+        partial_json: Schema.optionalKey(Schema.String),
+      }),
     }),
     Schema.Struct({
       type: Schema.Literal("message_delta"),

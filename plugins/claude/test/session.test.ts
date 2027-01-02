@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer";
 import { call, until } from "@loft/engine/testing/kit";
 import { PIXEL } from "@loft/domain/testing/pixel";
 import { ModelId } from "@loft/domain/Model";
+import { FINISH_TOOL } from "@loft/domain/OwnTool";
 import { stays, waitFor, waitUntil } from "@loft/domain/testing/waiting";
 import { EngineFailed } from "@loft/engine/Engine";
 import type { EngineEvent } from "@loft/engine/Engine";
@@ -312,6 +313,37 @@ describe.skipIf(!hasProgram)("a stop", () => {
         { _tag: "Item", content: { text: expect.stringMatching(/^You said: a word/), stopped: true } },
         { _tag: "Ended", state: "stopped" },
       ]);
+    }),
+  );
+
+  it.live("shows what the agent says with a call while it is still written", () =>
+    Effect.gen(function* () {
+      const answer = "The tide is high. ".repeat(30);
+      const partials = yield* run(
+        Effect.gen(function* () {
+          const kept = makeKept();
+          const finish = Tool.make({
+            name: FINISH_TOOL,
+            description: "Ends",
+            input: Schema.Struct({ answer: Schema.String }),
+            run: () => Effect.succeed("The answer is given."),
+          });
+          const { submit } = yield* talk(yield* engineOf(), kept, { tools: [finish] });
+          const goesOn = yield* (yield* Api).halt;
+          const answers = () =>
+            kept.lives.flatMap(({ partial }) =>
+              (partial?.toolCalls ?? []).map(({ arguments: given }) => given["answer"]),
+            );
+          yield* submit(call(FINISH_TOOL, { answer }));
+          yield* until("the beginning of the answer", () => answers().some((one) => typeof one === "string"));
+          const seen = answers();
+          yield* goesOn;
+          yield* until("the end", () => kept.once().some(({ _tag }) => _tag === "Ended"));
+          return seen;
+        }),
+      );
+      expect(answer.startsWith(String(partials.at(-1)))).toBe(true);
+      expect(partials.at(-1)).not.toBe(answer);
     }),
   );
 

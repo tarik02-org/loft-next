@@ -270,11 +270,11 @@ export const makeStandIn = Effect.fnUntraced(function* ({
       const id = `toolu_${globalThis.crypto.randomUUID().replaceAll("-", "")}`;
       return [
         { type: "content_block_start", index, content_block: { type: "tool_use", id, name: givenAs(name), input: {} } },
-        {
+        ...(JsonText.of(input).match(/[^]{1,64}/g) ?? []).map((piece): Event => ({
           type: "content_block_delta",
           index,
-          delta: { type: "input_json_delta", partial_json: JsonText.of(input) },
-        },
+          delta: { type: "input_json_delta", partial_json: piece },
+        })),
         { type: "content_block_stop", index },
       ];
     });
@@ -291,12 +291,16 @@ export const makeStandIn = Effect.fnUntraced(function* ({
     ]);
     const opened: Event = { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } };
     const closed: Event = { type: "content_block_stop", index: 0 };
-    const half = words.length === 0 ? Math.floor(called.length / 2) : 0;
-    const calling = Stream.fromIterable(called.slice(0, half).flat()).pipe(
+    const sent = called.flat();
+    // Between two calls, or in the middle of the only one.
+    const before =
+      called.length === 1 ? Math.floor(sent.length / 2) : called.slice(0, Math.floor(called.length / 2)).flat().length;
+    const half = words.length === 0 ? before : 0;
+    const calling = Stream.fromIterable(sent.slice(0, half)).pipe(
       Stream.concat(
         halt === undefined || half === 0 ? Stream.empty : Stream.drain(Stream.fromEffect(Deferred.await(halt))),
       ),
-      Stream.concat(Stream.fromIterable(called.slice(half).flat())),
+      Stream.concat(Stream.fromIterable(sent.slice(half))),
     );
     const events =
       words.length === 0

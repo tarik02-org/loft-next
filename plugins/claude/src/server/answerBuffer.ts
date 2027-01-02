@@ -1,8 +1,12 @@
 import { CallId } from "@loft/domain/CallId";
+import { SPOKEN_ARGUMENTS } from "@loft/domain/OwnTool";
 import type * as Thread from "@loft/domain/Thread";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { parse } from "partial-json";
 
 import { ownName } from "./isolation.ts";
-import type { Assistant } from "./said.ts";
+import type { Assistant, Streamed } from "./said.ts";
 
 /** In the order in which the model wrote them. */
 type Block = Exclude<Assistant["message"]["content"][number], { readonly type: "tool_use" }>;
@@ -20,10 +24,36 @@ interface Finished {
   readonly content: Thread.AssistantItem;
 }
 
-const NOTHING = { text: "", thinking: "" };
+type Begun = Extract<Streamed["event"], { readonly type: "content_block_start" }>["content_block"];
 
-/** With these calls the agent speaks itself, and a note before one would say the same once more. */
-const SPEAKS: ReadonlySet<string> = new Set(["say", "finish"]);
+interface Coming {
+  readonly text: string;
+  readonly thinking: string;
+  /** Of a call with which the agent speaks: what it says there is read while it is written, as any other words. */
+  readonly call?: Pick<Thread.ToolCall, "callId" | "name">;
+  /** The arguments of that call, as JSON without its end. */
+  readonly input: string;
+}
+const NOTHING: Coming = { text: "", thinking: "", input: "" };
+
+/** What a piece adds to it. */
+interface Growth {
+  readonly text?: string | undefined;
+  readonly thinking?: string | undefined;
+  readonly input?: string | undefined;
+}
+
+const decodeArguments = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json));
+/** What is there of them by now. The API checks nothing of what it sends in pieces, so it may be no JSON at all. */
+const argumentsIn = Option.liftThrowable((input: string): unknown => parse(input));
+const callIn = ({ call, input }: Coming): ReadonlyArray<Thread.ToolCall> =>
+  call === undefined
+    ? []
+    : argumentsIn(input).pipe(
+        Option.flatMap(decodeArguments),
+        Option.map((given) => ({ ...call, arguments: given })),
+        Option.toArray,
+      );
 
 /**
  * What the agent says and what it thinks in the blocks before its next calls.
@@ -38,7 +68,7 @@ const wordsIn = (blocks: ReadonlyArray<Block>, [next]: ReadonlyArray<Thread.Tool
   const text = blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
   const thoughts = blocks.flatMap((block) => (block.type === "thinking" ? [block.thinking] : []));
   const lastTwo = blocks.slice(-2).filter(({ type }) => type === "thinking");
-  const hasNote = lastTwo.length === 2 && next !== undefined && !SPEAKS.has(next.name);
+  const hasNote = lastTwo.length === 2 && next !== undefined && !SPOKEN_ARGUMENTS.has(next.name);
   const note = hasNote ? (thoughts.pop() ?? "") : "";
   return { text: [text, note].filter((words) => words !== "").join("\n\n"), thinking: thoughts.join("") };
 };
@@ -74,8 +104,20 @@ export const makeAnswerBuffer = () => {
     blockEnded: (): void => {
       coming = NOTHING;
     },
-    grows: ({ text = "", thinking = "" }: Partial<typeof NOTHING>): void => {
-      coming = { text: `${coming.text}${text}`, thinking: `${coming.thinking}${thinking}` };
+    blockBegins: (block: Begun): void => {
+      const name = block.type === "tool_use" ? ownName(block.name) : "";
+      coming =
+        block.type === "tool_use" && SPOKEN_ARGUMENTS.has(name)
+          ? { ...NOTHING, call: { callId: CallId.make(block.id), name } }
+          : NOTHING;
+    },
+    grows: ({ text = "", thinking = "", input = "" }: Growth): void => {
+      coming = {
+        ...coming,
+        text: `${coming.text}${text}`,
+        thinking: `${coming.thinking}${thinking}`,
+        input: coming.call === undefined ? "" : `${coming.input}${input}`,
+      };
     },
     /** A line has some of an answer. Answers what is finished by that: the answer before it, and all up to calls in it. */
     line: ({ uuid, message, aborted = false }: Assistant): ReadonlyArray<Finished> => {
@@ -109,7 +151,10 @@ export const makeAnswerBuffer = () => {
       const said = wordsIn(unfinished?.blocks ?? []);
       const text = `${said.text}${coming.text}`;
       const thinking = `${said.thinking}${coming.thinking}`;
-      return text === "" && thinking === "" ? null : { _tag: "Assistant", text, thinking, toolCalls: [], error: null };
+      const toolCalls = callIn(coming);
+      return text === "" && thinking === "" && toolCalls.length === 0
+        ? null
+        : { _tag: "Assistant", text, thinking, toolCalls, error: null };
     },
   };
 };
