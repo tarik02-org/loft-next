@@ -43,7 +43,7 @@ In the code, a **machine** is what a provider makes, behind an environment. Peop
 stateDiagram-v2
   [*] --> awake: created
   awake --> asleep: 15 minutes without activity or settled by hand or by outcome
-  asleep --> awake: a command
+  asleep --> awake: a command, or a page behind a portal
   asleep --> archived: 3 days
   archived --> awake: a command, in a new machine
   archived --> [*]: 30 days

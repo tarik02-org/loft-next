@@ -64,6 +64,7 @@ export const makePluginEnvironments = Effect.fn("makePluginEnvironments")(functi
       })),
     inUseOnSettle: machines.inUseOnSettle,
     use: machines.use,
+    wake: machines.wake,
     home: (environment) => Effect.map(connections.status(environment), ({ home }) => home),
     open: programs.open,
     connect: (environment, port) =>

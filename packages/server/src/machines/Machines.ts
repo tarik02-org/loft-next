@@ -4,6 +4,7 @@ import type { CopyRule } from "@loft/domain/FileSettings";
 import type * as Machine from "@loft/domain/Machine";
 import type { ProjectId } from "@loft/domain/Project";
 import type { ThreadId } from "@loft/domain/Thread";
+import type { Woken } from "@loft/plugin/server/Environments";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
@@ -51,6 +52,11 @@ export class Machines extends Context.Service<
      * let one command. Returns once it can be worked with. Nothing for an environment that Loft did not make.
      */
     readonly use: (environment: Environment) => Effect.Effect<void, EnvironmentUnavailable, Scope.Scope>;
+    /**
+     * Wakes it for a person who comes for what runs in it, and returns once it is awake. It is not held, and one whose
+     * programs are gone with its archive stays there.
+     */
+    readonly wake: (environment: Environment) => Effect.Effect<Woken, EnvironmentUnavailable>;
     /** Fails if what made it is away or turned off, so that nobody is asked for what cannot work. It wakes nothing. */
     readonly mayBeReached: (environment: Environment) => Effect.Effect<void, EnvironmentUnavailable>;
     /** The ways to give a command there a credential; for any environment. */

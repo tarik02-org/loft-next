@@ -124,6 +124,20 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })("an agent 
     }),
   );
 
+  it.effect.each([
+    { what: "one that counts as work, once its hours are over", isSilent: false, after: "5 hours" },
+    { what: "a silent one", isSilent: true, after: "16 minutes" },
+  ] as const)("has a server go on for who opens its page after it slept by itself: $what", ({ isSilent, after }) =>
+    Effect.gen(function* () {
+      const { box, running } = yield* serve(isSilent);
+      expect(yield* laterArrived(after, box.id, "cold")).toMatchObject({ state: "cold" });
+      expect(yield* (yield* Machines).wake(box)).toEqual({ _tag: "Awake" });
+      // By what its daemon says, and not only our row.
+      expect((yield* (yield* EnvironmentTerminals).running(box)).size).toBe(1);
+      expect(yield* running).toHaveLength(1);
+    }),
+  );
+
   it.effect("sleeps an idle silent server, resumes it on use and stops it on project settlement", () =>
     Effect.gen(function* () {
       const { here, box, running } = yield* serve(true);

@@ -3,9 +3,11 @@ import { WithoutDatabase } from "@loft/database/testing/WithoutDatabase";
 import { EnvironmentId, EnvironmentName, EnvironmentUnavailable } from "@loft/domain/Environment";
 import type { Environment } from "@loft/domain/Environment";
 import { ProjectId } from "@loft/domain/Project";
+import { TemplateId } from "@loft/domain/Template";
 import { NO_ZONE } from "@loft/domain/Zones";
 import { projectOf } from "@loft/domain/testing/threads";
 import { Environments } from "@loft/plugin/server/Environments";
+import type { Woken } from "@loft/plugin/server/Environments";
 import { Projects } from "@loft/plugin/server/Projects";
 import { Hosts } from "@loft/plugin/server/Hosts";
 import type { HostsBelow } from "@loft/plugin/server/Hosts";
@@ -41,9 +43,21 @@ const environmentOf = (name: string, last: number): Environment => ({
   target: { _tag: "Local" },
   zones: NO_ZONE,
 });
-/** This machine, and one that sleeps. */
+/** This machine, and a sandbox that sleeps. */
 export const STUDIO = environmentOf("studio", 1);
-export const ASLEEP = environmentOf("night", 2);
+export const ASLEEP: Environment = {
+  ...environmentOf("night", 2),
+  target: { _tag: "Made", templateId: TemplateId.make("7a0e0a5c-6d0c-4a51-9d0c-1f3a7b0c2d11") },
+};
+export const unavailable = (tag: EnvironmentUnavailable["reason"]["_tag"], detail: string) =>
+  new EnvironmentUnavailable({ environment: ASLEEP.name, reason: { _tag: tag }, detail });
+/** What comes of waking it, how often that was asked, and how often its server takes no connection after that. */
+export const sleeper = {
+  wakes: Effect.succeed<Woken>({ _tag: "Awake" }) as Effect.Effect<Woken, EnvironmentUnavailable>,
+  asked: 0,
+  isAwake: false,
+  closedFor: 0,
+};
 
 export let inUse: Effect.Effect<ReadonlyArray<EnvironmentId>> = Effect.succeed([]);
 
@@ -96,21 +110,32 @@ export const LoftHere = Layer.mergeAll(
     get: (id) => Effect.succeed(id === ASLEEP.id ? ASLEEP : STUDIO),
     ofProject: (id) =>
       Effect.succeed(id === PROJECT ? { main: STUDIO, all: [STUDIO, ASLEEP] } : { main: undefined, all: [] }),
-    listening: ({ id, name }) =>
+    listening: ({ id }) =>
       id === ASLEEP.id
-        ? Effect.fail(
-            new EnvironmentUnavailable({ environment: name, reason: { _tag: "Asleep" }, detail: "it sleeps" }),
-          )
+        ? Effect.fail(unavailable("Asleep", "it sleeps"))
         : Effect.succeed([
             { port: 22, program: "sshd", isOwn: false },
             { port: 5173, program: undefined, isOwn: true },
           ]),
-    connect: ({ id, name }, port) =>
-      id === ASLEEP.id
-        ? Effect.fail(
-            new EnvironmentUnavailable({ environment: name, reason: { _tag: "Asleep" }, detail: "it sleeps" }),
-          )
-        : Effect.mapError(connect(port), () => new PortClosed({ port })),
+    wake: () =>
+      Effect.suspend(() => {
+        sleeper.asked += 1;
+        return Effect.tap(sleeper.wakes, ({ _tag }) =>
+          Effect.sync(() => {
+            sleeper.isAwake = _tag === "Awake";
+          }),
+        );
+      }),
+    connect: Effect.fnUntraced(function* ({ id }, port) {
+      if (id === ASLEEP.id && !sleeper.isAwake) {
+        return yield* unavailable("Asleep", "it sleeps");
+      }
+      if (id === ASLEEP.id && sleeper.closedFor > 0) {
+        sleeper.closedFor -= 1;
+        return yield* new PortClosed({ port });
+      }
+      return yield* Effect.mapError(connect(port), () => new PortClosed({ port }));
+    }),
   }),
   Layer.mock(Projects, {
     list: Effect.sync(() => (isDeleted.now ? [] : [projectOf(PROJECT, { name: "Tides" })])),

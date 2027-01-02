@@ -137,7 +137,8 @@ A host below the portal domain goes to the plugin before Loft looks for a route.
 - **The dev server sees `Host: localhost:5173`**, as Vite refuses other names. `Origin` stays, because frameworks compare it, except for WebSockets.
 - **A Loft behind a portal** goes by `X-Forwarded-Host`, if that is its `LOFT_ORIGIN` and `Host` is this computer (`isPassedOn` in `SiteLive.ts`). A page of another site can't send both: it can't add the header to a request for another site, and if its own name leads here, that name is the `Host`.
 - **The secret of a link** becomes a cookie for that host alone, and leaves the address. The dev server never gets it.
-- **A visitor wakes nothing.**
+- **Who loads a page wakes its sandbox** (`waking.ts`), if they were let in by a link or as the person. A portal for everybody wakes nothing, and neither does a request in the background. The page that is shown meanwhile asks `/.portal/awake` how far it is. All of it is read from the sandbox's row, so any server can answer.
+- **They count as a person** where too many are awake: the page asks again every three seconds, and agents don't go before it. An archived sandbox stays there, as its server is gone.
 
 ## Crafts
 

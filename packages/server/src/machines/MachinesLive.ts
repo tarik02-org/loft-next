@@ -475,12 +475,9 @@ export const makeMachines = Effect.fn("makeMachines")(function* () {
     );
   });
 
-  const use = Effect.fn("Machines.use")(function* (environment: Environment) {
-    if (!isMade(environment)) {
-      return;
-    }
+  /** Has it wake if it sleeps, and waits until it is awake or could not be. */
+  const awaken = Effect.fnUntraced(function* (environment: Environment, record: MachineRecord) {
     const { id } = environment;
-    const record = (yield* holds.touchAwake(id)) ?? (yield* deleted(environment));
     const present = makerOf(environment, record);
     if (!isAwake(record)) {
       const reason = closedBecause(environment, record);
@@ -488,7 +485,7 @@ export const makeMachines = Effect.fn("makeMachines")(function* () {
         return yield* reason;
       }
       yield* present;
-      yield* Effect.catchTag(wake(record), "Rejected", (error) => refuse(environment, record, "Asleep", error));
+      yield* wake(record);
     }
     const provider = yield* present;
     const settled = records.until(id, (now) => !now || phase(now).wakeResolved);
@@ -499,12 +496,37 @@ export const makeMachines = Effect.fn("makeMachines")(function* () {
         Effect.andThen(providers.gone(provider), Effect.andThen(present, records.get(id))),
       )) ?? (yield* deleted(environment));
     const closed = closedBecause(environment, latest);
-    if (closed !== undefined) {
-      return yield* closed;
+    return closed === undefined ? latest : yield* closed;
+  });
+
+  const use = Effect.fn("Machines.use")(function* (environment: Environment) {
+    if (!isMade(environment)) {
+      return;
     }
+    const { id } = environment;
+    const record = (yield* holds.touchAwake(id)) ?? (yield* deleted(environment));
+    const latest = yield* Effect.catchTag(awaken(environment, record), "Rejected", (error) =>
+      refuse(environment, record, "Asleep", error),
+    );
     const { longestRunHours } = yield* limits.settingsOf(latest);
     yield* holds.hold(id, Duration.hours(longestRunHours));
     yield* hasIt(id);
+  });
+
+  const wakeInMachines: Machines["Service"]["wake"] = Effect.fn("Machines.wake")(function* (environment) {
+    if (!isMade(environment)) {
+      return { _tag: "Awake" };
+    }
+    const record = (yield* holds.touchAwake(environment.id)) ?? (yield* deleted(environment));
+    // One on its way there has ended its programs already. One that only waits for its turn sleeps with them.
+    if (record.wanted === "archived" && (record.state === "archived" || record.leaving !== null)) {
+      return { _tag: "Archived" };
+    }
+    return yield* awaken(environment, record).pipe(
+      Effect.as({ _tag: "Awake" } as const),
+      Effect.catchReason("Rejected", "AtLimit", () => Effect.succeed({ _tag: "Full" } as const)),
+      Effect.catchTag("Rejected", (error) => refuse(environment, record, "Asleep", error)),
+    );
   });
 
   const mayBeReached = Effect.fn("Machines.mayBeReached")(function* (environment: Environment) {
@@ -641,6 +663,7 @@ export const makeMachines = Effect.fn("makeMachines")(function* () {
     create: createInMachines,
     list: listInMachines,
     use,
+    wake: wakeInMachines,
     mayBeReached,
     gives,
     copies: copiesInMachines,
