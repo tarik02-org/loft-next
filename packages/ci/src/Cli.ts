@@ -120,6 +120,10 @@ const tryInstaller = Command.make("try-installer", {}, () => Desktop.tryInstalle
   Command.withDescription("Install the package of the desktop app on Windows, and try the server in it"),
 );
 
+const signDesktop = Command.make("sign-desktop", {}, () => Desktop.signMac(RELEASE_FILES)).pipe(
+  Command.withDescription("Sign the desktop app for Macs with the certificate of Loft, if there is one"),
+);
+
 const signRelease = Command.make("sign-release", {}, () => Signing.sign(RELEASE_FILES, SIGNED_FILES, LOFT_KEYS)).pipe(
   Command.withDescription(
     "Sign the files of a release, and put what is new or changed by that into a folder of its own",
@@ -223,6 +227,7 @@ export const command = Command.make("ci").pipe(
     archiveDocs,
     packageDesktop,
     tryInstaller,
+    signDesktop,
     signRelease,
     signPrograms,
     publishRelease,

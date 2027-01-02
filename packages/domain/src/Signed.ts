@@ -11,7 +11,12 @@ export const LOFT_KEYS: ReadonlyArray<string> = [
 ];
 
 /** What a signature is for, so that none is good for something else. */
-export const NAMESPACES = { bundle: "loft-bundle", plugin: "loft-plugin", program: "loft-program" } as const;
+export const NAMESPACES = {
+  bundle: "loft-bundle",
+  desktop: "loft-desktop",
+  plugin: "loft-plugin",
+  program: "loft-program",
+} as const;
 
 /** The end of a ZIP without a comment, by its mark. Its last two bytes are the length of the comment. */
 const END = [0x50, 0x4b, 5, 6];

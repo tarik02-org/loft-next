@@ -12,15 +12,16 @@ What is published, how a version comes about, and how it is signed.
 
 Each nightly is a prerelease with a tag such as `v0.1.0-nightly.20261231.226bfe8`. Its notes begin with what people download, and have the changes below. The app leaves the first part out.
 
-| File                                             | What it is                                                  |
-| ------------------------------------------------ | ----------------------------------------------------------- |
-| `loft-desktop-<system>-<machine>`                | the desktop app                                             |
-| `loft-server-<system>-<machine>`                 | the single file                                             |
-| `loft-update-<version>.zip`, `bundle.json`       | the bundle, and what a Loft that updates itself reads first |
-| `loft-support-<program>-<system>-<machine>.gz`   | a [program for another system](#programs-for-other-systems) |
-| `claude-<version>.loft`                          | Claude Agent                                                |
-| `loft-docs.tar.gz`                               | the documentation                                           |
-| `SHA256SUMS`, and `.sig` of it and `bundle.json` | checksums of all files, and [signatures](#signatures)       |
+| File                                             | What it is                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `loft-desktop-<system>-<machine>`                | the desktop app                                               |
+| `loft-server-<system>-<machine>`                 | the single file                                               |
+| `loft-update-<version>.zip`, `bundle.json`       | the bundle, and what a Loft that updates itself reads first   |
+| `loft-update-desktop-<system>-<machine>.json`    | the same of the desktop app: its version, build time and hash |
+| `loft-support-<program>-<system>-<machine>.gz`   | a [program for another system](#programs-for-other-systems)   |
+| `claude-<version>.loft`                          | Claude Agent                                                  |
+| `loft-docs.tar.gz`                               | the documentation                                             |
+| `SHA256SUMS`, and `.sig` of it and `bundle.json` | checksums of all files, and [signatures](#signatures)         |
 
 `domain/src/ReleaseFiles.ts` has the names, with `linux`, `macos`, `windows` and `x64`, `arm64`. Only the single files for Linux say `x86_64` and `aarch64`, so that the command in [Install](../server/install.md#run-the-single-file) can make the name from `uname -sm`. Never rename `bundle.json`: it's the one name that every older Loft looks for, and it says what the bundle is called. GitHub lists files by name, so what Loft gets for itself should come after `loft-server`.
 
@@ -167,16 +168,37 @@ At each start, such a build creates the tables of all migrations that ran once m
 
 Everything that is released is signed with one Ed25519 key, in the format of `ssh-keygen -Y sign`. The public half is in `LOFT_KEYS` in `domain/src/Signed.ts`, and in `crates/cli/protocol/keys.json`.
 
-| Signed                      | Checked by                                                           |
-| --------------------------- | -------------------------------------------------------------------- |
-| `bundle.json`, also of Edge | Loft, before it installs a version                                   |
-| files of plugins            | Loft                                                                 |
-| the program `loft`          | each computer                                                        |
-| `SHA256SUMS`                | [whoever checks a download](../server/install.md#check-the-download) |
+| Signed                       | Checked by                                                           |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `bundle.json`, also of Edge  | Loft, before it installs a version                                   |
+| `loft-update-desktop-….json` | nobody yet, and later the desktop app, before it installs a version  |
+| files of plugins             | Loft                                                                 |
+| the program `loft`           | each computer                                                        |
+| `SHA256SUMS`                 | [whoever checks a download](../server/install.md#check-the-download) |
 
 Signing comes once everything is built and tested, by `publish.yml` and `edge.yml`. Only the programs for computers are signed earlier, as their signatures go into the bundle. All of it runs at GitHub, not on our own runners, where other jobs could read the key. The key is in the environment `signing`, which only `master` can use, and in the owner's vault. A signature means that something came through CI. It doesn't mean that it is good.
 
 A workflow that calls `publish.yml` or `programs.yml` needs `secrets: inherit`. Otherwise the key is silently empty.
+
+### The certificate of the app for Macs
+
+macOS remembers what a person has allowed an app, such as the microphone, by who signed it. Without a certificate that is the hash of the app, so each version would be asked about again. `publish.yml` signs the app again with a certificate that Loft has made itself, if the environment `signing` has one: `LOFT_MAC_CERTIFICATE`, the private key and the certificate as PEM. Everywhere else, also in previews and forks, the app has none.
+
+Apple doesn't know this certificate, so it changes nothing about the first start. Nobody has to trust it either: whether an update is from Loft says the Ed25519 key.
+
+- **To make one**, for 20 years, on a disk in memory as for [a new key](#if-the-key-is-stolen):
+
+  ```sh
+  openssl req -x509 -newkey rsa:3072 -sha256 -days 7300 -nodes -keyout key.pem -out certificate.pem \
+    -subj "/CN=Loft" -addext "basicConstraints=critical,CA:false" \
+    -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning"
+  cat key.pem certificate.pem > loft-mac.pem
+  gh secret set LOFT_MAC_CERTIFICATE --env signing --repo tarik02-org/loft < loft-mac.pem
+  ```
+
+  Keep `loft-mac.pem` in the vault.
+
+- **If it's lost or stolen**, make a new one. People are asked for the microphone once more, and nothing else happens. With a stolen one, somebody can make an app that macOS takes for Loft, but only on a Mac where its person starts that app.
 
 ### If the key is lost
 

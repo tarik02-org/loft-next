@@ -62,47 +62,58 @@ layer(Layer.merge(NodeServices.layer, NodeCrypto.layer), { excludeTestServices: 
     }),
   );
 
-  it.effect("signs the plugins, what is said of the bundle, and the checksums of all as they are then", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const { folder, plugin, key, publicKey } = yield* made;
-      const out = `${folder}/signed`;
-      yield* fs.writeFileString(`${folder}/release/bundle.json`, `{"version":"0.2.0"}`);
-      yield* withKey(key)(Signing.sign(`${folder}/release`, out, [publicKey]));
+  it.effect(
+    "signs the plugins, what is said of the bundle and the desktop app, and the checksums of all as they are then",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const { folder, plugin, key, publicKey } = yield* made;
+        const out = `${folder}/signed`;
+        yield* fs.writeFileString(`${folder}/release/bundle.json`, `{"version":"0.2.0"}`);
+        const desktop = ["loft-update-desktop-macos-arm64.json", "loft-update-desktop-windows-x64.json"];
+        yield* Effect.forEach(desktop, (name) => fs.writeFileString(`${folder}/release/${name}`, name));
+        yield* withKey(key)(Signing.sign(`${folder}/release`, out, [publicKey]));
 
-      expect((yield* fs.readDirectory(out)).toSorted()).toEqual([
-        "SHA256SUMS",
-        "SHA256SUMS.sig",
-        "bundle.json.sig",
-        "claude-1.0.0.loft",
-      ]);
-      const { unsigned, signature = "" } = signedPlugin(yield* fs.readFile(`${out}/claude-1.0.0.loft`));
-      expect(unsigned).toEqual(plugin);
-      expect(yield* SshSignature.signer(unsigned, signature, NAMESPACES.plugin)).toBe(publicKey);
-      const bundle = yield* fs.readFile(`${folder}/release/bundle.json`);
-      const ofBundle = yield* fs.readFileString(`${out}/bundle.json.sig`);
-      expect(yield* SshSignature.signer(bundle, ofBundle, NAMESPACES.bundle)).toBe(publicKey);
+        expect((yield* fs.readDirectory(out)).toSorted()).toEqual([
+          "SHA256SUMS",
+          "SHA256SUMS.sig",
+          "bundle.json.sig",
+          "claude-1.0.0.loft",
+          ...desktop.map((name) => `${name}.sig`),
+        ]);
+        for (const name of desktop) {
+          const ofDesktop = yield* fs.readFileString(`${out}/${name}.sig`);
+          expect(yield* SshSignature.signer(new TextEncoder().encode(name), ofDesktop, NAMESPACES.desktop)).toBe(
+            publicKey,
+          );
+        }
+        const { unsigned, signature = "" } = signedPlugin(yield* fs.readFile(`${out}/claude-1.0.0.loft`));
+        expect(unsigned).toEqual(plugin);
+        expect(yield* SshSignature.signer(unsigned, signature, NAMESPACES.plugin)).toBe(publicKey);
+        const bundle = yield* fs.readFile(`${folder}/release/bundle.json`);
+        const ofBundle = yield* fs.readFileString(`${out}/bundle.json.sig`);
+        expect(yield* SshSignature.signer(bundle, ofBundle, NAMESPACES.bundle)).toBe(publicKey);
 
-      // As the workflows put them together, and as a person checks them who has the public key.
-      yield* fs.copy(out, `${folder}/release`, { overwrite: true });
-      yield* fs.writeFileString(`${folder}/release/allowed`, `loft ${publicKey}\n`);
-      const checked = yield* spawner.string(
-        ChildProcess.make(
-          "sh",
-          [
-            "-c",
-            "ssh-keygen -Y verify -f allowed -I loft -n file -s SHA256SUMS.sig < SHA256SUMS && sha256sum --check SHA256SUMS",
-          ],
-          { cwd: `${folder}/release`, extendEnv: true },
-        ),
-      );
-      expect(checked).toContain('Good "file" signature for loft');
-      expect(checked).toContain("claude-1.0.0.loft: OK");
-      yield* fs.remove(`${folder}/release/allowed`);
-      const names = (yield* Release.summedFilesIn(`${folder}/release`)).map(({ name }) => name);
-      expect(names.filter((name) => name === "SHA256SUMS")).toHaveLength(1);
-    }),
+        // As the workflows put them together, and as a person checks them who has the public key.
+        yield* fs.copy(out, `${folder}/release`, { overwrite: true });
+        yield* fs.writeFileString(`${folder}/release/allowed`, `loft ${publicKey}\n`);
+        const checked = yield* spawner.string(
+          ChildProcess.make(
+            "sh",
+            [
+              "-c",
+              "ssh-keygen -Y verify -f allowed -I loft -n file -s SHA256SUMS.sig < SHA256SUMS && sha256sum --check SHA256SUMS",
+            ],
+            { cwd: `${folder}/release`, extendEnv: true },
+          ),
+        );
+        expect(checked).toContain('Good "file" signature for loft');
+        expect(checked).toContain("claude-1.0.0.loft: OK");
+        yield* fs.remove(`${folder}/release/allowed`);
+        const names = (yield* Release.summedFilesIn(`${folder}/release`)).map(({ name }) => name);
+        expect(names.filter((name) => name === "SHA256SUMS")).toHaveLength(1);
+      }),
   );
 
   it.effect("signs the checksums of files that come without a bundle", () =>

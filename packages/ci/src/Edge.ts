@@ -1,4 +1,4 @@
-import { EDGE, edgeBundle, edgeNotes, updateFile } from "@loft/domain/ReleaseFiles";
+import { BUNDLE_ABOUT, EDGE, edgeBundle, edgeNotes, updateFile } from "@loft/domain/ReleaseFiles";
 import * as Effect from "effect/Effect";
 import * as Digest from "effect/crypto/Digest";
 
@@ -34,11 +34,10 @@ export const plan = Effect.fn("Edge.plan")(function* (cwd: string) {
   return yield* Workflow.setOutputs({ commit: "" });
 });
 
-const BUNDLE = "bundle.json";
 /** What a file of a build is called beside those of others. Nothing for one that no Loft asks for. */
 const nameIn = (version: string, name: string): string | undefined =>
-  name === BUNDLE || name === `${BUNDLE}.sig`
-    ? name.replace(BUNDLE, edgeBundle(version))
+  name === BUNDLE_ABOUT || name === `${BUNDLE_ABOUT}.sig`
+    ? name.replace(BUNDLE_ABOUT, edgeBundle(version))
     : name === updateFile(version) || name.startsWith("loft-support-")
       ? name
       : undefined;

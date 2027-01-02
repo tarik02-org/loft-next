@@ -1,4 +1,5 @@
 import * as ReleaseFiles from "@loft/domain/ReleaseFiles";
+import { Released } from "@loft/domain/Update";
 import * as ChildProcessUtils from "@loft/utils/ChildProcessUtils";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -16,20 +17,23 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 const TERMS = ["LICENSE", "THIRD_PARTY_NOTICES.md"];
 
 const decodeAbout = Schema.decodeEffect(
-  Schema.fromJsonString(Schema.Struct({ version: Schema.String, built: Schema.String })),
+  Schema.fromJsonString(Schema.Struct({ version: Schema.String, built: Schema.DateTimeUtcFromString })),
 );
-/** What a Loft asks for to know whether there is a newer one. */
-const encodeReleased = Schema.encodeEffect(
-  Schema.fromJsonString(
-    Schema.Struct({
-      version: Schema.String,
-      built: Schema.String,
-      /** The name of the bundle, beside this file. */
-      file: Schema.String,
-      sha256: Schema.String,
-    }),
-  ),
-);
+const encodeReleased = Schema.encodeEffect(Schema.fromJsonString(Released));
+
+/** Says of a file of a release what Loft or the desktop app asks for to know whether there is a newer one. */
+export const describe = Effect.fn("Binaries.describe")(function* (
+  { version, built, file }: Pick<typeof Released.Type, "version" | "built" | "file">,
+  about: string,
+  out: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const digest = yield* Digest.Digest;
+  const sha256 = yield* digest.digestHex(Digest.sha256, yield* fs.readFile(path.join(out, file)));
+
+  yield* fs.writeFileString(path.join(out, about), yield* encodeReleased({ version, built, file, sha256 }));
+});
 
 /** What the archive of each is called. */
 const ARCHIVES: Readonly<Record<string, string>> = {
@@ -46,13 +50,11 @@ const mtime = DateTime.toDate(DateTime.makeUnsafe("2000-01-01T00:00:00Z"));
 export const archiveBundle = Effect.fn("Binaries.archiveBundle")(function* (dist: string, out: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const digest = yield* Digest.Digest;
   yield* fs.makeDirectory(out, { recursive: true });
   const about = yield* decodeAbout(yield* fs.readFileString(path.join(dist, "loft/about.json")));
   const file = ReleaseFiles.updateFile(about.version);
   yield* fs.copyFile(path.join(dist, "binary/bundle.zip"), path.join(out, file));
-  const sha256 = yield* digest.digestHex(Digest.sha256, yield* fs.readFile(path.join(out, file)));
-  yield* fs.writeFileString(path.join(out, "bundle.json"), yield* encodeReleased({ ...about, file, sha256 }));
+  yield* describe({ ...about, file }, ReleaseFiles.BUNDLE_ABOUT, out);
   const support = path.join(dist, "support");
   for (const name of (yield* fs.exists(support)) ? yield* fs.readDirectory(support) : []) {
     yield* fs.copyFile(path.join(support, name), path.join(out, name));

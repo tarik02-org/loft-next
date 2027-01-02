@@ -11,12 +11,20 @@ export const DESKTOP_MACOS = "loft-desktop-macos-arm64.zip";
 /** `electron-builder.yml` calls it so. */
 export const DESKTOP_WINDOWS = "loft-desktop-windows-x64-setup.exe";
 
+/**
+ * What a desktop app that updates itself reads first: of the package for its system what `bundle.json` says of the bundle.
+ * A nightly has both, and their signatures.
+ */
+export const DESKTOP_MACOS_ABOUT = "loft-update-desktop-macos-arm64.json";
+export const DESKTOP_WINDOWS_ABOUT = "loft-update-desktop-windows-x64.json";
+
 /** The machine is in the words of `uname -m` here, as the command in `install.md` makes the name from that. */
 export const SERVER_LINUX_X64 = "loft-server-linux-x86_64.tar.gz";
 export const SERVER_LINUX_ARM64 = "loft-server-linux-aarch64.tar.gz";
 export const SERVER_MACOS = "loft-server-macos-arm64.tar.gz";
 export const SERVER_WINDOWS = "loft-server-windows-x64.zip";
 
+export const BUNDLE_ABOUT = "bundle.json";
 /** With the version, as `bundle.json` leads to it: while a prerelease is renewed, both files of that are there. */
 export const updateFile = (version: string): string => `loft-update-${version}.zip`;
 /**

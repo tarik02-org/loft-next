@@ -1,3 +1,4 @@
+import * as UrlPath from "@loft/utils/UrlPath";
 import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 
@@ -77,6 +78,14 @@ export const ReleaseInfo = Schema.Struct({
   security: Schema.optionalKey(Schema.Boolean),
 });
 export type ReleaseInfo = typeof ReleaseInfo.Type;
+
+/** What is said of a file that Loft or the desktop app updates itself to, beside it in the release. That is signed. */
+export const Released = Schema.Struct({
+  version: Schema.String,
+  built: Schema.DateTimeUtcFromString,
+  file: Schema.String.check(Schema.makeFilter(UrlPath.canHold)),
+  sha256: Schema.String,
+});
 
 export const releaseInfo = (publishedAt?: string | null, security?: boolean): ReleaseInfo | undefined =>
   (publishedAt === undefined || publishedAt === null) && security === undefined

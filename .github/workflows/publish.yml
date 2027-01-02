@@ -29,6 +29,8 @@ jobs:
 
       - uses: ./.github/actions/setup
         with:
+          # `rcodesign` signs the desktop app for Macs.
+          tools: node npm:pnpm github:indygreg/apple-platform-rs
           packages: --prod --ignore-scripts --filter @loft/ci...
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -36,6 +38,11 @@ jobs:
           pattern: "{server,files}-*"
           merge-multiple: true
           path: release
+
+      - name: Sign the desktop app
+        run: node packages/ci/src/main.ts sign-desktop
+        env:
+          LOFT_MAC_CERTIFICATE: ${{ secrets.LOFT_MAC_CERTIFICATE }}
 
       - name: Sign
         run: node packages/ci/src/main.ts sign-release && cp signed/* release

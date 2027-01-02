@@ -1,3 +1,4 @@
+import * as ReleaseFiles from "@loft/domain/ReleaseFiles";
 import { NAMESPACES, signedPlugin, withSignature } from "@loft/domain/Signed";
 import * as SshSignature from "@loft/utils/SshSignature";
 import * as Config from "effect/Config";
@@ -13,7 +14,12 @@ import * as Release from "./Release.ts";
 const KEY = "LOFT_SIGNING_KEY";
 /** What `ssh-keygen` calls a file that is for nothing more than that. */
 const FILE = "file";
-const BUNDLE = "bundle.json";
+/** What is said of files that Loft and the desktop app get for themselves, each with a signature for that alone. */
+const ABOUTS: ReadonlyMap<string, string> = new Map([
+  [ReleaseFiles.BUNDLE_ABOUT, NAMESPACES.bundle],
+  [ReleaseFiles.DESKTOP_MACOS_ABOUT, NAMESPACES.desktop],
+  [ReleaseFiles.DESKTOP_WINDOWS_ABOUT, NAMESPACES.desktop],
+]);
 /** Beside the programs: it only says which version they are. */
 const VERSION_OF_PROGRAMS = ".version";
 
@@ -70,7 +76,7 @@ export const signPrograms = Effect.fn("Signing.signPrograms")(function* (
 
 /**
  * Signs what a release has in that folder, and puts into the other one what is new or changed by it: the plugins, and
- * where there is more than these the checksums of all files. Beside a bundle comes the signature of what is said of it.
+ * where there is more than these the checksums of all files. Beside what is said of a file comes the signature of that.
  */
 export const sign = Effect.fn("Signing.sign")(function* (folder: string, out: string, known: ReadonlyArray<string>) {
   yield* lookAtKey(known);
@@ -96,9 +102,11 @@ export const sign = Effect.fn("Signing.sign")(function* (folder: string, out: st
   if (files.every(({ name }) => name.endsWith(".loft"))) {
     return;
   }
-  const bundle = files.find(({ name }) => name === BUNDLE);
-  if (bundle !== undefined) {
-    yield* fs.writeFileString(path.join(out, `${BUNDLE}.sig`), yield* signatureOf(bundle.bytes, NAMESPACES.bundle));
+  for (const { name, bytes } of files) {
+    const namespace = ABOUTS.get(name);
+    if (namespace !== undefined) {
+      yield* fs.writeFileString(path.join(out, `${name}.sig`), yield* signatureOf(bytes, namespace));
+    }
   }
   const sums = yield* Release.sumsOf(files);
   yield* fs.writeFile(path.join(out, sums.name), sums.bytes);

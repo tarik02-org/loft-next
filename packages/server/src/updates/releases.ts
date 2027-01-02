@@ -1,10 +1,17 @@
 import type { CredentialRef } from "@loft/domain/Credential";
 import { notesOf } from "@loft/domain/Updatable";
 import type { ReleaseNotes } from "@loft/domain/Updatable";
-import { changesSince, EDGE, edgeBundle, REPOSITORY, withoutDownloads } from "@loft/domain/ReleaseFiles";
+import { BUNDLE_ABOUT, changesSince, EDGE, edgeBundle, REPOSITORY, withoutDownloads } from "@loft/domain/ReleaseFiles";
 import { NAMESPACES } from "@loft/domain/Signed";
 import { Rejected } from "@loft/domain/error";
-import { GitHubRelease, publishedNightlies, releaseInfo, ReleaseInfo, type UpdateSource } from "@loft/domain/Update";
+import {
+  GitHubRelease,
+  publishedNightlies,
+  Released,
+  releaseInfo,
+  ReleaseInfo,
+  type UpdateSource,
+} from "@loft/domain/Update";
 import * as SshSignature from "@loft/utils/SshSignature";
 import * as UrlPath from "@loft/utils/UrlPath";
 import * as DateTime from "effect/DateTime";
@@ -17,7 +24,6 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { makeTokenHeader } from "../credentials/tokenHeader.ts";
 
 const RELEASES = UrlPath.make`https://api.github.com/repos/${UrlPath.segments(REPOSITORY)}/releases`;
-const ABOUT = "bundle.json";
 const PATIENCE = "1 minute";
 
 const Release = Schema.Struct({
@@ -29,18 +35,11 @@ const Release = Schema.Struct({
   assets: Schema.Array(Schema.Struct({ name: Schema.String, url: Schema.String, browser_download_url: Schema.String })),
 });
 const Nightlies = Schema.Array(Schema.Struct({ ...Release.fields, ...GitHubRelease.fields }));
-/** As `archive` of `packages/ci` writes it. */
-const Released = Schema.Struct({
-  ...ReleaseInfo.fields,
-  version: Schema.String,
-  built: Schema.DateTimeUtcFromString,
-  file: Schema.String.check(Schema.makeFilter(UrlPath.canHold)),
-  sha256: Schema.String,
-});
-const decodeReleased = Schema.decodeEffect(Schema.fromJsonString(Released));
+const About = Schema.Struct({ ...ReleaseInfo.fields, ...Released.fields });
+const decodeAbout = Schema.decodeEffect(Schema.fromJsonString(About));
 
 /** The newest bundle somewhere, and how it is asked for. */
-export interface Found extends Omit<typeof Released.Type, "file" | keyof ReleaseInfo> {
+export interface Found extends Omit<typeof About.Type, "file" | keyof ReleaseInfo> {
   readonly release: ReleaseInfo | undefined;
   readonly notes: ReleaseNotes | undefined;
   readonly request: HttpClientRequest.HttpClientRequest;
@@ -71,7 +70,7 @@ export const makeReleases = Effect.fn("makeReleases")(function* (commit?: string
         Stable: `${base}/latest`,
         Nightly: `${base}?per_page=100`,
         Edge: `${base}/tags/${EDGE}`,
-        Address: `${base}/${ABOUT}`,
+        Address: `${base}/${BUNDLE_ABOUT}`,
       }[source._tag];
       const { host } = new URL(first);
       const ask = (request: HttpClientRequest.HttpClientRequest) =>
@@ -124,7 +123,7 @@ export const makeReleases = Effect.fn("makeReleases")(function* (commit?: string
         );
       }
       const isEdge = source._tag === "Edge";
-      const named = isEdge ? edgeBundle(release?.name ?? "") : ABOUT;
+      const named = isEdge ? edgeBundle(release?.name ?? "") : BUNDLE_ABOUT;
       const requestOf = (name: string) =>
         release === undefined
           ? Effect.succeed(HttpClientRequest.get(UrlPath.make`${UrlPath.raw(base)}/${UrlPath.segments(name)}`))
@@ -156,7 +155,7 @@ export const makeReleases = Effect.fn("makeReleases")(function* (commit?: string
         }
       }
       const { file, publishedAt, security, ...released } = yield* Effect.catchTag(
-        decodeReleased(new TextDecoder().decode(said)),
+        decodeAbout(new TextDecoder().decode(said)),
         "SchemaError",
         saidElse,
       );

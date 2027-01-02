@@ -14,7 +14,7 @@ npmRebuild: false
 protocols:
   - name: Loft
     schemes: [loft]
-# Nothing is published, and nothing updates itself.
+# `packages/ci` publishes it, and says beside it which version it is.
 publish: null
 electronFuses:
   # So that the program is good for nothing but the shell.
@@ -36,7 +36,7 @@ mac:
   # macOS shows it as it asks, and ends an app that has none.
   extendInfo:
     NSMicrophoneUsageDescription: Loft writes down what you say into a message.
-  # Signed by nobody, but Macs with Apple's chips start nothing without a signature.
+  # Without a certificate, as Macs with Apple's chips start nothing without a signature. What is published may get one.
   identity: "-"
   hardenedRuntime: false
 win:
@@ -48,6 +48,7 @@ win:
   target: nsis
 nsis:
   artifactName: loft-desktop-windows-${arch}-setup.${ext}
+  include: build/installer.nsh
 linux:
   extraResources:
     - from: ../../crates/cli/dist/loft-cli-linux-${arch}
