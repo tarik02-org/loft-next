@@ -7,10 +7,11 @@ import type { useViewSet } from "@loft/plugin/client/view";
 import { MARKED_MILLISECONDS, useWanted } from "@loft/plugin/client/wanted";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
 import { isAnswer, makeMarks, quotesInRow, rangesIn } from "@loft/ui/findRanges";
+import { useIsLong } from "@loft/ui/useIsLong";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { useFindBar, useIsLong, useLooking, useRedrawing } from "#/components/find/useFindBar.ts";
+import { useFindBar, useLooking, useRedrawing } from "#/components/find/useFindBar.ts";
 import { useOpened } from "@loft/client/conversation/useOpened";
 import { wantedInThread } from "@loft/client/thread/wanted";
 import type { WantedInThread } from "@loft/client/thread/wanted";
@@ -100,7 +101,7 @@ export function useFind({
   const matches = !isSearching || data === undefined ? NO_MATCHES : data.matches;
   const phrase = data?.phrase ?? "";
   const isAsking = isSearching && error === null && phrase !== looking.phrase;
-  const isAskingLong = useIsLong(isAsking);
+  const isAskingLong = useIsLong(isAsking) && isAsking;
   const { chosen } = looking;
   const isChosen = chosen?.phrase === phrase && numberOf(matches, chosen.one) !== undefined;
   const current = isChosen ? chosen.one : firstFrom(matches, looking.from);
@@ -140,11 +141,13 @@ export function useFind({
   const openings = goalId === undefined ? NONE : openingsFor(input, goalId, goalPosition);
   // One that is further up is read first, and again where the thread begins anew meanwhile: the gap is another one then.
   const goalGap = gapAt({ gaps }, goalPosition);
+  const goalKey = goal?.key;
   useEffect(() => {
     if (goalPosition > 0 && goalGap !== undefined) {
       thread.goTo(goalPosition);
     }
-  }, [thread, goalPosition, goalGap]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- gone to again, it is asked for again if that failed
+  }, [thread, goalPosition, goalGap, goalKey]);
 
   /** The elements that have some. */
   const matching = new Set([
@@ -154,7 +157,6 @@ export function useFind({
     }),
     ...leaveBeside(requests, matches),
   ]);
-  const goalKey = goal?.key;
   const open = useOpened(kept, openings, goalKey);
 
   const draw = () => {

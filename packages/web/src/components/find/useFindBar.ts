@@ -1,5 +1,6 @@
 import { useView } from "@loft/plugin/client/view";
 import { onResize } from "@loft/ui/onResize";
+import { useIsLong } from "@loft/ui/useIsLong";
 import * as SearchWords from "@loft/utils/SearchWords";
 import * as Schema from "effect/Schema";
 import { useContext, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
@@ -8,31 +9,6 @@ import type { RefObject } from "react";
 import { useCommands } from "@loft/client/commands/offers";
 import type { FindBarProps } from "@loft/ui/FindBar";
 import { focusPanel, PanelContext } from "#/dock/panel.ts";
-
-/** So long an answer may take, in milliseconds, before somebody is told of it: a quick one would only flicker. */
-const UNTOLD = 150;
-
-/** Whether something goes on for longer than that. */
-export function useIsLong(isWaiting: boolean): boolean {
-  const [isLong, setIsLong] = useState(false);
-  if (isLong && !isWaiting) {
-    setIsLong(false);
-  }
-
-  useEffect(() => {
-    if (!isWaiting) {
-      return undefined;
-    }
-    const timer = window.setTimeout(() => {
-      setIsLong(true);
-    }, UNTOLD);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [isWaiting]);
-
-  return isLong && isWaiting;
-}
 
 // What a tab with a find bar needs, whatever it looks through: first `useLooking`, which says what is looked for, and
 // then, with what was found, `useFindBar`. `useRedrawing` keeps the marks over what is on the page.
@@ -119,7 +95,8 @@ export function useFindBar<One>(
   { label, phrase, total, number, at, error, waitsFor, beside, start, onClose, isAlone = false }: Found<One>,
 ): FindBarProps | undefined {
   const panel = useContext(PanelContext);
-  const isSearching = useIsLong(waitsFor !== undefined);
+  const isWaiting = waitsFor !== undefined;
+  const isSearching = useIsLong(isWaiting) && isWaiting;
   const step = (by: 1 | -1) => {
     // The first of the new ones is shown as they come, and nobody has seen that yet.
     if (waitsFor !== "answer") {
