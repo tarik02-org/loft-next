@@ -68,7 +68,7 @@ docker logs loft
 - **`LOFT_ORIGIN`** is the address you open Loft at. Without it, Loft only answers on `localhost`.
 - **`--stop-timeout 90`** gives running answers [time to finish](#stop-it).
 
-To use PostgreSQL 18 or newer instead of the built-in database, set `LOFT_DATABASE_URL`. This allows [updates without a gap](updates.md#without-a-gap). [compose.yaml](../../compose.yaml) runs both, from a checkout: `pnpm install`, `pnpm bundle`, then `docker compose up -d --build`. An image you build this way has no Loft Link and no program for sandbox servers, unless you also build the [Rust programs](../internals/development.md#rust).
+To use PostgreSQL 18 or newer instead of the built-in database, set `LOFT_DATABASE_URL`, and see the [settings we recommend for it](configuration.md#settings-for-postgresql). This allows [updates without a gap](updates.md#without-a-gap). [compose.yaml](../../compose.yaml) runs both, from a checkout: `pnpm install`, `pnpm bundle`, then `docker compose up -d --build`. An image you build this way has no Loft Link and no program for sandbox servers, unless you also build the [Rust programs](../internals/development.md#rust).
 
 ## Run the single file
 
