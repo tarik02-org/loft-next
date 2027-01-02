@@ -20,6 +20,14 @@ export interface ListenedPort {
   readonly isOwn: boolean;
 }
 
+/**
+ * What came of waking a sandbox for what runs in it:
+ * - `Awake`: it can be worked with.
+ * - `Full`: as many are awake as may be. Whoever still wants it asks again.
+ * - `Archived`: its programs are gone, so it was left there.
+ */
+export type Woken = { readonly _tag: "Awake" } | { readonly _tag: "Full" } | { readonly _tag: "Archived" };
+
 export interface WayThrough {
   readonly environment: Environment;
   /** As a sentence. */
@@ -52,6 +60,11 @@ export class Environments extends Opening<
      * of an agent does: nothing else here counts as work there. Not for longer than the settings let one command.
      */
     readonly use: (environment: Environment) => Effect.Effect<void, EnvironmentUnavailable, Scope.Scope>;
+    /**
+     * Wakes a sandbox for a person who comes for what runs in it, and returns once it is awake. However many ask at once,
+     * it is woken once. It may go to sleep again after the usual time. Any other environment has nothing to wake.
+     */
+    readonly wake: (environment: Environment) => Effect.Effect<Woken, EnvironmentUnavailable>;
     /**
      * What `~` is at the beginning of a path that somebody names. Programs may have another home folder there, as on a
      * computer of a person.

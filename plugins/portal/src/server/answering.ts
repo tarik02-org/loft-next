@@ -18,6 +18,7 @@ import { Crafts } from "./Crafts.ts";
 import { HEADERS, isForPage, leadTo, pageInstead } from "./pages.ts";
 import { DOOR, Portals } from "./Portals.ts";
 import type { StoredPortal } from "./PortalStore.ts";
+import { HOW_FAR, makeWaking } from "./waking.ts";
 
 /** For a portal that nobody has given an end. */
 const FOR_LONG = Duration.days(365);
@@ -48,10 +49,12 @@ export const makeAnswering = Effect.fn("makeAnswering")(function* () {
   const environments = yield* Environments;
   const crafts = yield* Crafts;
   const { home, originOf } = yield* Hosts;
+  const waking = yield* makeWaking();
+  const environmentOf = (id: EnvironmentId, port: number) =>
+    Effect.catchTag(environments.get(id), "NotFound", () => new PortClosed({ port }));
   const pass = yield* makePassing((environmentId, port) =>
-    environments.get(EnvironmentId.make(environmentId)).pipe(
-      Effect.catchTag("NotFound", () => Effect.fail(new PortClosed({ port }))),
-      Effect.flatMap((environment) => environments.connect(environment, port)),
+    Effect.flatMap(environmentOf(EnvironmentId.make(environmentId), port), (environment) =>
+      environments.connect(environment, port),
     ),
   );
 
@@ -80,7 +83,7 @@ export const makeAnswering = Effect.fn("makeAnswering")(function* () {
     const origin = originOf(host);
     const cookie = cookieOf(origin, portal);
     if (portal.audience !== "everybody") {
-      if (request.url.startsWith(DOOR)) {
+      if (request.url.startsWith(DOOR) && request.url !== HOW_FAR) {
         const [given = "", search] = request.url.slice(DOOR.length).split("?");
         const wanted = URL.parse(new URLSearchParams(search).get("to") ?? "/", origin);
         const to = wanted?.origin === origin ? `${wanted.pathname}${wanted.search}` : "/";
@@ -110,8 +113,23 @@ export const makeAnswering = Effect.fn("makeAnswering")(function* () {
       return yield* craftOf(request, target.craftId);
     }
     const { environmentId, port } = target;
-    return yield* pass({ environmentId, port, origin, cookie: cookie.name }).pipe(
+    const { audience } = portal;
+    // Any robot could keep one awake that everybody may wake.
+    const mayWake = audience !== "everybody";
+    const sought = Effect.map(environmentOf(environmentId, port), (environment) => ({ environment, port, audience }));
+    const passed = pass({ environmentId, port, origin, cookie: cookie.name }).pipe(
       Effect.raceFirst(Effect.as(portals.over(portal), HttpServerResponse.empty({ status: 503 }))),
+      // What asks in the background wakes nothing: a tab that is forgotten would do so for days.
+      Effect.catchTag("EnvironmentUnavailable", (error) =>
+        mayWake && isForPage(request)
+          ? Effect.flatMap(sought, (one) =>
+              one.environment.target._tag === "Made" ? waking.page(one) : Effect.fail(error),
+            )
+          : Effect.fail(error),
+      ),
+    );
+    const isAsked = mayWake && request.url === HOW_FAR;
+    return yield* (isAsked ? Effect.flatMap(sought, waking.howFar) : passed).pipe(
       Effect.catchTags({
         PortClosed: () => Effect.succeed(pageInstead(request, 502, `Nothing is running on port ${port}`)),
         PortLost: () => Effect.succeed(pageInstead(request, 502, "The connection to this page was lost")),

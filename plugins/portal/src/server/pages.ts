@@ -8,6 +8,8 @@ export const HEADERS = {
   "referrer-policy": "no-referrer",
   "x-robots-tag": "noindex",
 };
+/** Beside a 503, for scripts that ask again by themselves. In seconds. */
+export const RETRY_AFTER = { "retry-after": "5" };
 const POLICY = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";
 
 /** Whether somebody looks at the answer, and not a script. */
@@ -15,13 +17,15 @@ export const isForPage = ({ method, headers }: HttpServerRequest.HttpServerReque
   method === "GET" && headers["upgrade"] === undefined && headers["accept"]?.includes("text/html") === true;
 
 /** A sentence in place of the page. Whoever does not look at it gets the status alone. */
-export const pageInstead = (request: HttpServerRequest.HttpServerRequest, status: number, says: string, more = "") =>
-  isForPage(request)
+export const pageInstead = (request: HttpServerRequest.HttpServerRequest, status: number, says: string, more = "") => {
+  const headers = status === 503 ? { ...HEADERS, ...RETRY_AFTER } : HEADERS;
+  return isForPage(request)
     ? HttpServerResponse.text(plainPage({ title: says, body: more, hasMark: false }), {
         status,
         contentType: "text/html; charset=utf-8",
-        headers: { ...HEADERS, "content-security-policy": POLICY },
+        headers: { ...headers, "content-security-policy": POLICY },
       })
-    : HttpServerResponse.empty({ status, headers: HEADERS });
+    : HttpServerResponse.empty({ status, headers });
+};
 
 export const leadTo = (url: string) => HttpServerResponse.redirect(url, { status: 302, headers: HEADERS });

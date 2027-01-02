@@ -104,6 +104,74 @@ layer(MachinesHere, { excludeTestServices: true, timeout: "1 minute" })("machine
     }),
   );
 
+  it.effect("is woken once for all who come for what runs in it, as soon as there is a place", () =>
+    Effect.gen(function* () {
+      const of = yield* folders();
+      let starts = 0;
+      yield* bringProvider(of, (provider) => ({
+        ...provider,
+        together: { sandboxes: 1 },
+        start: (ref) =>
+          Effect.suspend(() => {
+            starts += 1;
+            return provider.start(ref);
+          }),
+      }));
+      const machines = yield* Machines;
+      const { box, projectId, templateId } = yield* awake(of);
+      yield* machines.update(box.id, { wanted: "cold" });
+      yield* arrived(box.id, "cold");
+      const other = yield* machines.create({ templateId, projectId });
+      yield* arrived(other.id, "hot");
+      expect(yield* machines.wake(box)).toEqual({ _tag: "Full" });
+      expect(yield* machine(box.id)).toMatchObject({ state: "cold", wanted: "cold", problem: null });
+
+      yield* machines.update(other.id, { wanted: "cold" });
+      yield* arrived(other.id, "cold");
+      const all = yield* Effect.all([machines.wake(box), machines.wake(box), machines.wake(box)], {
+        concurrency: "unbounded",
+      });
+      expect([all.map(({ _tag }) => _tag), starts]).toEqual([["Awake", "Awake", "Awake"], 1]);
+      // It is held for nobody.
+      yield* later("16 minutes");
+      expect(yield* arrived(box.id, "cold")).toMatchObject({ state: "cold" });
+    }),
+  );
+
+  it.effect("says to who comes for what runs in it why it did not wake, and tries again when asked again", () =>
+    Effect.gen(function* () {
+      const of = yield* folders();
+      let isDown = true;
+      yield* bringProvider(of, (provider) => ({
+        ...provider,
+        start: (ref) =>
+          isDown
+            ? Effect.fail(new ProviderError({ reason: "Refused", detail: "There is too little room" }))
+            : provider.start(ref),
+      }));
+      const machines = yield* Machines;
+      const { box } = yield* awake(of);
+      yield* machines.update(box.id, { wanted: "cold" });
+      yield* arrived(box.id, "cold");
+      expect(yield* Effect.flip(machines.wake(box))).toMatchObject({ detail: "There is too little room" });
+      isDown = false;
+      expect(yield* machines.wake(box)).toEqual({ _tag: "Awake" });
+    }),
+  );
+
+  it.effect("is not restored from its archive for who comes for what ran in it", () =>
+    Effect.gen(function* () {
+      const of = yield* folders();
+      yield* bringProvider(of);
+      const machines = yield* Machines;
+      const { box } = yield* awake(of);
+      yield* machines.update(box.id, { wanted: "archived" });
+      yield* arrived(box.id, "archived");
+      expect(yield* machines.wake(box)).toEqual({ _tag: "Archived" });
+      expect(yield* machine(box.id)).toMatchObject({ state: "archived", wanted: "archived" });
+    }),
+  );
+
   it.effect("counts each server and project alone, so that one which is full keeps nobody from the others", () =>
     Effect.gen(function* () {
       const [of, other] = [yield* folders(), yield* folders()];

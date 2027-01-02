@@ -83,7 +83,7 @@ A sandbox that sleeps is one file with its disk and memory. The server compresse
 
 When a project settles automatically because its work is done, the same unused sandboxes go to sleep. Only settling by hand stops background commands. Settling after days of inactivity doesn’t change when a sandbox sleeps.
 
-An open portal alone doesn't keep a sandbox awake past the idle timeout, and visiting it won't wake one. To leave a preview available, choose **Keep awake** in the sandbox's menu. Traffic through it or Aperture counts as activity. So does a running command, except for a server or watcher started with both `background: true` and `silent: true`. That keeps the sandbox awake only while an agent in its project works (up to the command limit) or its terminal reads or writes.
+An open portal alone doesn't keep a sandbox awake past the idle timeout. [Opening its page](../guide/browsers.md#show-a-page-to-others) wakes it again, unless everybody can see it. To leave a preview available, choose **Keep awake** in the sandbox's menu. Traffic through it or Aperture counts as activity. So does a running command, except for a server or watcher started with both `background: true` and `silent: true`. That keeps the sandbox awake only while an agent in its project works (up to the command limit) or its terminal reads or writes.
 
 ## Templates
 

@@ -44,4 +44,6 @@ A **portal** gives a port of an environment an address on the internet. Use it t
 2. Choose **Open a portal…** at a port in [Glance](workspace.md#glance), or **Add** in **Settings → Portal**.
 3. Choose who can see it, only you, anyone with the link, or everybody, and for how long.
 
+**If the sandbox behind it sleeps**, opening the page wakes it, and the page follows automatically. If too many are awake, it waits until one goes to sleep. Only whoever you let in can wake it: a portal for everybody says that it's asleep, as any robot on the internet could keep it awake. Nor does a tab that is already open. Once a sandbox is archived, its server has to be started again.
+
 Agents can open one too, and ask you first. A [page that an agent made](agents.md#pages) is shared in the same way, and is available even when its environment sleeps.

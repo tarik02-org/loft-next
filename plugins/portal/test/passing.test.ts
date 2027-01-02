@@ -24,7 +24,20 @@ import type { Portal } from "../src/Portal.ts";
 import { makeAnswering } from "../src/server/answering.ts";
 import { Portals } from "../src/server/Portals.ts";
 import { PortalStore } from "../src/server/PortalStore.ts";
-import { ASLEEP, craftOf, DOMAIN, HOME, POLICY, PortalsHere, shown, STUDIO, wanted } from "./portalHost.ts";
+import { HOW_FAR } from "../src/server/waking.ts";
+import {
+  ASLEEP,
+  craftOf,
+  DOMAIN,
+  HOME,
+  POLICY,
+  PortalsHere,
+  shown,
+  sleeper,
+  STUDIO,
+  unavailable,
+  wanted,
+} from "./portalHost.ts";
 
 const PAGE = { accept: "text/html" };
 
@@ -194,6 +207,18 @@ const asked = Effect.fnUntraced(function* (...given: Parameters<typeof request>)
   return { status: statusCode, headers, cookie, text: yield* Effect.promise(() => body.text()) };
 });
 const shownBy = ({ cookie }: { readonly cookie: string }) => cookie.split(";")[0] ?? "";
+
+/** A portal to the sandbox that sleeps, and what a browser shows there that was let in. */
+const asleepFor = Effect.fnUntraced(function* (audience: "me" | "link", port = 1) {
+  const portal = yield* opened({ target: { _tag: "Port", environmentId: ASLEEP.id, port }, audience });
+  const way = new URL(audience === "link" ? portal.url : yield* (yield* Portals).enter(portal.label, "/"));
+  const cookie = shownBy(yield* asked(portal, `${way.pathname}${way.search}`));
+  Object.assign(sleeper, { asked: 0, isAwake: false, closedFor: 0 });
+  return { portal, cookie };
+});
+/** What the page is told first, which its script draws. */
+const firstIn = ({ text }: { readonly text: string }) =>
+  JSON.parse(/<script id="now" type="application\/json">(.*?)<\/script>/.exec(text)?.[1] ?? "null");
 
 const All = Layer.mergeAll(DevServerLive, DoorLive, NodeHttpClient.layerUndici).pipe(Layer.provideMerge(PortalsHere));
 
@@ -367,6 +392,84 @@ layer(All, { excludeTestServices: true })("a portal", (it) => {
       ]);
       // Strangers may come there, who are not told whose it is.
       expect(answers.filter(({ text }) => /loft|<svg/i.test(text))).toEqual([]);
+    }),
+  );
+
+  it.effect("wakes the sandbox for who loads a page, and opens that once its server takes connections", () =>
+    Effect.gen(function* () {
+      const { portal, cookie } = yield* asleepFor("link", (yield* DevServer).port);
+      const isReady = yield* Deferred.make<void>();
+      sleeper.wakes = Effect.as(Deferred.await(isReady), { _tag: "Awake" });
+      sleeper.closedFor = 2;
+      const page = yield* asked(portal, "/heard?tide=high", { headers: { ...PAGE, cookie } });
+      expect([page.status, sleeper.asked, firstIn(page)._tag]).toEqual([503, 1, "Waits"]);
+      const howFar = yield* Effect.forkChild(asked(portal, HOW_FAR, { headers: { cookie } }), {
+        startImmediately: true,
+      });
+      yield* Deferred.succeed(isReady, undefined);
+      const { text } = yield* Fiber.join(howFar).pipe(waitFor("the page to hear that its sandbox is awake"));
+      expect([JSON.parse(text), sleeper.closedFor]).toEqual([{ _tag: "Opens" }, 0]);
+      const there = yield* asked(portal, "/heard?tide=high", { headers: { ...PAGE, cookie } });
+      expect([there.status, JSON.parse(there.text).url]).toEqual([200, "/heard?tide=high"]);
+    }),
+  );
+
+  const ARCHIVED = {
+    _tag: "Stops",
+    says: "The sandbox behind this page was archived",
+    why: "Its server has to be started again.",
+  };
+  it.effect.each([
+    {
+      what: "that all places are taken, and waits for one",
+      wakes: Effect.succeed({ _tag: "Full" } as const),
+      me: expect.objectContaining({ _tag: "Waits", says: "Waiting for a free place" }),
+      link: expect.objectContaining({ _tag: "Waits", says: "Waiting for a free place" }),
+    },
+    {
+      what: "that it was archived, and where it is to who may go there",
+      wakes: Effect.succeed({ _tag: "Archived" } as const),
+      me: { ...ARCHIVED, link: { says: "Open it in Loft", to: `${HOME}/sandboxes?row=${ASLEEP.id}` } },
+      link: ARCHIVED,
+    },
+    {
+      what: "why it did not wake, and no stranger what the person's servers are called",
+      wakes: Effect.fail(unavailable("Unreachable", "nimbus says </script>")),
+      me: expect.objectContaining({ _tag: "Stops", why: "Nimbus says </script>." }),
+      link: expect.objectContaining({ _tag: "Stops", why: "It didn't wake up." }),
+    },
+  ])("says at once $what", ({ wakes, me, link }) =>
+    Effect.gen(function* () {
+      for (const [audience, says] of [["me", me] as const, ["link", link] as const]) {
+        const { portal, cookie } = yield* asleepFor(audience);
+        sleeper.wakes = wakes;
+        const page = yield* asked(portal, "/", { headers: { ...PAGE, cookie } });
+        const later = yield* asked(portal, HOW_FAR, { headers: { cookie } });
+        expect([page.status, firstIn(page), JSON.parse(later.text)]).toEqual([503, says, says]);
+      }
+    }),
+  );
+
+  it.effect("wakes nothing for everybody, for who was not let in, or for what asks in the background", () =>
+    Effect.gen(function* () {
+      const { portal, cookie } = yield* asleepFor("link");
+      const target = { _tag: "Port", environmentId: ASLEEP.id, port: 5173 } as const;
+      const open = yield* opened({ target });
+      const answers = [
+        yield* asked(open, "/", { headers: PAGE }),
+        yield* asked(open, HOW_FAR),
+        yield* asked(portal, HOW_FAR),
+        yield* asked(portal, "/news", { headers: { cookie } }),
+        yield* asked(portal, "/", { method: "POST", body: "x", headers: { ...PAGE, cookie } }),
+      ];
+      expect(answers.map(({ status, headers }) => [status, headers["retry-after"]])).toEqual([
+        [503, "5"],
+        [503, "5"],
+        [401, undefined],
+        [503, "5"],
+        [503, "5"],
+      ]);
+      expect(sleeper.asked).toBe(0);
     }),
   );
 

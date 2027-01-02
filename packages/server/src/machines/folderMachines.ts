@@ -7,6 +7,7 @@ import type { Plugin } from "@loft/plugin/Plugin";
 import { Environments } from "@loft/plugin/server/Environments";
 import type { EnvironmentProvider } from "@loft/plugin/server/EnvironmentProvider";
 import { ProviderError, unavailableBy } from "@loft/plugin/server/EnvironmentProvider";
+import { PortClosed } from "@loft/plugin/server/PortConnection";
 import * as ServerPlugin from "@loft/plugin/server/ServerPlugin";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -15,6 +16,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import { EnvironmentPrograms } from "../environments/EnvironmentPrograms.ts";
 import { EnvironmentProviders } from "../environments/EnvironmentProviders.ts";
+import { connectLocally } from "../environments/localPort.ts";
 import { makeWorkplaces } from "../environments/workplaces.ts";
 
 type DiskError = Effect.Error<ReturnType<FileSystem.FileSystem["exists"]>>;
@@ -60,6 +62,13 @@ export const makeFolderMachines = Effect.fn("makeFolderMachines")(function* (opt
     return undefined;
   });
   const isAsleep = (ref: string) => onDisk(fs.exists(`${at(ref)}/asleep`));
+  const mustRun = Effect.fnUntraced(function* (ref: string) {
+    yield* isThere(ref);
+    if (yield* isAsleep(ref)) {
+      return yield* new ProviderError({ reason: "Unavailable", detail: `${ref} is asleep` });
+    }
+    return undefined;
+  });
 
   const run: EnvironmentProvider["open"] = Effect.fnUntraced(function* (ref, argv, on) {
     const own = [`HOME=${at(ref)}/home`, `TMPDIR=${at(ref)}/t`, "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "SHELL=/bin/sh"];
@@ -127,11 +136,12 @@ export const makeFolderMachines = Effect.fn("makeFolderMachines")(function* (opt
       return all.flat();
     }),
     open: Effect.fnUntraced(function* (ref, argv, on) {
-      yield* isThere(ref);
-      if (yield* isAsleep(ref)) {
-        return yield* new ProviderError({ reason: "Unavailable", detail: `${ref} is asleep` });
-      }
+      yield* mustRun(ref);
       return yield* run(ref, argv, on);
+    }),
+    connect: Effect.fnUntraced(function* (ref, port) {
+      yield* mustRun(ref);
+      return yield* Effect.catchTag(connectLocally(port), "SocketError", () => new PortClosed({ port }));
     }),
   };
   /** Also in one that is asleep. */
