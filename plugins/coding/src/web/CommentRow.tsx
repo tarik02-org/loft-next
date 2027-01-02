@@ -34,7 +34,9 @@ export function CommentRow({ of, comment, text, children }: CommentRowProps) {
       {/* On a phone the name goes before what can be done, which is as wide as fingers are. */}
       <div className="flex min-h-6 min-w-0 items-center gap-2 max-md:flex-wrap">
         <h3 className="flex min-w-0 flex-1 max-md:basis-40 items-center gap-2 text-muted-foreground">
-          <PersonLabel person={author} />
+          <span data-find="" className="contents">
+            <PersonLabel person={author} />
+          </span>
           <PageLink url={url} className="shrink-0 hover:text-foreground [a&]:hover:underline">
             <Ago at={at} />
           </PageLink>

@@ -122,6 +122,7 @@ export const CONTRACT = {
     "dragging",
     "EditDiff",
     "fields",
+    "FindBar",
     "firstFocus",
     "firstRows",
     "Fold",

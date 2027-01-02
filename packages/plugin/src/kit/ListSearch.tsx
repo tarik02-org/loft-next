@@ -101,12 +101,11 @@ export function ListSearch({
 
 function Words({ what, words, onWords, onEnter }: Pick<ListSearchProps, "what" | "words" | "onWords" | "onEnter">) {
   const field = useRef<HTMLInputElement>(null);
-  useOffers({
-    "list.search": () => {
-      field.current?.focus();
-      field.current?.select();
-    },
-  });
+  const focus = () => {
+    field.current?.focus();
+    field.current?.select();
+  };
+  useOffers({ "list.search": focus, "thread.find": focus });
   return (
     <SearchField
       ref={field}

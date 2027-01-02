@@ -17,14 +17,18 @@ interface Looking {
   readonly folded: Pick<ReadonlySet<string>, "has">;
   /** The file that the view begins at, if not at the top. */
   readonly start: string | undefined;
+  /** Whether somebody looks for words in all of them. */
+  readonly isSearched: boolean;
 }
 
-/** The files whose lines are read. Nobody sees those of a folded one. */
+/** The files whose lines are read. Nobody sees those of a folded one, but they are searched. */
 export const filesRead = (
   files: ReadonlyArray<ChangedFile>,
-  { near, folded, start }: Looking,
+  { near, folded, start, isSearched }: Looking,
 ): ReadonlyArray<ChangedFile> =>
-  files.filter(({ path }, index) => (index < FIRST || near.has(path) || path === start) && !folded.has(path));
+  files.filter(
+    ({ path }, index) => isSearched || ((index < FIRST || near.has(path) || path === start) && !folded.has(path)),
+  );
 
 interface Read {
   readonly loaded: Pick<ReadonlyMap<string, unknown>, "has">;
