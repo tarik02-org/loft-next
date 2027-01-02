@@ -4,6 +4,7 @@ import { spentOf, tokensOf } from "@loft/domain/Usage";
 import type { Citation } from "@loft/domain/Citation";
 import { citedBelow, withPlainMentions } from "@loft/domain/Mention";
 import type { CitedWords } from "@loft/domain/Mention";
+import { canTakeBack } from "@loft/domain/Thread";
 import type * as Thread from "@loft/domain/Thread";
 import {
   CalendarClockIcon,
@@ -41,6 +42,7 @@ import { TimelineContext } from "#/components/timeline/context.ts";
 import { SaidBefore } from "@loft/ui/SaidBefore";
 import { MessageMarks } from "#/components/timeline/MessageMarks.tsx";
 import { SaidText, Unanswered } from "#/components/timeline/Replies.tsx";
+import { Recorded, Unwritten } from "#/components/timeline/VoiceMessage.tsx";
 import { WrittenBy } from "#/components/timeline/WrittenBy.tsx";
 import { PART, TEXT } from "@loft/ui/flight";
 import { useReferring } from "#/components/timeline/useReferring.ts";
@@ -246,7 +248,7 @@ function MessageMenu({
               copyText(selected);
             },
           },
-          {
+          long.text !== "" && {
             label: "Copy message",
             icon: CopyIcon,
             onSelect: () => {
@@ -280,9 +282,10 @@ function OwnMessage({ row }: { readonly row: RowOf<"user"> }) {
   // On its way to the agent it has no place yet, and nothing can be done with it but to copy it.
   const position = row.item?.position;
   const place = position === undefined ? undefined : { position, isOwn: !row.isAutomatic };
+  const { recording } = row;
   const hasText = row.text !== "" || row.lineComments.length > 0;
   const versions = position === undefined ? undefined : changes?.versions.get(position);
-  const held = row.waits?.isHeld === true ? row.waits : undefined;
+  const held = row.waits !== undefined && canTakeBack(row.waits) ? row.waits : undefined;
   const takeBack = () => {
     if (held !== undefined) {
       changes?.takeBack(held);
@@ -307,7 +310,7 @@ function OwnMessage({ row }: { readonly row: RowOf<"user"> }) {
           row.steer ? "flex-row-reverse flex-wrap items-center gap-x-2" : "flex-col items-end",
         )}
       >
-        {hasText && (
+        {(hasText || recording !== undefined) && (
           <MessageMenu
             position={position}
             long={long}
@@ -322,19 +325,25 @@ function OwnMessage({ row }: { readonly row: RowOf<"user"> }) {
             className="relative max-w-[80%] min-w-0 rounded-2xl bg-message p-3 text-message-foreground"
           >
             <h3 className="sr-only select-none">{row.isAutomatic ? "Automation" : "You"}</h3>
-            <CitedContext value={citedIn(row)}>
-              <OfPersonContext value={!row.isAutomatic}>
-                <WithAttached
-                  files={row.files}
-                  captures={row.captures}
-                  textOf={(index) => (
-                    <CapturedText item={row.item} index={index} text={row.captures[index]?.text ?? ""} />
-                  )}
-                >
-                  <CollapsibleBody id={row.id} long={long} lineComments={row.lineComments} />
-                </WithAttached>
-              </OfPersonContext>
-            </CitedContext>
+            {recording !== undefined && <Recorded recording={recording} />}
+            {hasText && (
+              <CitedContext value={citedIn(row)}>
+                <OfPersonContext value={!row.isAutomatic}>
+                  <WithAttached
+                    files={row.files}
+                    captures={row.captures}
+                    textOf={(index) => (
+                      <CapturedText item={row.item} index={index} text={row.captures[index]?.text ?? ""} />
+                    )}
+                  >
+                    <div className={cn(recording !== undefined && "mt-2")}>
+                      <CollapsibleBody id={row.id} long={long} lineComments={row.lineComments} />
+                    </div>
+                  </WithAttached>
+                </OfPersonContext>
+              </CitedContext>
+            )}
+            {recording !== undefined && <Unwritten row={row} />}
             {row.request !== undefined && (
               <div className="mt-2 border-t border-foreground/10 pt-2 text-xs">
                 <button
@@ -380,7 +389,9 @@ function OwnMessage({ row }: { readonly row: RowOf<"user"> }) {
               )}
               {place !== undefined && <MessageActions {...place} />}
               {held !== undefined && <Action {...TAKE_BACK} onClick={takeBack} />}
-              <CopyButton text={() => wholeText(threadId, long)} label="Copy message" />
+              {(hasText || recording === undefined) && (
+                <CopyButton text={() => wholeText(threadId, long)} label="Copy message" />
+              )}
               {position !== undefined && hasText && (
                 <ReferenceActions position={position} long={long} isOwn={!row.isAutomatic} />
               )}
@@ -398,7 +409,8 @@ function OwnMessage({ row }: { readonly row: RowOf<"user"> }) {
 
 /** One that is only on its way to the agent is there within a moment as a rule, and would say so in passing. */
 const Waits = ({ row: { waits } }: { readonly row: RowOf<"user"> }) =>
-  waits !== undefined && (
+  waits !== undefined &&
+  waits.unwritten === undefined && (
     <span
       className={cn(
         "shrink-0 text-xs text-muted-foreground transition-opacity",

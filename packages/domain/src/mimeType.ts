@@ -11,6 +11,7 @@ const SOUNDS = new Map([
   ["ogg", "audio/ogg"],
   ["m4a", "audio/mp4"],
   ["flac", "audio/flac"],
+  ["weba", "audio/webm"],
 ]);
 const SOUND_TYPES = new Set(SOUNDS.values());
 const VIDEO_TYPES = new Set(VIDEOS.values());

@@ -37,6 +37,7 @@ export const handedIn = (message: NewMessage): HandedOn | undefined =>
 /** Files of a message, with those that belong to what was captured. */
 export const filesOf = (message: NewMessage): ReadonlyArray<Attachment.AttachmentId> => [
   ...("attachmentIds" in message ? (message.attachmentIds ?? []) : []),
+  ...(message.source === "user" && message.recording !== undefined ? [message.recording.attachmentId] : []),
   ...("captures" in message ? (message.captures ?? []) : []).flatMap((capture) => capture.attachmentIds),
   ...(handedIn(message)?.attachments ?? []).map(({ id }) => id),
 ];
@@ -58,7 +59,7 @@ export const messageOf = (message: NewMessage, files: ReadonlyArray<Attachment.A
   const attachments = files.length === 0 ? {} : { attachments: files };
   switch (message.source) {
     case "user": {
-      const { captures = [], handed, key, through, via, before, forwarded, sumUpFirst } = message;
+      const { captures = [], handed, key, through, via, before, forwarded, sumUpFirst, recording } = message;
       return {
         _tag: "User",
         text: saidIn(message),
@@ -70,6 +71,7 @@ export const messageOf = (message: NewMessage, files: ReadonlyArray<Attachment.A
         ...attachments,
         ...capturesOf([...captures, ...(handed?.captures ?? [])]),
         ...(sumUpFirst === undefined ? {} : { sumUpFirst }),
+        ...(recording === undefined ? {} : { recording }),
       };
     }
     case "agent":

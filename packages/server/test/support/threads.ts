@@ -1,5 +1,7 @@
 import { ask } from "@loft/database/Store";
 import { mentionHref } from "@loft/domain/Mention";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
+import { isStatusAlone } from "@loft/domain/quietEnd";
 import type { Project } from "@loft/domain/Project";
 import type * as Thread from "@loft/domain/Thread";
 import type { ZoneId } from "@loft/domain/Zone";
@@ -11,11 +13,29 @@ import { Projects } from "../../src/projects/Projects.ts";
 
 // What tests of the server look at and make again and again, whatever they are about.
 
-/** All that was said in a thread, or what came after a position. */
-export const itemsOf = (id: Thread.ThreadId, after = 0) =>
+/** All that is kept of a thread, or what came after a position. */
+export const keptOf = (id: Thread.ThreadId, after = 0) =>
   Effect.flatMap(History, ({ itemsAfter }) => itemsAfter(id, after));
 
-export const lastPosition = (id: Thread.ThreadId) => Effect.map(itemsOf(id), (items) => items.at(-1)?.position ?? 0);
+/** What was said, without the calls of `status` by which agents end their turns: few tests are about that. */
+export const withoutStatus = (items: ReadonlyArray<Thread.Item>): ReadonlyArray<Thread.Item> =>
+  items.flatMap((item) => {
+    const { content } = item;
+    if (content._tag === "ToolResult" && content.name === STATUS_TOOL) {
+      return [];
+    }
+    if (content._tag !== "Assistant" || isStatusAlone(content)) {
+      return content._tag === "Assistant" ? [] : [item];
+    }
+    return [
+      { ...item, content: { ...content, toolCalls: content.toolCalls.filter(({ name }) => name !== STATUS_TOOL) } },
+    ];
+  });
+
+/** All that was said in a thread, or what came after a position. */
+export const itemsOf = (id: Thread.ThreadId, after = 0) => Effect.map(keptOf(id, after), withoutStatus);
+
+export const lastPosition = (id: Thread.ThreadId) => Effect.map(keptOf(id), (items) => items.at(-1)?.position ?? 0);
 
 export const startedBy = (id: Thread.ThreadId) => Effect.flatMap(ThreadStore, (store) => ask(store.startedBy(id)));
 

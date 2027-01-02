@@ -34,7 +34,7 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "1 minute" })((it) 
         expect(reports).toHaveLength(2);
         expect(reports.find(({ title }) => title === "say hi")?.text).toContain("say hi");
         // The agent went on once it had them.
-        expect(items.at(-2)?.content._tag).toBe("Assistant");
+        expect(items.at(-1)?.content._tag).toBe("Assistant");
         expect(items.findLastIndex(({ content }) => content._tag === "Report")).toBeLessThan(items.length - 1);
       }),
     ),

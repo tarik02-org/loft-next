@@ -14,12 +14,12 @@ import { AgentRunner } from "../src/agent/AgentRunner.ts";
 import { Subscriptions } from "../src/events/Subscriptions.ts";
 import { ThreadEvents } from "../src/threads/ThreadEvents.ts";
 import { Threads } from "../src/threads/Threads.ts";
-import { quiet, say, start, thread } from "./support/loft/acting.ts";
+import { quiet, say, settled, start, thread } from "./support/loft/acting.ts";
 import { LoftThatStops, onServer, restart, startAnother } from "./support/loft/loftTest.ts";
 import { forFile } from "./support/forFile.ts";
 import { CLAUDE, turnOnClaude } from "./support/kits/claude.ts";
 import { call, reportsIn } from "./support/plain.ts";
-import { childrenOf, itemsOf, linkTo, startedBy } from "./support/threads.ts";
+import { childrenOf, keptOf, lastPosition, linkTo, startedBy } from "./support/threads.ts";
 
 const api = await forFile(makeStandIn());
 
@@ -34,7 +34,7 @@ const tagsOf = (items: ReadonlyArray<Thread.Item>) => items.map(({ content }) =>
 const childOf = Effect.fnUntraced(function* (id: Thread.ThreadId) {
   const [child] = yield* childrenOf(id);
   const { id: childId } = yield* Effect.fromNullishOr(child);
-  return { id: childId, items: yield* itemsOf(childId) };
+  return { id: childId, items: yield* keptOf(childId) };
 });
 
 /** An agent that has started a thread, which listens to a third one and rests: nobody has told the first one anything. */
@@ -114,7 +114,7 @@ layer(
   it.effect("waits for what will still wake a thread, also over a restart", () =>
     Effect.gen(function* () {
       const { asker, id } = yield* onServer(listening);
-      const ends = (yield* onServer(itemsOf(id))).filter(
+      const ends = (yield* onServer(keptOf(id))).filter(
         ({ content }) => content._tag === "ToolResult" && content.name === "status",
       );
       expect(ends).toMatchObject([
@@ -124,10 +124,10 @@ layer(
       yield* restart({ plugins: [claudePlugin] });
       yield* onServer(
         Effect.gen(function* () {
-          expect(reportsIn(yield* itemsOf(asker))).toEqual([]);
+          expect(reportsIn(yield* keptOf(asker))).toEqual([]);
           yield* endListening(id);
           expect(reportsIn(yield* quiet(asker, 1))).toMatchObject([{ threadId: id, state: "done" }]);
-          expect(asksIn(yield* itemsOf(id))).toHaveLength(1);
+          expect(asksIn(yield* keptOf(id))).toHaveLength(1);
         }),
       );
     }),
@@ -137,7 +137,9 @@ layer(
     onServer(
       Effect.gen(function* () {
         const { id } = yield* thread();
-        const asked = yield* say(id, "= The tide is high");
+        const before = yield* lastPosition(id);
+        yield* say(id, "= The tide is high");
+        const asked = yield* keptOf(id, before);
         expect(tagsOf(asked)).toEqual(["User", "Assistant", "User", "Assistant", "ToolResult"]);
         expect(asksIn(asked)).toMatchObject([{ content: { text: expect.stringContaining("do not write it again") } }]);
 
@@ -159,15 +161,15 @@ layer(
           const seen = yield* shown(id, "high");
           yield* runner.stop(id);
           yield* goesOn;
-          const cut = yield* itemsOf(id).pipe(waitUntil("the end", (items) => saidIn(items).length > 0));
+          const cut = yield* keptOf(id).pipe(waitUntil("the end", (items) => saidIn(items).length > 0));
           expect(cut.at(-1)?.content).toMatchObject({ _tag: "Assistant", text: seen, stopped: true, toolCalls: [] });
 
           yield* runner.goOn(id);
-          yield* quiet(id, 0);
+          yield* settled(id, cut.at(-1)?.position ?? 0);
           const last = api.requests.at(-1)?.body["messages"];
           expect(JSON.stringify(last)).toContain("go on right behind its last word");
           expect(JSON.stringify(last)).toContain(seen);
-          expect(asksIn(yield* itemsOf(id))).toEqual([]);
+          expect(asksIn(yield* keptOf(id))).toEqual([]);
         }),
       ),
     );

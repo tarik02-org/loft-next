@@ -5,6 +5,7 @@ import { useEnvironments, useOfThreads, useProjects, useThreadFamily } from "@lo
 import { useChosen } from "#/appearance/appearance.ts";
 import { NotReadYet } from "#/components/frame/Away.tsx";
 import type { EquipmentWord } from "@loft/domain/Equipment";
+import { useSpeechModels } from "@loft/client/queries/models";
 import { useThreadRequests } from "@loft/client/queries/requests";
 import { useCompact } from "@loft/client/queries/threads";
 import { useSettingsFor } from "@loft/client/queries/together";
@@ -12,6 +13,7 @@ import { useUsage } from "@loft/client/glance/useUsage";
 import type { CallId } from "@loft/domain/CallId";
 import type * as Project from "@loft/domain/Project";
 import type { Request } from "@loft/domain/Request";
+import { speechModelsIn } from "@loft/domain/speechModels";
 import type { TerminalId } from "@loft/domain/Terminal";
 import type * as Thread from "@loft/domain/Thread";
 import { useViewRef, useViewSet } from "@loft/plugin/client/view";
@@ -201,6 +203,7 @@ function Page({ thread, project, words }: PageProps) {
     },
   };
   const offered = useOffered(settings);
+  const speechModels = speechModelsIn(settings, useSpeechModels());
   const run = useThreadRun({
     thread,
     isWorking: working,
@@ -283,6 +286,7 @@ function Page({ thread, project, words }: PageProps) {
     goOnWith,
     openMarked,
     offered,
+    speechModels,
     changes,
     asker,
   };

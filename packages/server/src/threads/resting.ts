@@ -17,10 +17,14 @@ import { lastSaidOf } from "./lastWord.ts";
 import { makeModelChoice } from "./modelChoice.ts";
 import { makeOneThread } from "./oneThread.ts";
 import { makePosting } from "./posting.ts";
+import type { makeSpeaking } from "./speaking.ts";
 import type { Threads } from "./Threads.ts";
 
 /** How an agent comes to rest, and goes on with what it had. */
-export const makeResting = Effect.fn("makeResting")(function* () {
+export const makeResting = Effect.fn("makeResting")(function* ({
+  unwritten,
+  takeOutSpoken,
+}: Pick<Effect.Success<ReturnType<typeof makeSpeaking>>, "unwritten" | "takeOutSpoken">) {
   const store = yield* ThreadStore;
   const inbox = yield* ThreadInbox;
   const marks = yield* MarkStore;
@@ -140,12 +144,15 @@ export const makeResting = Effect.fn("makeResting")(function* () {
         : transaction(Effect.flatMap(ask(store.hold(id)), (held) => comeToRest(id, state, held)));
     }),
     waiting: Effect.fn("Threads.waiting")(function* (id) {
+      // First, as one that is written down meanwhile is in both then.
+      const spoken = yield* unwritten(id);
       const untaken = yield* ask(inbox.untaken(id));
       if (untaken.length === 0) {
-        return [];
+        return spoken;
       }
       const hasBegun = (yield* history.lastTurn(id)) !== undefined;
-      return untaken.flatMap(({ id: messageId, at, isHeld, isThrottled, message }) =>
+      const here = new Set(untaken.flatMap(({ message }) => (message._tag === "User" ? (message.sentAs ?? []) : [])));
+      const written = untaken.flatMap(({ id: messageId, at, isHeld, isThrottled, message }): typeof spoken =>
         message._tag === "User" &&
         (writerOf(message) === "person" ||
           message.writer !== undefined ||
@@ -153,10 +160,13 @@ export const makeResting = Effect.fn("makeResting")(function* () {
           ? [{ id: messageId, at, content: message, ...(isHeld ? { isHeld } : {}) }]
           : [],
       );
+      return [...written, ...spoken.filter(({ content }) => !here.has(content.sentAs ?? ""))].toSorted(
+        (one, other) => one.at - other.at,
+      );
     }),
     takeOut: Effect.fn("Threads.takeOut")(function* (id, messageId) {
       yield* turn(id);
-      const became = yield* ask(inbox.takeOut(id, messageId));
+      const became = (yield* takeOutSpoken(id, messageId)) ? "taken" : yield* ask(inbox.takeOut(id, messageId));
       if (became === undefined) {
         return yield* new NotFound({ entity: "Message", id: messageId });
       }

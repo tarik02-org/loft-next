@@ -1,6 +1,6 @@
 import type { Attachment } from "@loft/domain/Attachment";
 import type { MessageCredential } from "@loft/domain/MessageCredential";
-import type { MessageFolder, SendMessage, ThreadId, Turn } from "@loft/domain/Thread";
+import type { MessageFolder, MessageRecording, SendMessage, ThreadId, Turn } from "@loft/domain/Thread";
 import { onFailed } from "@loft/utils/ending";
 import * as Effect from "effect/Effect";
 import { createStore, useStore } from "zustand";
@@ -19,6 +19,7 @@ export interface Sent {
   /** The last position that the thread had then. */
   readonly after: number;
   readonly text: string;
+  readonly recording: MessageRecording | undefined;
   readonly files: ReadonlyArray<Attachment>;
   readonly captures: ReadonlyArray<DraftCapture>;
   readonly lineComments: ReadonlyArray<DraftLineComment>;
@@ -72,7 +73,7 @@ export const useSent = (threadId: ThreadId): ReadonlyArray<Sent> =>
   useStore(sentHere.store, (all) => all.get(threadId) ?? NONE);
 
 export const sentOf = (
-  { text }: SendMessage,
+  { text, recording }: SendMessage,
   {
     files,
     captures = [],
@@ -93,7 +94,8 @@ export const sentOf = (
   at: Date.now(),
   after,
   text,
-  files,
+  recording,
+  files: files.filter(({ id }) => id !== recording?.attachmentId),
   captures,
   lineComments,
   folders,
@@ -119,6 +121,7 @@ export const rowOf = ({
   id,
   at,
   text,
+  recording,
   files,
   captures,
   lineComments,
@@ -130,6 +133,7 @@ export const rowOf = ({
   id,
   at,
   text,
+  recording,
   files,
   captures: captures.map((capture) => ({ ...capture, attachmentIds: capture.files.map((file) => file.id) })),
   lineComments,
