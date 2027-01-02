@@ -80,8 +80,11 @@ export interface Shown {
   readonly doubt?: string | undefined;
   /** What goes out with it, for the person to look at. */
   readonly pictures?: ReadonlyArray<PictureSent> | undefined;
-  /** The repository that it is done in, where the words of a call may mean another one: an approver is told of it. */
-  readonly repository?: RepositoryMeant | undefined;
+  /**
+   * The repository that it is done in, where the words of a call may mean another one. It is looked up for an approver
+   * alone, as it may take long.
+   */
+  readonly repository?: Effect.Effect<RepositoryMeant | undefined, Tool.ToolFailure> | undefined;
 }
 type Showing = Effect.Effect<Shown, Tool.ToolFailure, Caller>;
 

@@ -74,7 +74,7 @@ it("names what is acted on, and tells a deletion from the push that it is a kind
   expect(JSON.parse(now)).toMatchObject({
     target: "acme/app:tides",
     does: "delete the branch tides of acme/app",
-    repository: "acme/app, the one of this project",
+    repository: "#12 of acme/app, the one of this project",
   });
   expect(JSON.parse(before)).toEqual([
     { action: "thread.send", target: "Harbour", thread: "Tide table", details: "Don't sail on Friday" },

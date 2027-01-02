@@ -1060,9 +1060,10 @@ it.effect("says before a merge which one it is, and what else is merged", () =>
     const alone = yield* coding.shown(thread, "pulls__merge");
     const whole = yield* coding.shown(thread, "pulls__merge", { pull: "acme/app#53" });
     const repository = { name: "acme/app", number: 71, isOfProject: true, isOfThread: true, others: [] };
-    expect(alone).toEqual({ about: "Light the lamp (lamp → main)", doubt: undefined, repository });
-    expect(whole).toEqual({
-      repository: { ...repository, number: 53, isOfThread: false },
+    expect(yield* alone.repository ?? Effect.undefined).toEqual(repository);
+    expect(yield* whole.repository ?? Effect.undefined).toEqual({ ...repository, number: 53, isOfThread: false });
+    expect(alone).toMatchObject({ about: "Light the lamp (lamp → main)", doubt: undefined });
+    expect(whole).toMatchObject({
       about: "Change 53 (branch-53 → main)",
       doubt: "Merges acme/app#51 and acme/app#52 too",
     });

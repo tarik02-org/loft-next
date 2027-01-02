@@ -169,27 +169,30 @@ export const makeKit = Effect.fn("makeKit")(function* () {
   });
 
   /** Where it is done, for an approver. The key of a project in a tracker is a part of each of its names. */
-  const whereIs = Effect.fnUntraced(function* (ref: ItemRef) {
-    const { accountId, repository: name, kind, number } = ref;
-    if (!name.includes("/")) {
-      return {};
-    }
-    const { projectId, threadId } = yield* Caller;
-    const address = (yield* accounts.list).find(({ id }) => id === accountId)?.address;
-    const here = yield* links.checkouts(projectId);
-    const isOfProject = here.some((one) => one.address === address && isSameRepository(one.repository, name));
-    const others = here.map(({ repository }) => repository).filter((one) => !isSameRepository(one, name));
-    const numbered = (yield* links.ofThread(threadId)).filter(
-      (one) => one.ref.kind === kind && one.ref.number === number,
-    );
+  const whereIs = Effect.fnUntraced(function* (goal: Effect.Effect<ItemRef, ForgeProblem, Caller>) {
+    const caller = yield* Caller;
+    const repository = Effect.gen(function* () {
+      const ref = yield* goal;
+      const { accountId, repository: name, kind, number } = ref;
+      if (!name.includes("/")) {
+        return undefined;
+      }
+      const address = (yield* accounts.list).find(({ id }) => id === accountId)?.address;
+      const here = yield* links.checkouts(caller.projectId);
+      const isOfProject = here.some((one) => one.address === address && isSameRepository(one.repository, name));
+      const others = here.map((one) => one.repository).filter((one) => !isSameRepository(one, name));
+      const numbered = (yield* links.ofThread(caller.threadId)).filter(
+        (one) => one.ref.kind === kind && one.ref.number === number,
+      );
+      const isOfThread =
+        (isOfProject || here.length === 0) && numbered.length === 1 && (yield* linkOf(ref)) !== undefined;
+      return { name, number, isOfProject, isOfThread, others: [...new Set(others)].toSorted() };
+    });
     return {
-      repository: {
-        name,
-        number,
-        isOfProject,
-        isOfThread: (isOfProject || here.length === 0) && numbered.length === 1 && (yield* linkOf(ref)) !== undefined,
-        others: [...new Set(others)].toSorted(),
-      },
+      repository: repository.pipe(
+        Effect.provideService(Caller, caller),
+        Effect.catchTag("ForgeProblem", Tool.toFailure),
+      ),
     };
   });
 
@@ -214,7 +217,7 @@ export const makeKit = Effect.fn("makeKit")(function* () {
     ) {
       const goal = meant.item(name, kind, account);
       const pictures = yield* picturing.shows(wanted, { goal, called: named }, callId);
-      return { ...pictures, ...(yield* whereIs(yield* goal)) };
+      return { ...pictures, ...(yield* whereIs(goal)) };
     }),
     /** Whether it goes through a workflow. */
     isTracked: Effect.fnUntraced(function* ({ accountId }: Pick<ItemRef, "accountId">) {

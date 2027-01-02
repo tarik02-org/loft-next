@@ -1,3 +1,4 @@
+import { replaceMentions } from "@loft/domain/Mention";
 import type { Step, ToApprove } from "@loft/plugin/server/Approvers";
 
 const nameOnly = (repository: string): string => repository.slice(repository.lastIndexOf("/") + 1).toLowerCase();
@@ -5,9 +6,13 @@ const nameOnly = (repository: string): string => repository.slice(repository.las
 /** What may be a repository or the address of something in it, with no letters of another alphabet after it. */
 const WORDS = /[a-z0-9_./:-]+/g;
 
+/** Of a mention, what it leads to and not its label, which is mostly a title that somebody else wrote. */
 const wordsOf = (text: string): ReadonlyArray<string> =>
-  Array.from(text.toLowerCase().matchAll(WORDS), ([word]) =>
-    word.replace(/^https?:\/\/[^/]+\//, "").replaceAll(/^[.:/-]+|[.:/-]+$/g, ""),
+  Array.from(
+    replaceMentions(text, ({ plugin, id }) => (plugin === undefined ? " " : ` ${id.replace(/^[0-9a-f-]{36}\//, "")} `))
+      .toLowerCase()
+      .matchAll(WORDS),
+    ([word]) => word.replace(/^https?:\/\/[^/]+\//, "").replaceAll(/^[.:/-]+|[.:/-]+$/g, ""),
   );
 
 /** Whether a text names it: whole, in the address of something there, or by its name alone if no other one is called so. */
@@ -29,7 +34,9 @@ const textsOf = (step: Step): { readonly own: string; readonly beside: ReadonlyA
   switch (step._tag) {
     case "Said": {
       const { text, answering = "", on } = step;
-      return { own: text, beside: [answering, on === undefined || on._tag === "Output" ? "" : (on.of ?? "")] };
+      const of = on === undefined || on._tag === "Output" ? "" : (on.of ?? "");
+      // Of `#12 Tides (pull acme/shop/12)`, the title is not theirs.
+      return { own: text, beside: [answering, of.slice(of.lastIndexOf("(") + 1)] };
     }
     case "Standing":
       return { own: step.standing, beside: [] };

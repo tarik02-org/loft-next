@@ -41,8 +41,8 @@ const CHANGED = Tool.failed(
   "What this would do is something else by now, and the person was asked about what it was. Look at how things are, and call it again.",
 );
 
-/** What else is checked out may change while the person thinks. */
-const asAgreed = ({ repository, ...shown }: Shown) => ({ ...shown, repository: repository?.name });
+/** What the person was shown of it. */
+const asShown = ({ repository: _repository, ...shown }: Shown) => shown;
 
 /** What a tool says itself that it is about to do. */
 interface OwnWord extends Pick<PluginAction, "kind"> {
@@ -182,7 +182,7 @@ export const makeSending = Effect.fn("makeSending")(function* (threadId: ThreadI
         detail,
         ...known,
       });
-      if (!Equal.equals(asAgreed(yield* looked), asAgreed(known))) {
+      if (!Equal.equals(asShown(yield* looked), asShown(known))) {
         return yield* CHANGED;
       }
       return { input, state, letter: undefined };

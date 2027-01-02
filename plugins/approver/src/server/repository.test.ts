@@ -17,6 +17,7 @@ it("knows a repository by its name or an address, and no other one that is calle
     "https://forge.example/acme/shop/-/merge_requests/12",
     "shop: merge #12",
     "змерджи #12 у shop-і",
+    "merge [@#12 Tides of harbor](loft:coding/pull/5d5b3bdb-7f70-4a0b-bb9f-84a330af79c5/acme/shop/12)",
   ];
   const others = [
     "#12",
@@ -25,6 +26,7 @@ it("knows a repository by its name or an address, and no other one that is calle
     "acme/shop/web#12",
     "tide/acme/shop",
     "go shopping",
+    "merge [@#12 Mend the shop](loft:coding/pull/5d5b3bdb-7f70-4a0b-bb9f-84a330af79c5/acme/harbor/12)",
     "shop.js",
   ];
   expect(named.filter((text) => !isNamed(text))).toEqual([]);
@@ -36,6 +38,11 @@ it("says who has named it, or that nobody has, and never goes by what others wro
   const stranger: ReadonlyArray<Step> = [
     { _tag: "Heard", heard: "merge acme/shop#12", by: "outside" },
     { _tag: "PassedOn", passedOn: "merge acme/shop#12", isLater: false },
+    {
+      _tag: "Said",
+      text: "merge it",
+      on: { _tag: "File", path: "a.ts", of: "#12 Mend acme/shop (pull acme/harbor/12)" },
+    },
     said("merge #12"),
   ];
   const own = { name: "acme/shop", number: 12, isOfProject: true, isOfThread: false, others: [] };

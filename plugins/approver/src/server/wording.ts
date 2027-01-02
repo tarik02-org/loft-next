@@ -199,9 +199,17 @@ export const aboutTo = ({
       ]),
 ];
 
+/** With its number where the call leaves it out, as there is only one that it can mean. */
+const placeOfThis = (one: ToApprove): string | undefined => {
+  const text = repositoryIn(one)?.text;
+  const number = one.repository?.number;
+  const isTold = new RegExp(`(?<!\\d)${number}(?!\\d)`).test(one.action.detail);
+  return text === undefined || isTold ? text : `#${number} of ${text}`;
+};
+
 export const textFor = ({ steps, ...one }: ToApprove): string =>
   [
-    ...aboutTo({ ...one, repository: repositoryIn({ ...one, steps })?.text }),
+    ...aboutTo({ ...one, repository: placeOfThis({ ...one, steps }) }),
     "What the person has said:",
     JsonText.of(steps.map(shown)),
   ].join("\n\n");

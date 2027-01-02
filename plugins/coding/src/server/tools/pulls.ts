@@ -328,7 +328,7 @@ export const pullTools = Tools.addMade(
             return {
               about: `${read.title} (${read.head} → ${read.base})`,
               doubt: mergesToo(read, yield* naming),
-              ...(yield* whereIs(read.ref)),
+              ...(yield* whereIs(Effect.succeed(read.ref))),
             };
           }),
           run: Effect.fnUntraced(function* ({ pull, account, method, commit }) {
@@ -451,6 +451,7 @@ export const pullTools = Tools.addMade(
             check: Schema.optionalKey(Schema.String.annotate({ description: "Its `check` in `pulls__read`" })),
           }),
           output: Schema.String,
+          shows: ({ pull, account }) => whereIs(meant.item(pull, "pull", account)),
           run: Effect.fnUntraced(function* ({ pull, account, check }) {
             const { threadId } = yield* Caller;
             const names = yield* using(meant.item(pull, "pull", account), (ref) =>
