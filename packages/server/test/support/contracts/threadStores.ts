@@ -905,13 +905,13 @@ export const threadStoresContract = <E>(
         const ceiling = markOf(TokenId.make("token")).ceiling;
         yield* spoken.add(id, said("one"), "sent:1", ceiling);
         yield* spoken.add(id, said("one again"), "sent:1", null);
-        yield* spoken.add(id, said("two"), null, null);
+        yield* spoken.add(id, said("two"), null, null, ModelId.make("demo/hears"));
         yield* spoken.add(id, said("three"), null, null);
         yield* spoken.add(other, said("elsewhere"), "sent:1", null);
         const [one, two, three] = yield* spoken.of(id);
         expect([one, two, three]).toMatchObject([
           { threadId: id, key: "sent:1", message: said("one"), ceiling, state: { _tag: "Writing" } },
-          { key: null, message: said("two"), ceiling: null },
+          { key: null, message: said("two"), ceiling: null, state: { _tag: "Writing", model: "demo/hears" } },
           { message: said("three") },
         ]);
         expect(yield* spoken.has(id, "sent:1")).toBe(true);

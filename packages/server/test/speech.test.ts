@@ -150,6 +150,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const { id: threadId } = yield* thread();
       const { id: chosen } = yield* (yield* Profiles).create({
         name: `Dictation ${name}`,
+        _tag: "Order",
         asks: "speech",
         models: [model("whisper-large-v3-turbo"), model("whisper-large-v3")],
       });

@@ -21,13 +21,14 @@ export const SpokenStoreTest = Layer.sync(SpokenStore, () => {
       ...new Set(found.flatMap(({ threadId, state }) => (state._tag === "Failed" ? [] : [threadId]))),
     ]),
     has,
-    add: Effect.fnUntraced(function* (threadId, message, key, ceiling) {
+    add: Effect.fnUntraced(function* (threadId, message, key, ceiling, model) {
       const at = yield* Clock.currentTimeMillis;
       if (key !== null && (yield* has(threadId, key))) {
         return;
       }
       const id = crypto.randomUUID();
-      spoken.set(id, { id, threadId, key, message, ceiling, state: { _tag: "Writing" }, at });
+      const state = { _tag: "Writing" as const, ...(model === undefined ? {} : { model }) };
+      spoken.set(id, { id, threadId, key, message, ceiling, state, at });
     }),
     set: (id, state) =>
       Effect.sync(() => {

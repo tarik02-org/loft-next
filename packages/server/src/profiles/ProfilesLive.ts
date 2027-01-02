@@ -95,7 +95,7 @@ const NO_AGENT = {
 } as const;
 
 const columns = Effect.fnUntraced(function* (input: SaveAnyProfile) {
-  if (Profile.isOrder(input)) {
+  if (input._tag === "Order") {
     return { ...NO_AGENT, asks: input.asks, models: yield* encodeModels(input.models) };
   }
   const { purpose = null, engine, model, effort, speed = "normal", maxSteps, handover = null } = input;
@@ -239,7 +239,7 @@ export const makeProfiles = Effect.fn("makeProfiles")(function* (store: ProfileQ
       return yield* new Rejected({ reason: { _tag: "Invalid" }, detail: "Choose zones or one project." });
     }
 
-    if (Profile.isOrder(input)) {
+    if (input._tag === "Order") {
       return;
     }
     const { engine, options } = input;
@@ -272,8 +272,8 @@ export const makeProfiles = Effect.fn("makeProfiles")(function* (store: ProfileQ
   const update = Effect.fn("Profiles.update")(function* (id: ProfileId, input: SaveAnyProfile) {
     yield* checkProfile(input);
     const before = yield* get(id);
-    if (Profile.isOrder(input) || Profile.isOrder(before)) {
-      if (!Profile.isOrder(input) || !Profile.isOrder(before)) {
+    if (input._tag === "Order" || before._tag === "Order") {
+      if (input._tag !== "Order" || before._tag !== "Order") {
         return yield* new Rejected({ reason: { _tag: "Invalid" }, detail: "What a profile is for can't be changed." });
       }
       yield* store.change(id, input);
@@ -324,7 +324,7 @@ export const makeProfiles = Effect.fn("makeProfiles")(function* (store: ProfileQ
       };
     }
     const profile = yield* get(chosen.profile);
-    if (Profile.isOrder(profile) || !profileIn(settings, profile)) {
+    if (profile._tag === "Order" || !profileIn(settings, profile)) {
       return yield* new NotFound({ entity: "Profile", id: chosen.profile });
     }
     const first = primary(profile);

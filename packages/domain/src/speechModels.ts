@@ -5,7 +5,6 @@ import { inOrder, ordersIn } from "./modelOrders.ts";
 import type { Offers } from "./modelOrders.ts";
 import { newestOfEach, plainestOf } from "./newestModels.ts";
 import type { AnyProfile, Chosen } from "./Profile.ts";
-import { isOrder } from "./Profile.ts";
 import { NOTHING } from "./Settings.ts";
 import type { Resolved } from "./Settings.ts";
 import { allowedIn } from "./whoRuns.ts";
@@ -70,7 +69,7 @@ export const speechOffersIn = (
 ): SpeechOffers => {
   const offers = {
     models: speechModelsIn(settings, models),
-    orders: profiles.filter((one) => isOrder(one)),
+    orders: profiles.filter((one) => one._tag === "Order"),
   };
   return { ...offers, orders: ordersIn(settings, offers) };
 };

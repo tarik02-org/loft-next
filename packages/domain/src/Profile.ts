@@ -79,6 +79,7 @@ export const Targets = Schema.Array(Chosen);
 const named = { ...EntityScope.fields, name: Schema.NonEmptyString };
 
 const said = {
+  _tag: Schema.tagDefaultOmit("Agent"),
   ...named,
   /** What it is for, in a line: an agent that starts another one chooses by it. */
   purpose: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(LONGEST_PURPOSE))),
@@ -102,6 +103,7 @@ export type SaveProfile = typeof SaveProfile.Type;
 
 const ordered = {
   ...named,
+  _tag: Schema.tagDefaultOmit("Order"),
   /** What they are asked for. Another thing that needs no agent is another word here, and `speechOffersIn` takes
    * only its own then. */
   asks: Schema.Literals(["speech"]),
@@ -122,13 +124,12 @@ export type SaveModelOrder = typeof SaveModelOrder.Type;
 export const AnyProfile = Schema.Union([ModelOrder, Profile]);
 export type AnyProfile = typeof AnyProfile.Type;
 
-export type SaveAnyProfile = SaveModelOrder | SaveProfile;
-
-export const isOrder = (one: SaveAnyProfile): one is SaveModelOrder => "asks" in one;
+export const SaveAnyProfile = Schema.Union([SaveModelOrder, SaveProfile]);
+export type SaveAnyProfile = typeof SaveAnyProfile.Type;
 
 /** Those that an agent can work with. */
 export const agentsOf = (profiles: ReadonlyArray<AnyProfile>): ReadonlyArray<Profile> =>
-  profiles.flatMap((one) => (isOrder(one) ? [] : [one]));
+  profiles.filter((one) => one._tag === "Agent");
 
 /** What a thread has of its profile, beside the model: it goes on with this when the profile is deleted. */
 export const Setup = Schema.Struct({ profile: Schema.String, ...work });

@@ -3,13 +3,14 @@ import { MODEL } from "./conversations.ts";
 
 import { ModelId } from "@loft/domain/Model";
 import type { Profile } from "@loft/domain/Profile";
-import { isOrder, ProfileId } from "@loft/domain/Profile";
+import { ProfileId } from "@loft/domain/Profile";
 import type { SpeechModel } from "@loft/domain/speechModels";
 import { expect, it } from "vite-plus/test";
 
 const opus = { ...MODEL, id: ModelId.make("harbour/opus"), provider: "harbour", name: "Opus" };
 const haiku = { ...MODEL, id: ModelId.make("demo/haiku"), name: "Haiku" };
 const reader: Profile = {
+  _tag: "Agent",
   id: ProfileId.make("reader"),
   name: "Reader",
   model: haiku.id,
@@ -44,9 +45,9 @@ const app = await openApp(["Harbour"], (server) => {
   server.answer("providers.models", () => [MODEL, opus, haiku]);
   server.answer("profiles.list", () => [careful, reader]);
   server.answer("speech.models", () => HEARING);
-  server.answer("profiles.create", ({ newId, ...profile }) => ({ id: ProfileId.make(newId ?? "made"), ...profile }));
-  server.answer("profiles.update", ({ profileId, ...profile }) => {
-    if (isOrder(profile)) {
+  server.answer("profiles.create", ({ newId, profile }) => ({ id: ProfileId.make(newId ?? "made"), ...profile }));
+  server.answer("profiles.update", ({ profileId, profile }) => {
+    if (profile._tag === "Order") {
       throw new Error("An agent works with it");
     }
     careful = { id: profileId, ...profile };
@@ -119,8 +120,10 @@ it("makes one that writes down speech out of a name and models in order", async 
   await app.press("Save");
   await app.until("the new one", () => app.server.asked("profiles.create").length > 0);
   expect(app.server.asked("profiles.create").at(-1)).toMatchObject({
-    name: "Notes",
-    asks: "speech",
-    models: ["harbour/two", "harbour/one"],
+    profile: {
+      name: "Notes",
+      asks: "speech",
+      models: ["harbour/two", "harbour/one"],
+    },
   });
 });

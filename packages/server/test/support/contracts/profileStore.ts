@@ -11,6 +11,7 @@ import type { ProfileQueries } from "../../../src/profiles/ProfilesLive.ts";
 let made = 0;
 
 export const profileOf = (more: Partial<SaveProfile> = {}): SaveProfile => ({
+  _tag: "Agent",
   name: `Harbour ${(made += 1)}`,
   engine: EngineId.make("rowing"),
   model: ModelId.make("pier/one"),
@@ -77,6 +78,7 @@ export const profileStoreContract = <E, R>(
         const { add, get, change } = yield* profiles;
         const dictation: SaveModelOrder = {
           name: "Dictation",
+          _tag: "Order",
           asks: "speech",
           models: [ModelId.make("pier/two"), ModelId.make("pier/one")],
         };

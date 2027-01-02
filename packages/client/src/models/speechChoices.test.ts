@@ -22,6 +22,7 @@ const MODELS: ReadonlyArray<SpeechModel> = [
 const FAST: ModelOrder = {
   id: ProfileId.make("fast"),
   name: "Fast",
+  _tag: "Order",
   asks: "speech",
   models: [ModelId.make("lb/gone"), ModelId.make("cpa/gpt-6.3-astra")],
 };
@@ -32,6 +33,11 @@ const names = (settings: Settings) =>
   }).map(([, name]) => name);
 
 it("says whom the default asks, as that is another one for each thread", () => {
-  expect(names({})).toEqual(["Default: one of the thread's provider", "Fast", "GPT-6.3 Astra from cpa", "Nothing"]);
+  expect(names({})).toEqual([
+    "Default: used last, or one of the thread's provider",
+    "Fast",
+    "GPT-6.3 Astra from cpa",
+    "Nothing",
+  ]);
   expect(names({ providers: { cpa: false } })).toEqual(["Default: no model can", "Nothing"]);
 });

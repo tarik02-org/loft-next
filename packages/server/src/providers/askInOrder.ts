@@ -4,6 +4,7 @@ import { isProviderFailure } from "@loft/domain/ProviderHealth";
 import { NotMade } from "@loft/plugin/server/Generators";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 
 import { ProviderHealth } from "./ProviderHealth.ts";
@@ -30,7 +31,7 @@ export const makeAskInOrder = Effect.fn("makeAskInOrder")(function* () {
     if (reservation._tag === "Blocked") {
       // It was asked as no other was left, and is well again for whoever else uses it.
       if (Result.isSuccess(answer)) {
-        yield* health.resetIfCurrent(reservation.issue);
+        yield* health.reset(reservation.issue);
       }
       return answer;
     }
@@ -46,17 +47,23 @@ export const makeAskInOrder = Effect.fn("makeAskInOrder")(function* () {
     return answer;
   }, Effect.scoped);
 
+  /** The first that is well, or else the first. Looked at anew each time, as one that fails may take others with it. */
+  const nextOf = Effect.fnUntraced(function* <One extends Named>(left: ReadonlyArray<One>) {
+    const well = yield* Effect.findFirst(left, ({ id }) =>
+      Effect.map(health.blocked(id), (issue) => issue === undefined),
+    );
+    return Option.getOrElse(well, () => left[0]);
+  });
+
   return Effect.fn("askInOrder")(function* <One extends Named, A>(
     models: ReadonlyArray<One>,
     ask: (model: One) => Effect.Effect<A, NotMade>,
   ): Effect.fn.Return<A, NotMade> {
-    const [well, unwell] = yield* Effect.partition(models, (model) =>
-      Effect.flatMap(health.blocked(model.id), (issue) =>
-        issue === undefined ? Effect.succeed(model) : Effect.fail(model),
-      ),
-    );
     const failures: Array<{ readonly name: string; readonly failure: NotMade }> = [];
-    for (const model of [...well, ...unwell]) {
+    let left = models;
+    for (let model = yield* nextOf(left); model !== undefined; model = yield* nextOf(left)) {
+      const now = model;
+      left = left.filter((one) => one !== now);
       const answer = yield* askOne(model, ask);
       if (Result.isSuccess(answer)) {
         return answer.success;

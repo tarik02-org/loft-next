@@ -12,13 +12,17 @@ import { ProviderHealthMemory } from "./ProviderHealthLive.ts";
 
 const ONE = { id: modelIdOf("north", "one"), name: "One" };
 const TWO = { id: modelIdOf("south", "two"), name: "Two" };
+const BESIDE = { id: modelIdOf("north", "beside"), name: "Beside" };
 
-/** Asks both in order, where these fail so, and says who was asked. */
-const ask = Effect.fnUntraced(function* (fails: Readonly<Record<string, FailureKind | "no kind">>) {
+/** Asks these in order, where some fail so, and says who was asked. */
+const ask = Effect.fnUntraced(function* (
+  fails: Readonly<Record<string, FailureKind | "no kind">>,
+  models: ReadonlyArray<typeof ONE> = [ONE, TWO],
+) {
   const asked: Array<string> = [];
   const inOrder = yield* makeAskInOrder();
   const answer = yield* Effect.result(
-    inOrder([ONE, TWO], ({ name }) =>
+    inOrder(models, ({ name }) =>
       Effect.suspend(() => {
         asked.push(name);
         const kind = fails[name];
@@ -53,6 +57,14 @@ it.effect("asks the next one after a model that was slow or out of reach, which 
     expect(yield* ask({ One: "transient" })).toMatchObject({ asked: ["One", "Two"], answer: { success: "by Two" } });
     expect(yield* reasonFor(ONE)).toBeUndefined();
     expect(yield* ask({})).toMatchObject({ asked: ["One"] });
+  }).pipe(here),
+);
+
+it.effect("asks another provider first once the key of one is refused, whatever else that one has", () =>
+  Effect.gen(function* () {
+    const all = [ONE, BESIDE, TWO];
+    expect(yield* ask({ One: "auth" }, all)).toMatchObject({ asked: ["One", "Two"] });
+    expect(yield* ask({ Two: "transient" }, all)).toMatchObject({ asked: ["Two", "One"] });
   }).pipe(here),
 );
 

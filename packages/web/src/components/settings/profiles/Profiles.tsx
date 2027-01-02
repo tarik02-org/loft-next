@@ -11,14 +11,7 @@ import type { EntityScope } from "@loft/domain/EntityScope";
 import { speedFor } from "@loft/domain/Model";
 import type { ModelId } from "@loft/domain/Model";
 import type { AnyProfile, Chosen, CompactAt, Setup } from "@loft/domain/Profile";
-import {
-  COMPACT_PERCENT,
-  COMPACT_TOKENS,
-  isOrder,
-  LONGEST_PURPOSE,
-  MAX_STEPS,
-  USUAL_PERCENT,
-} from "@loft/domain/Profile";
+import { COMPACT_PERCENT, COMPACT_TOKENS, LONGEST_PURPOSE, MAX_STEPS, USUAL_PERCENT } from "@loft/domain/Profile";
 import { speechModelsIn } from "@loft/domain/speechModels";
 import { allTokens } from "@loft/domain/usageWords";
 import { enginesFor } from "@loft/domain/whoRuns";
@@ -69,7 +62,7 @@ function Profiles() {
       keyOf={({ id }) => id}
       nameOf={({ name }) => name}
       detail={(profile) => {
-        if (isOrder(profile)) {
+        if (profile._tag === "Order") {
           const names = profile.models.map((id) => speechModels.find((one) => one.id === id)?.name ?? id);
           return [scopeLabel(profile), USES.speech, names.join(", then ")].filter((part) => part !== "").join(" · ");
         }
@@ -106,7 +99,7 @@ export const profilesPage: OwnPage = {
     profiles.map((one) => ({
       key: one.id,
       title: one.name,
-      detail: isOrder(one) ? one.models.join(", ") : one.model,
+      detail: one._tag === "Order" ? one.models.join(", ") : one.model,
     })),
   ),
   body: Profiles,
@@ -132,8 +125,8 @@ const WAYS: ReadonlyArray<SelectOption<Way>> = [
 ];
 
 function ProfileDialog({ profile: saved, onClose }: ProfileDialogProps) {
-  const order = saved !== undefined && isOrder(saved) ? saved : undefined;
-  const profile = saved !== undefined && isOrder(saved) ? undefined : saved;
+  const order = saved?._tag === "Order" ? saved : undefined;
+  const profile = saved?._tag === "Agent" ? saved : undefined;
   const [use, setUse] = useState<keyof typeof USES>(order?.asks ?? "chat");
   const isForChat = use === "chat";
   const [ordered, setOrdered] = useState<ReadonlyArray<ModelId>>(order?.models ?? []);
@@ -212,7 +205,7 @@ function ProfileDialog({ profile: saved, onClose }: ProfileDialogProps) {
           if (first === undefined) {
             throw new Error("Add a model");
           }
-          return save.mutateAsync({ ...about, asks: use, models: [first, ...backups] });
+          return save.mutateAsync({ ...about, _tag: "Order", asks: use, models: [first, ...backups] });
         }
         if (choice === undefined || typeof choice.model !== "string" || engineId === undefined) {
           throw new Error("Choose a model");
@@ -221,6 +214,7 @@ function ProfileDialog({ profile: saved, onClose }: ProfileDialogProps) {
         const purpose = text(form, "purpose");
         return save.mutateAsync({
           ...about,
+          _tag: "Agent",
           ...(purpose === "" ? {} : { purpose }),
           engine: engineId,
           model: choice.model,
