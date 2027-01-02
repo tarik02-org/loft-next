@@ -378,6 +378,7 @@ export const SECURITY = settingsParts({
 
 export const UPDATES = settingsParts({
   updates: { title: "Updates", words: "newer version check update now install all plugins loft link sandbox server" },
+  app: { title: "Desktop app", words: "newer version electron macos windows install restart" },
   loft: { title: "Loft" },
   restart: { title: "Server", words: "restart server soft hard" },
   build: { title: "Agent's build", words: "own custom build go back published version thread" },

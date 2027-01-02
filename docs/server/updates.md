@@ -65,7 +65,7 @@ If a button is missing, start Loft with the launcher from a current image or sin
 
 ## Loft on your own computer
 
-[Loft on your own computer](install.md#on-your-own-computer) updates itself in the same way. If the desktop app brings a newer version than the one that runs, it hands that over as it starts, and the version before comes back if the new one fails. An older app never replaces a newer Loft.
+[Loft on your own computer](install.md#on-your-own-computer) updates itself in the same way. If the desktop app brings a newer version than the one that runs, it hands that over as it starts, and the version before comes back if the new one fails. An older app never replaces a newer Loft. The app itself has [an update of its own](../guide/your-computer.md#update-the-app), which doesn't wait for a minimum release age.
 
 ## Update by hand
 

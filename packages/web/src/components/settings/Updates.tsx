@@ -33,15 +33,14 @@ import { useState } from "react";
 
 import type { OwnPage } from "#/components/frame/page.ts";
 import { noteStarted } from "#/connection/mayReload.ts";
+import { DesktopAppUpdates } from "#/components/settings/DesktopAppUpdates.tsx";
 import { ProofForm } from "#/components/settings/ProofForm.tsx";
 import { ReleaseAge } from "#/components/settings/ReleaseAge.tsx";
 import { UpdatableList } from "#/components/settings/UpdatableList.tsx";
+import { UPDATE_MODES } from "#/components/settings/updateParts.tsx";
+import { host } from "#/host/here.ts";
+import { useDesktop } from "#/host/useDesktop.ts";
 
-const MODES = [
-  ["off", "Off"],
-  ["tell", "Notify me"],
-  ["itself", "Install automatically"],
-] as const;
 const SOURCES = { Stable: "Stable", Nightly: "Nightly", Edge: "Edge", Address: "An address" } as const;
 const EDGE = "Each change to Loft, minutes after it's merged and its tests have passed.";
 
@@ -55,6 +54,7 @@ function Updates() {
   const { data: state, error } = useUpdateState({ isLookedAt: true });
   const [choosing, setChoosing] = useState(false);
   const all = useUpdatables({ isLookedAt: true });
+  const desktop = useDesktop();
   if (state === undefined || all.data === undefined) {
     const why = error ?? all.error;
     return why === null ? <SettingsOutline sections={[{ count: 4, hasDetail: true }]} /> : <Unread error={why} />;
@@ -69,6 +69,9 @@ function Updates() {
     <>
       <Problem error={problem} />
       <UpdatableList part={PARTS.updates} things={all.data.things} />
+      {host.desktop !== undefined && desktop?.app !== undefined && (
+        <DesktopAppUpdates app={desktop.app} desktop={host.desktop} />
+      )}
       {kinds.length > 0 && <Modes kinds={kinds} isPaused={build?.isApp === false} />}
       <ReleaseAge
         part={PARTS.age}
@@ -218,7 +221,7 @@ function Modes({ kinds, isPaused }: ModesProps) {
                 value={mode}
                 options={[
                   ...(mode === "varies" ? [["varies", "Varies"] as const] : []),
-                  ...MODES.filter(([one]) => one !== "itself" || isByHand !== true),
+                  ...UPDATE_MODES.filter(([one]) => one !== "itself" || isByHand !== true),
                 ]}
                 onChange={(next) => {
                   if (next !== "varies") {
@@ -400,6 +403,16 @@ function SourceDialog({ from, credential, onSave, onClose }: SourceDialogProps) 
 export const updatesPage: OwnPage = {
   ...PAGES.updates,
   icon: DownloadIcon,
-  parts: [PARTS.updates, PARTS.mode, PARTS.age, PARTS.loft, PARTS.build, PARTS.from, PARTS.restart, PARTS.developer],
+  parts: [
+    PARTS.updates,
+    PARTS.app,
+    PARTS.mode,
+    PARTS.age,
+    PARTS.loft,
+    PARTS.build,
+    PARTS.from,
+    PARTS.restart,
+    PARTS.developer,
+  ],
   body: Updates,
 };

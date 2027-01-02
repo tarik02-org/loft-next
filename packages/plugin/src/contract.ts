@@ -198,6 +198,7 @@ export const CONTRACT = {
     "Iso",
     "JsonText",
     "keepLooking",
+    "Latin",
     "Listed",
     "Pause",
     "PercentCode",

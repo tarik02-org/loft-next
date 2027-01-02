@@ -71,6 +71,9 @@ const running = (
         pins,
         place: null,
         local: null,
+        appUpdates: "tell",
+        appTried: null,
+        reopen: [],
         onboarding: null,
       }),
     );

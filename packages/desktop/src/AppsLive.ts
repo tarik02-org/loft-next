@@ -1,7 +1,8 @@
-import type { ShellDesktop, ShellServer, ShellMessage } from "@loft/domain/Shell";
+import type { ShellApp, ShellDesktop, ShellServer, ShellMessage } from "@loft/domain/Shell";
 import type { Chosen } from "@loft/domain/Theme";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Equivalence from "effect/Equivalence";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
@@ -11,6 +12,7 @@ import * as Schema from "effect/Schema";
 import { Server } from "./address.ts";
 import { Apps } from "./Apps.ts";
 import { makeAppMenus } from "./appMenus.ts";
+import { AppUpdates } from "./AppUpdates.ts";
 import { makeAppWindow } from "./appWindow.ts";
 import { AppMenuNews, ComputerNews, DesktopNews, Go, Refused } from "./contract.ts";
 import { ElectronApp } from "./electron/ElectronApp.ts";
@@ -46,12 +48,23 @@ const REMOVE_LOCAL = {
   stay: "Cancel",
 } as const;
 
+const UPDATE_APP = {
+  message: "The new version is ready. Restart Loft now?",
+  detail: "Your windows open again. If you choose Later, it's installed when you quit Loft.",
+  leave: "Restart",
+  stay: "Later",
+} as const;
+
 const stopQuestion = (agents: number) => ({
   message: "Stop Loft on this computer?",
   detail: workingWords(agents, "continue when you start Loft again"),
   leave: "Stop",
   stay: "Cancel",
 });
+
+const sameNumbers = Equivalence.Array(Equivalence.Number);
+
+const withApp = (app: ShellApp | undefined) => (app === undefined ? {} : { app });
 
 const hostNameOf = (server: Server, local: Server | null): string =>
   server === local ? "This computer" : new URL(server).host;
@@ -66,6 +79,7 @@ export const makeApps = Effect.fn("makeApps")(function* () {
   const licenses = yield* LicensesPage;
   const local = yield* LocalServer;
   const servers = yield* Servers;
+  const updates = yield* AppUpdates;
   const scope = yield* Effect.scope;
   const apps = yield* makeOpenApps();
   const systemMenu = yield* ElectronMenu;
@@ -95,6 +109,7 @@ export const makeApps = Effect.fn("makeApps")(function* () {
     const status = isAvailable ? yield* local.status : null;
     // It may name folders of the person.
     const problem = current === now.local ? (yield* local.now).problem : null;
+    const app = yield* updates.now;
     return {
       servers: yield* serversFor(current),
       local: {
@@ -106,11 +121,27 @@ export const makeApps = Effect.fn("makeApps")(function* () {
         problem: problem ?? status?.problem ?? null,
       },
       askOnLaunch: now.askOnLaunch,
+      ...withApp(app),
     };
   });
 
-  const tellDesktopOf = (app: OpenApp) =>
-    Effect.flatMap(desktopFor(app.server), (info) => app.window.tell(DesktopNews, info));
+  /** What each page was told last, by its contents. To ask the server on this computer takes a program of its own. */
+  const told = new Map<number, ShellDesktop>();
+  const tellDesktopOf = ({ window, server }: OpenApp) =>
+    Effect.flatMap(desktopFor(server), (info) => {
+      told.set(window.contents, info);
+      return window.tell(DesktopNews, info);
+    });
+
+  const tellUpdates = Effect.gen(function* () {
+    const app = yield* updates.now;
+    for (const { window, isHeedingDesktop } of yield* apps.all) {
+      const before = told.get(window.contents);
+      if (isHeedingDesktop && before !== undefined) {
+        yield* window.tell(DesktopNews, { ...before, ...withApp(app) });
+      }
+    }
+  });
 
   const tellDesktop = Effect.flatMap(apps.all, (all) =>
     Effect.forEach(
@@ -273,6 +304,46 @@ export const makeApps = Effect.fn("makeApps")(function* () {
     }
     const [server] = known;
     yield* server === undefined ? page.open() : server === own ? openLocal(server) : open(server);
+  });
+
+  const openAgain = Effect.gen(function* () {
+    const { reopen, servers: known, local: own } = yield* kept.now;
+    const wanted = reopen.filter(({ server }) => known.includes(server));
+    if (wanted.length === 0) {
+      yield* openLast;
+      return;
+    }
+    yield* kept.change((before) => ({ ...before, reopen: [] }));
+    for (const { server, path } of wanted) {
+      yield* server === own ? openLocal(server, { host: new URL(server).host, path }) : change(server, undefined, path);
+    }
+  }).pipe(Effect.withSpan("Apps.openAgain"));
+
+  const updateApp = Effect.fn("Apps.updateApp")(function* (from: OpenWindow) {
+    const presses = Effect.flatMap(apps.all, (all) => Effect.forEach(all, ({ window }) => window.presses));
+    const before = yield* presses;
+    if (!(yield* updates.get)) {
+      return;
+    }
+    // Who only waits has asked for it already. Who has gone on with something meanwhile may be in the middle of it.
+    if (!sameNumbers(before, yield* presses) && !(yield* from.confirm(UPDATE_APP))) {
+      return;
+    }
+
+    const inSight = yield* Effect.filter(yield* apps.all, ({ isOfApp, window }) =>
+      isOfApp ? Effect.map(window.isPutAway, (isAway) => !isAway) : Effect.succeed(false),
+    );
+    const reopen = yield* Effect.forEach(inSight, ({ window, server }) =>
+      Effect.map(window.address, (address) => {
+        const { pathname, search } = new URL(address);
+        return { server, path: `${pathname}${search}` };
+      }),
+    );
+    if (!(yield* close(undefined, from)) || !(yield* from.askLeave)) {
+      return;
+    }
+    yield* kept.change((now) => ({ ...now, reopen }));
+    yield* updates.replace;
   });
 
   const openLink = Effect.fn("Apps.openLink")(function* (link: Link) {
@@ -462,10 +533,12 @@ export const makeApps = Effect.fn("makeApps")(function* () {
           kept.change((now) => withAskOnLaunch(now, ask)),
           tellDesktop,
         ),
+      UpdateApp: ({ doing }) => (doing === "check" ? updates.check : updateApp(from.window)),
+      SetAppUpdates: ({ mode }) => updates.choose(mode),
       Licenses: () => licenses.open,
       // In the browser of the person, who may be signed in there already, and has their passwords.
       SignInAt: ({ address }) => (isSignInPage(address) ? system.openOutside(address) : Effect.void),
-      Told: ({ all: told }) => (told === null ? endNotices(from) : notices.tell(from.server, told, heedingOf(from))),
+      Told: ({ all }) => (all === null ? endNotices(from) : notices.tell(from.server, all, heedingOf(from))),
       Notify: ({ one }) => notices.show(from.server, one, heedingOf(from)),
       // For the server that the window is of, whatever the page says of itself.
       ThisComputer: ({ word }) => computer.open(from.server, word),
@@ -543,6 +616,7 @@ export const makeApps = Effect.fn("makeApps")(function* () {
     deleteLocal,
     openLink,
     openLast,
+    openAgain,
     hear,
     hearFollowing,
     hearHeeding,
@@ -554,6 +628,7 @@ export const makeApps = Effect.fn("makeApps")(function* () {
     takeBack,
     tellComputer,
     tellDesktop,
+    tellUpdates,
   });
 });
 

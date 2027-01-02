@@ -57,6 +57,8 @@ export interface OpenWindow {
   readonly answerMenu: (chosen: ShellChosen) => Effect.Effect<void>;
   /** Does what the person has chosen in the menu of the app that the page draws. */
   readonly act: (doing: ShellDoing) => Effect.Effect<void>;
+  /** How often the person has pressed a key or a button in it. */
+  readonly presses: Effect.Effect<number>;
   readonly close: Effect.Effect<void>;
 }
 
@@ -106,6 +108,8 @@ export class ElectronWindow extends Context.Service<
     readonly hearFront: (
       handle: (contents: number | undefined) => Effect.Effect<void>,
     ) => Effect.Effect<void, never, Scope.Scope>;
+    /** Whether a page comes, which nobody sees. */
+    readonly canShow: Effect.Effect<boolean>;
     /** The areas of the screens in which windows can be. */
     readonly screens: Effect.Effect<ReadonlyArray<Area>>;
   }

@@ -49,7 +49,7 @@ const hasChromiumLicenses = Effect.fnUntraced(function* (folder: string) {
   }
 });
 
-/** Of the environment `signing` at GitHub: a certificate that Loft has made itself: its private key and itself, as PEM. */
+/** Of the environment `signing` at GitHub: a certificate that Loft has made itself, and its private key, as PEM. */
 const CERTIFICATE = "LOFT_MAC_CERTIFICATE";
 
 const unpackMac = (archive: string, folder: string) =>

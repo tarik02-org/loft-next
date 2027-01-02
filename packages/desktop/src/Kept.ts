@@ -1,6 +1,7 @@
 import { Onboarding } from "@loft/domain/Onboarding";
 import type { WhereState } from "@loft/domain/Onboarding";
 import { Chosen } from "@loft/domain/Theme";
+import { UpdateMode, USUAL_MODE } from "@loft/domain/Update";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -22,6 +23,12 @@ const ServerUsed = Schema.Struct({
 });
 export type ServerUsed = typeof ServerUsed.Type;
 
+const Opened = Schema.Struct({
+  server: Server,
+  /** Of a place in the app. */
+  path: Schema.String,
+});
+
 /** What the shell remembers. Who is signed in is not here: that is a cookie of the server. */
 export const Kept = Schema.Struct({
   /** Their origins. The one that was opened last is the first. */
@@ -39,6 +46,12 @@ export const Kept = Schema.Struct({
   place: Schema.NullOr(Place),
   /** The one of them that this app has installed on this computer. */
   local: Schema.NullOr(Server),
+  /** What becomes of a newer version of the app. */
+  appUpdates: UpdateMode.pipe(Schema.withDecodingDefaultKey(Effect.succeed(USUAL_MODE))),
+  /** The last version that was to take the place of this one. */
+  appTried: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** What was open as the app ended for a newer version, and is to be again. */
+  reopen: Schema.Array(Opened).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   onboarding: Schema.NullOr(Onboarding),
 });
 export type Kept = typeof Kept.Type;
@@ -52,6 +65,9 @@ const NOTHING: Kept = {
   pins: [],
   place: null,
   local: null,
+  appUpdates: USUAL_MODE,
+  appTried: null,
+  reopen: [],
   onboarding: null,
 };
 

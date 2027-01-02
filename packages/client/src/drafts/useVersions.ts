@@ -29,7 +29,7 @@ import { changeMessage } from "#/message/messageDraft.ts";
 import { sendFirst } from "#/drafts/sendFirst.ts";
 import { sentHere } from "#/message/sent.ts";
 import type { MessageDraft } from "#/message/drafts.ts";
-import { draftOf, lastWritten, summaryAtEnd, versionsByMessage } from "#/drafts/versions.ts";
+import { draftAgain, draftOf, lastWritten, summaryAtEnd, versionsByMessage } from "#/drafts/versions.ts";
 import { wantedInThread } from "#/thread/wanted.ts";
 import { useWholeItem } from "#/thread/longParts.ts";
 import { useThreadView } from "#/thread/openThread.ts";
@@ -167,7 +167,7 @@ export function useVersions({ thread, open, working, isInSight, onOpenThread, on
     takeMessageBack(message, {
       failed: SHOWN_HERE,
       onSuccess: () => {
-        const back = draftOf({ threadId, position: message.id }, message.content, givenHere);
+        const back = draftAgain({ threadId, position: message.id }, message.content, givenHere);
         changeMessage({ store, name: draftIn(threadId) }, (since) => withWritten(back, since));
         sentHere.forget(threadId, new Set([message.content.sentAs ?? ""]));
       },

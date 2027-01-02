@@ -10,7 +10,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 import { expect, it } from "@effect/vitest";
 
-import { atomically, discreetlyOf, query, throughOutages } from "@loft/database/statements";
+import { atomically, discreetlyOf, isOutage, isUnreachable, query, throughOutages } from "@loft/database/statements";
 import { asked, makeAtomically, makeFitting, orDieAway, rows } from "@loft/database/Store";
 
 import { entryOf } from "../src/telemetry/logEntry.ts";
@@ -118,6 +118,26 @@ it.live("starts again after a conflict whose words are left out, and says none o
     expect(Cause.pretty(Cause.fail(ended))).not.toContain("as the database says it");
   }),
 );
+
+const unknown = (code: string) =>
+  new SqlError.SqlError({
+    reason: new SqlError.UnknownError({ cause: Object.assign(new Error("FATAL"), { code }) }),
+  });
+
+it("tells a connection that was lost from others that were in the way", () => {
+  // As PostgreSQL stops, and as it is only just starting.
+  const ending = [unknown("57P01"), unknown("57P03")];
+  expect(
+    [outage, ...ending, deadlock, syntax, unknown("53300")].map((error) => [isUnreachable(error), isOutage(error)]),
+  ).toEqual([
+    [true, true],
+    [true, true],
+    [true, true],
+    [false, true],
+    [false, false],
+    [false, false],
+  ]);
+});
 
 it.live("tells an outage from what would fail again", () =>
   Effect.gen(function* () {

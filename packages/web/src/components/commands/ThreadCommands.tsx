@@ -4,6 +4,7 @@ import { copyText } from "@loft/ui/copying";
 import { useNow } from "@loft/ui/useNow";
 import { useNavigate, useParams } from "@tanstack/react-router";
 
+import { host } from "#/host/here.ts";
 import { projectLink, threadLink } from "#/components/links/appLinks.ts";
 import { useKeepPlaces } from "#/components/projects/keepPlaces.ts";
 import { useStepping } from "@loft/client/finding/stepping";
@@ -57,6 +58,7 @@ export function ThreadCommands() {
       openSettings(ALL_SETTINGS);
     },
     "updates.open": () => {
+      host.desktop?.updateApp("check");
       openSettings("updates");
     },
     "diagnostics.open": () => {

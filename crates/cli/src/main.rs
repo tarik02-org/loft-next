@@ -4,6 +4,7 @@ mod link;
 mod login;
 mod look;
 mod program;
+mod replace;
 mod sandbox;
 mod ssh;
 mod update;

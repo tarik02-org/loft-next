@@ -91,6 +91,8 @@ export type LastAsked = typeof LastAsked.Type;
 export const reportKey = (messageId: string): string => `report:${messageId}`;
 /** Names an answer of the person that came after the agent had gone on without it. */
 export const answeredKey = (requestId: string): string => `answered:${requestId}`;
+/** Says that an agent was asked with this message already, whatever became of that. */
+export const triedKey = (messageId: string): string => `asked:${messageId}`;
 /** Names what a call came to, which the agent that went on without it gets once. */
 export const outcomeKey = (callId: string): string => `outcome:${callId}`;
 
@@ -223,6 +225,13 @@ export class ThreadInbox extends Context.Service<
     readonly putLast: (messageIds: ReadonlyArray<string>) => Stored<void>;
 
     readonly setDelivered: (messageId: string) => Stored<void>;
+    /**
+     * Nobody is told of it any more, whether an engine had it or not. What was to be told with it, and was not, goes with
+     * the next one.
+     */
+    readonly discard: (messageId: string) => Stored<void>;
+    /** Those that were tried once (`triedKey`), and that no agent has taken, wait again. Answers with all of them. */
+    readonly retry: (id: ThreadId) => Stored<ReadonlyArray<string>>;
     /** An engine had it, and has not taken it: it goes with the next one, as those do that are held. */
     readonly giveBack: (id: ThreadId, messageId: string) => Stored<void>;
     /**

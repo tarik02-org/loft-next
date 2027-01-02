@@ -6,6 +6,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { Apps } from "./Apps.ts";
+import { AppUpdates } from "./AppUpdates.ts";
 import {
   CancelLocal,
   DeleteLocal,
@@ -38,6 +39,7 @@ import {
 import { CrashLog } from "./CrashLog.ts";
 import { AppEvent, ElectronApp } from "./electron/ElectronApp.ts";
 import { ElectronIpc } from "./electron/ElectronIpc.ts";
+import { ElectronWindow } from "./electron/ElectronWindow.ts";
 import type { Sender } from "./hearing.ts";
 import type { Server } from "./address.ts";
 import { withAskOnLaunch, withPinnedServers, withWhere } from "./Kept.ts";
@@ -50,6 +52,7 @@ import { PAGES_SCHEME } from "./pages.ts";
 import type { Problem } from "./ServerProblem.ts";
 import { Servers } from "./Servers.ts";
 import { ThisComputer } from "./ThisComputer.ts";
+import { sayRuns, updatedIn } from "./updated.ts";
 
 /** Somebody has asked what only another page may. */
 class NotAsked extends Schema.TaggedError<NotAsked>()("NotAsked", {}) {}
@@ -252,6 +255,8 @@ export const shell = Effect.fn("shell")(function* (onPrepared: Effect.Effect<voi
   const crashes = yield* CrashLog;
   const ipc = yield* ElectronIpc;
   const page = yield* OwnPage;
+  const updates = yield* AppUpdates;
+  const windows = yield* ElectronWindow;
   const { trusted } = yield* Servers;
   const { mode } = yield* (yield* KeptStore).now;
   /** Links to go to, and `undefined` for only coming up. */
@@ -289,13 +294,24 @@ export const shell = Effect.fn("shell")(function* (onPrepared: Effect.Effect<voi
   yield* page.serve;
   yield* apps.serveMenu;
 
+  const args = yield* app.args;
+  const updated = updatedIn(args);
+  if (updated !== undefined) {
+    // Before any server is asked, as one may be away for long.
+    yield* Effect.forkScoped(Effect.flatMap(windows.canShow, (can) => (can ? sayRuns(updated) : Effect.void)));
+  }
+  yield* Effect.forkScoped(Stream.runForEach(updates.changes, () => apps.tellUpdates));
+  yield* updates.begin;
+
   /** One that leads nowhere still brings the window up. */
   const go = (text: string | undefined) => {
     const link = text === undefined ? undefined : readLink(text);
     return link === undefined ? apps.openLast : apps.openLink(link);
   };
   const early = yield* Queue.clear(links);
-  yield* go(early.at(-1) ?? linkAmong(yield* app.args));
+  const first = early.at(-1) ?? linkAmong(args);
+  yield* first === undefined ? apps.openAgain : go(first);
   yield* Effect.forkScoped(Effect.forever(Effect.flatMap(Queue.take(links), go)));
   yield* isOver.await;
+  yield* updates.finish;
 });

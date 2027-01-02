@@ -56,6 +56,12 @@ export const makeShell = (bridge: ShellBridge): Host => ({
     setAskOnLaunch: (ask) => {
       bridge.tell({ _tag: "SetAskOnLaunch", ask });
     },
+    updateApp: (doing) => {
+      bridge.tell({ _tag: "UpdateApp", doing });
+    },
+    setAppUpdates: (mode) => {
+      bridge.tell({ _tag: "SetAppUpdates", mode });
+    },
   },
   textMenus: {
     heed: bridge.heedMenus,

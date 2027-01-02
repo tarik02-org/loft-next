@@ -4,7 +4,6 @@ import type * as Thread from "@loft/domain/Thread";
 import type { BranchId } from "@loft/domain/Thread";
 import { orAway } from "@loft/plugin/client/ask";
 import { ask } from "@loft/plugin/host/ask";
-import type { Reason } from "@loft/utils/Reason";
 import { useQuery } from "@tanstack/react-query";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
@@ -83,18 +82,6 @@ export const sendToThread = (threadId: Thread.ThreadId, sent: NamedMessage) => {
 };
 export const useSend = (threadId: Thread.ThreadId) =>
   useChange((sent: NamedMessage) => sendToThread(threadId, sent), { reads: [threadRow(threadId)] });
-
-/** Sends a message to a thread that is not open, or begins one with it. Answers with that thread. */
-export const useForward = () =>
-  useChange(
-    (sent: { readonly threadId: Thread.ThreadId; readonly message: Thread.SendMessage } | Thread.StartThread) =>
-      asOne("forward", sent, (newId): Effect.Effect<Pick<Thread.Thread, "id" | "title">, Reason> =>
-        "threadId" in sent
-          ? Effect.as(loft["threads.send"]({ ...sent, newId }), { id: sent.threadId, title: "" })
-          : loft["threads.start"]({ ...sent, newId }),
-      ),
-    { reads: ({ id }) => [threadRow(id)] },
-  );
 
 /** Has the agent not get a message that it was stopped before. */
 export const useTakeBack = (threadId: Thread.ThreadId) =>

@@ -29,6 +29,8 @@ describe("makeDesktopStore", () => {
       switchServer: () => undefined,
       localAction: () => undefined,
       setAskOnLaunch: () => undefined,
+      updateApp: () => undefined,
+      setAppUpdates: () => undefined,
     });
 
     let sidebarCalls = 0;

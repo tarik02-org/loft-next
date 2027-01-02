@@ -27,6 +27,9 @@ const NOTHING = {
   askOnLaunch: true,
   pins: [],
   local: null,
+  appUpdates: "tell",
+  appTried: null,
+  reopen: [],
   onboarding: null,
 } as const;
 const place = { x: 100, y: 50, width: 1000, height: 700, isMaximized: false };
@@ -45,6 +48,9 @@ describe("what the shell remembers", () => {
       pins: [{ server: NAS, pin: "cGlu" }],
       place,
       local: NAS,
+      appUpdates: "itself",
+      appTried: "0.2.0",
+      reopen: [{ server: HOME, path: "/threads/1" }],
       onboarding: { where: { _tag: "Done" } },
     } as const;
     expect(readKept(writeKept(kept))).toEqual(kept);

@@ -1,7 +1,9 @@
 /* oxlint-disable loft/tests-wait -- No test: it lets real servers work in real time, and what takes too long is what it looks for. */
 import Undici from "@effect/platform-node/Undici";
 import { databaseNow } from "@loft/database/time";
+import type { EngineId } from "@loft/domain/Engine";
 import { LevelId } from "@loft/domain/LevelId";
+import type { ModelId } from "@loft/domain/Model";
 import type { PluginId } from "@loft/domain/Plugin";
 import type { ProjectId } from "@loft/domain/Project";
 import { ThreadId } from "@loft/domain/Thread";
@@ -14,7 +16,9 @@ import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
+import { STOPPED_AGAIN } from "../../src/history/stoppedAgain.ts";
 import { makeAuthenticator } from "../support/fakes/authenticator.ts";
+import { askedWith } from "../support/kits/asked.ts";
 import { DEMO } from "./pair.ts";
 import type { Pair } from "./pair.ts";
 
@@ -24,7 +28,7 @@ const LATE_MS = 10_000;
 const CHAT_MS = 30_000;
 const AUTOMATIONS = 4;
 /** What a thread says where its server ended as the model answered. With any other failure something went wrong. */
-const BROKEN_OFF = "The server stopped too often while the model answered.";
+const BROKEN_OFF = "The server stopped while the model answered.";
 
 const wait = <A, E, R>(look: Effect.Effect<A, E, R>, isSo: (found: A) => boolean) =>
   Effect.repeat(look, { schedule: Schedule.spaced(LOOK), until: isSo });
@@ -60,7 +64,7 @@ export type JobName = (typeof JOBS)[number];
 type Job = Effect.Effect<{ readonly finish: Effect.Effect<string, unknown> }, unknown, Scope.Scope>;
 
 /** What people and agents do at Loft, each with words of its own by which it is found again. */
-export const makeWork = Effect.fn("makeWork")(function* ({ person, machine, environment, sql }: Pair) {
+export const makeWork = Effect.fn("makeWork")(function* ({ person, machine, environment, sql, api }: Pair) {
   const fs = yield* FileSystem.FileSystem;
   const { loft, patiently, items } = person;
   const marks = `${machine.home}/marks`;
@@ -83,13 +87,16 @@ export const makeWork = Effect.fn("makeWork")(function* ({ person, machine, envi
     yield* times === 1 ? Effect.void : find(`${what} ran ${times} times (${mark})`);
   });
 
-  const newThread = Effect.fnUntraced(function* (text: string) {
+  const newThread = Effect.fnUntraced(function* (
+    text: string,
+    by: { readonly model: ModelId; readonly engine?: EngineId } = { model: DEMO },
+  ) {
     const newId = crypto.randomUUID();
     return yield* patiently(
       loft["threads.start"]({
         newId,
         place: { parentId: null, environmentIds: [environment.id] },
-        model: DEMO,
+        ...by,
         effort: null,
         level: LevelId.make("full"),
         message: { text, attachmentIds: [] },
@@ -127,12 +134,12 @@ export const makeWork = Effect.fn("makeWork")(function* ({ person, machine, envi
   const answersIn = Effect.fnUntraced(function* (threadId: ThreadId, text: string) {
     const [row = { said: 0, answered: 0, broken: 0 }] = yield* sql<{ said: number; answered: number; broken: number }>`
       WITH all_items AS (
-        SELECT i.position, i.kind, i.head->>'text' AS text FROM items i JOIN branches b ON b.id = i.branch_id
-        WHERE b.thread_id = ${threadId}
+        SELECT i.position, i.kind, i.head->>'text' AS text, i.kind = 'Restart' AND i.head->>'after' IS NULL AS is_restart
+        FROM items i JOIN branches b ON b.id = i.branch_id WHERE b.thread_id = ${threadId}
       ), asked AS (SELECT min(position) AS position FROM all_items WHERE kind = 'User' AND text = ${`= ${text}`})
       SELECT count(*) FILTER (WHERE kind = 'User' AND text = ${`= ${text}`})::int AS said,
         count(*) FILTER (WHERE kind = 'Assistant' AND text = ${text})::int AS answered,
-        count(*) FILTER (WHERE kind = 'Failure' AND text = ${BROKEN_OFF} AND position > (SELECT position FROM asked)
+        count(*) FILTER (WHERE (is_restart OR (kind = 'Failure' AND text IN (${BROKEN_OFF}, ${STOPPED_AGAIN}))) AND position > (SELECT position FROM asked)
           AND NOT EXISTS (
             SELECT 1 FROM all_items u WHERE u.kind = 'User' AND u.position > (SELECT position FROM asked)
               AND u.position < all_items.position
@@ -145,7 +152,7 @@ export const makeWork = Effect.fn("makeWork")(function* ({ person, machine, envi
     Effect.map(
       sql`
         SELECT 1 FROM items i JOIN branches b ON b.id = i.branch_id
-        WHERE b.thread_id = ${threadId} AND i.kind = 'Failure' AND i.head->>'text' = ${BROKEN_OFF}
+        WHERE b.thread_id = ${threadId} AND i.kind = 'Failure' AND i.head->>'text' IN (${BROKEN_OFF}, ${STOPPED_AGAIN})
       `,
       (found) => found.length > 0,
     );
@@ -202,7 +209,7 @@ export const makeWork = Effect.fn("makeWork")(function* ({ person, machine, envi
       }
       yield* rest(id);
       yield* later(Effect.forEach(said, (text) => answeredOnce(id, text), { discard: true }));
-      return `${said.length} messages, the longest wait ${Math.round(Math.max(...took) / 100) / 10} s${page.broken() === 0 ? "" : ` refused ×${page.broken()}`}${pressedOf(pressed)}${yield* movedSince(id, holder)}`;
+      return `${said.length} messages, the longest wait ${Math.round(Math.max(...took) / 100) / 10} s${page.refused() === 0 ? "" : ` refused ×${page.refused()}`}${pressedOf(pressed)}${yield* movedSince(id, holder)}`;
     });
     return { finish };
   });
@@ -294,15 +301,34 @@ export const makeWork = Effect.fn("makeWork")(function* ({ person, machine, envi
   /** An answer that is being written while it happens. */
   const answer = Effect.gen(function* () {
     // Longer ones are not in the row that `answersIn` reads.
-    const text = `${word("long")} ${"pears and quinces ".repeat(200)}end`;
-    const { id } = yield* newThread(`= ${text}`);
+    const mark = word("long");
+    const text = `${mark} ${"pears and quinces ".repeat(200)}end`;
+    const engine = api.engines[words % api.engines.length];
+    const { id } = yield* newThread(`= ${text}`, { model: api.model, ...(engine === undefined ? {} : { engine }) });
+    const asked = Effect.sync(() => askedWith(api, mark));
+    yield* wait(asked, (times) => times > 0);
     yield* Effect.sleep("1 second");
     const holder = yield* holderOf(id);
 
     const finish = Effect.gen(function* () {
       const pressed = yield* rest(id);
-      yield* later(answeredOnce(id, text));
-      return `${pressedOf(pressed)}${yield* movedSince(id, holder)}`;
+      const check = Effect.gen(function* () {
+        // Whole, and without what was cut off before it.
+        const answers = yield* sql`
+          SELECT 1 FROM items i JOIN branches b ON b.id = i.branch_id
+          WHERE b.thread_id = ${id} AND i.kind IN ('User', 'Assistant')
+        `;
+        yield* answers.length === 2
+          ? Effect.void
+          : find(`The message ${mark} and its answer are ${answers.length} items in ${id}`);
+        // Once more by itself, and once for each time that the person asked for it.
+        const times = yield* asked;
+        yield* times <= 2 + pressed ? Effect.void : find(`The model was asked ${times} times for ${mark} in ${id}`);
+      });
+      yield* later(check);
+      const { broken } = yield* answersIn(id, text);
+      const wentOn = broken > 0 && pressed === 0 ? ", went on by itself" : "";
+      return `${engine}, asked ×${yield* asked}${wentOn}${pressedOf(pressed)}${yield* movedSince(id, holder)}`;
     });
     return { finish };
   });
@@ -547,7 +573,7 @@ export const makeWork = Effect.fn("makeWork")(function* ({ person, machine, envi
     );
     yield* leftOver;
     const others = yield* sql<{ text: string }>`
-      SELECT DISTINCT head->>'text' AS text FROM items WHERE kind = 'Failure' AND head->>'text' <> ${BROKEN_OFF}
+      SELECT DISTINCT head->>'text' AS text FROM items WHERE kind = 'Failure' AND head->>'text' NOT IN (${BROKEN_OFF}, ${STOPPED_AGAIN})
     `;
     yield* Effect.forEach(others, ({ text }) => find(`A thread failed: ${text}`), { discard: true });
   });
