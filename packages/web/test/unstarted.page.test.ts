@@ -38,6 +38,17 @@ it("asks for a thread again that had no answer as the page was loaded anew, and 
   const texts = new Map(app.server.asked("threads.start").map(({ newId, message }) => [newId, message.text]));
   expect([...texts.values()]).toEqual(["Chart the reef"]);
   expect(unstarted()).toEqual([...texts.keys()].map((newId) => `loft/unstarted/${newId ?? ""}`));
+
+  // What is written meanwhile goes on in the thread, and does not go with its draft.
+  app.server.answer("threads.start", (asked) => app.begin("Chart the reef", asked));
+  await app.until("its row", () => app.besides("Chart the reef") !== undefined);
+  app.besides("Chart the reef")?.click();
+  await app.until("the start page", () => document.querySelector("main [data-start]") !== null);
+  await app.write("And the lagoon");
+  app.server.giveNow("threads.start");
+  await app.until("that it is started", () => unstarted().length === 0);
+  await app.open("Chart the reef");
+  await app.until("what was written since", () => app.written() === "And the lagoon");
 });
 
 it("has the message in its draft again where the thread is refused then", async () => {

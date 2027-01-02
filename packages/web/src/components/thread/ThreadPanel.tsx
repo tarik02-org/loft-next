@@ -95,7 +95,7 @@ export function ThreadPanel(props: ThreadPanelProps) {
               isBelowBar ? "top-16" : "top-3",
             )}
           >
-            <aside aria-label={label} className="flex min-h-0 flex-col">
+            <aside aria-label={label} data-thread-side="" className="flex min-h-0 flex-col">
               {card}
             </aside>
           </Fold>

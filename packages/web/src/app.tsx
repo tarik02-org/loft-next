@@ -309,6 +309,14 @@ const decodeHomeSearch = Schema.decodeUnknownSync(
 /** Whether the app was opened without going anywhere: on a phone that is to the threads, and else to a new one. */
 let isBeginning = window.location.pathname === "/" && window.location.search === "";
 
+/** So long, at most, somebody stays on the page that started a thread until that is drawn: they see what they sent there. */
+const LONGEST_START = "3 seconds";
+
+const isAtDraft = (draft: string): boolean => {
+  const { pathname, search } = router.latestLocation;
+  return pathname === "/" && decodeHomeSearch(search).draft === draft;
+};
+
 const home = createRoute({
   getParentRoute: () => root,
   path: "/",
@@ -335,10 +343,26 @@ const home = createRoute({
         id={draft}
         parentId={project}
         isNewProject={newProject === true}
-        onStarted={(started) => {
-          // Where it was begun there is nothing any more.
-          void navigate({ to: "/threads/$threadId", params: { threadId: started.id }, replace: !isPhoneNow() });
-        }}
+        onStarted={Effect.fnUntraced(function* ({ id, projectId }, onOpen) {
+          // Whoever has gone elsewhere meanwhile stays there.
+          if (!isAtDraft(draft)) {
+            return;
+          }
+          const comes = docks.comes({ projectId, threadId: id, draft: false, file: undefined });
+          if (comes !== undefined) {
+            yield* Effect.timeoutOption(
+              Effect.promise(() => comes),
+              LONGEST_START,
+            );
+          }
+          if (isAtDraft(draft)) {
+            onOpen();
+            // Where it was begun there is nothing any more.
+            yield* Effect.promise(() =>
+              navigate({ to: "/threads/$threadId", params: { threadId: id }, replace: !isPhoneNow() }),
+            );
+          }
+        })}
       />
     );
   },

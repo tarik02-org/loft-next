@@ -66,7 +66,10 @@ export function ThreadHead({ thread, project, isOpen, onOpen }: ThreadHeadProps)
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 z-20 cramped:hidden h-[calc(var(--strip-height)+--spacing(8))] bg-linear-to-b from-background from-55% to-transparent mask-b-from-70% backdrop-blur-sm"
       />
-      <header className="absolute inset-x-0 top-0 z-20 flex select-none cramped:hidden h-(--strip-height) items-center gap-2 ps-13 pe-2">
+      <header
+        data-thread-head=""
+        className="absolute inset-x-0 top-0 z-20 flex select-none cramped:hidden h-(--strip-height) items-center gap-2 ps-13 pe-2"
+      >
         <button
           type="button"
           aria-expanded={isOpen}
