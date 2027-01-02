@@ -10,6 +10,7 @@ export const MOST_AROUND = 300;
 /** How recordings come, by the endings of their files. */
 const TYPES = [
   ["webm", "audio/webm"],
+  ["weba", "audio/webm"],
   ["ogg", "audio/ogg"],
   ["oga", "audio/ogg"],
   ["m4a", "audio/mp4"],
@@ -26,6 +27,8 @@ export const recordingTypeOf = (name: string): RecordingType | undefined => {
 };
 /** Without a dot. Services go by it more than by the type. */
 export const recordingEnding = (type: RecordingType): string => TYPES.find(([, one]) => one === type)?.[0] ?? "webm";
+/** Of a file that is kept: by `webm` everybody takes it for a video, and by `weba` no service takes it. */
+export const keptEnding = (type: RecordingType): string => (type === "audio/webm" ? "weba" : recordingEnding(type));
 /** Of what a browser says that it records, such as `audio/webm;codecs=opus`. */
 export const recordingTypeIn = (mimeType: string): RecordingType | undefined => {
   const plain = mimeType.split(";")[0]?.trim().toLowerCase();

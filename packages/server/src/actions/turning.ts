@@ -9,7 +9,7 @@ import { AgentRunner } from "../agent/AgentRunner.ts";
 import type { Party } from "../history/Mark.ts";
 import { ThreadInbox } from "../history/ThreadInbox.ts";
 import { Threads } from "../threads/Threads.ts";
-import { keyOfSent } from "./sendMessage.ts";
+import { goesOn, keyOfSent } from "./sendMessage.ts";
 import { withServerSkills } from "./serverSkills.ts";
 import { readBefore } from "./readBefore.ts";
 
@@ -37,16 +37,14 @@ export const editMessage = Effect.fn("editMessage")(function* (
   { newId, through }: { readonly newId?: string | undefined; readonly through?: Party | undefined } = {},
 ) {
   const key = newId === undefined ? undefined : keyOfSent(newId);
+  const wake = goesOn(id, edited.message);
   if (key !== undefined && (yield* ask((yield* ThreadInbox).has(id, key)))) {
-    return yield* (yield* AgentRunner).wake(id);
+    return yield* wake;
   }
   const message = yield* readBefore(edited.message, { threadId: id, position: edited.position, through });
   const keep = yield* withServerSkills(id, withLineComments(message.text, message.lineComments));
   // Also if what comes after the message failed: that is stored by then.
-  return yield* Effect.ensuring(
-    turn(id, keep((yield* Threads).edit(id, { ...edited, message }, key))),
-    (yield* AgentRunner).wake(id),
-  );
+  return yield* Effect.ensuring(turn(id, keep((yield* Threads).edit(id, { ...edited, message }, key))), wake);
 });
 
 /** Shows another version of a message, with all that came of it. */

@@ -150,6 +150,7 @@ const sent: Sent = {
   at: 0,
   after: 1,
   text: "And **now**?",
+  recording: undefined,
   files: [],
   captures: [],
   lineComments: [],

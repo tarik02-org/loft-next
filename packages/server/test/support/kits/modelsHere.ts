@@ -28,6 +28,7 @@ import { TurnedOff } from "../../../src/equipment/TurnedOff.ts";
 import { Attachments } from "../../../src/files/Attachments.ts";
 import { History } from "../../../src/history/History.ts";
 import { MarkStore } from "../../../src/history/MarkStore.ts";
+import { SpokenStore } from "../../../src/history/SpokenStore.ts";
 import { ThreadInbox } from "../../../src/history/ThreadInbox.ts";
 import { ThreadStore } from "../../../src/history/ThreadStore.ts";
 import type { KeptInstead, ThreadChoice } from "../../../src/history/ThreadStore.ts";
@@ -230,6 +231,7 @@ export const makeModelsHere = Effect.gen(function* () {
           ),
         ),
     }),
+    Layer.mock(SpokenStore, {}),
     Layer.mock(ThreadInbox, {
       add: (_id, message) => Effect.sync(() => thread.sent.push(message) > 0),
       hold: () => Effect.void,

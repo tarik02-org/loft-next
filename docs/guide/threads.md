@@ -33,7 +33,9 @@ You can also drag tabs, files, [threads of a project](workspace.md#the-threads-o
 
 Press the microphone in the message field, or `Mod+Shift+L`, and speak. Press **✓** or the same keys when you're done. Or hold the button or the keys while you speak, and let go. The text appears at the cursor, and you send it yourself. **✕** or `Escape` deletes the recording.
 
-A recording can be 10 minutes long, and ends by itself when you leave the thread. It stays on your device for up to a week, until its text is there. So if the connection, the page or the service fails, you can try again, also with another model.
+**↑** sends what you said as an audio message, along with anything you typed. It is in the thread at once, where you can play it. The agent begins when the words are written down, and gets the recording as a file too. If they can't be written down, the message says so: try again, also with another model, or take it back.
+
+A recording can be 10 minutes long, and ends by itself when you leave the thread. It stays on your device for up to a week, until its text is there or it's sent. So if the connection, the page or the service fails, you can try again, also with another model.
 
 Browsers only allow the microphone over [HTTPS](../server/https.md) or on `localhost`. Which model listens is up to you: [What writes down speech](models.md#what-writes-down-speech).
 

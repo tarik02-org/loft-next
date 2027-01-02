@@ -3,6 +3,7 @@ import { SubscriptionId } from "@loft/domain/Subscription";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { SpokenStoreTest } from "../src/history/SpokenStoreTest.ts";
 import { ThreadInboxTest } from "../src/history/ThreadInboxTest.ts";
 import { scriptName, ThreadRows, ThreadRowsTest } from "../src/history/ThreadRowsTest.ts";
 import { ThreadStoreTest } from "../src/history/ThreadStoreTest.ts";
@@ -24,5 +25,8 @@ const Ground = Layer.effect(
 );
 
 threadStoresContract(
-  Layer.provide(Layer.mergeAll(ThreadStoreTest, ThreadInboxTest, HappeningStoreTest, Ground), ThreadRowsTest),
+  Layer.provide(
+    Layer.mergeAll(ThreadStoreTest, ThreadInboxTest, SpokenStoreTest, HappeningStoreTest, Ground),
+    ThreadRowsTest,
+  ),
 );

@@ -1,8 +1,10 @@
 import { allHere, oneHere, openApp } from "./app.ts";
+import { Refused } from "./standInServer.ts";
 import { editableZones } from "./settingsServer.ts";
 
 import { NoMicrophone } from "@loft/client/connection/place";
-import type { Place, Voice } from "@loft/client/connection/place";
+import type { Place, SentAnswer, Voice } from "@loft/client/connection/place";
+import { Rejected } from "@loft/domain/error";
 import { ModelId } from "@loft/domain/Model";
 import { NOTHING } from "@loft/domain/Settings";
 import type { Settings } from "@loft/domain/Settings";
@@ -50,8 +52,10 @@ vi.mock("../src/connection/voice.ts", async (original) => ({
     recordings: KeyValueStore.layerMemory,
   },
 }));
+const KEPT = { _tag: "Kept", id: "speech" } as const;
+const uploads: { end: SentAnswer } = { end: KEPT };
 const resumable: Place["resumable"] = () =>
-  Effect.succeed({ send: () => Effect.succeed({ _tag: "Kept", id: "speech" }), forget: Effect.void });
+  Effect.succeed({ send: () => Effect.sync(() => uploads.end), forget: Effect.void });
 vi.mock("../src/connection/resumable.ts", () => ({ resumable }));
 
 const ASTRA = ModelId.make("cpa/gpt-6.3-astra");
@@ -77,6 +81,10 @@ const app = await openApp(
     "Held",
     "Keys",
     "Taken",
+    "Sent",
+    "Unsent",
+    "Refusing",
+    "Command",
   ],
   (server) => {
     zones.answer(server);
@@ -146,6 +154,7 @@ it("writes down what was said while the button was held, and goes on after a tap
   await say({ speechModel: ASTRA });
   const letGo = await hold("Held");
   expect(isThere("Write it down")).toBe(false);
+  expect(isThere("Send as audio")).toBe(false);
   await pause();
   letGo();
   await app.until("the text", () => app.written() === "rebase the branch.");
@@ -340,6 +349,75 @@ it("keeps what a service could not write down, for another try with another mode
   await app.until("the text", () => app.written() === "at last");
   await app.misses("cpa refused it");
   expect(app.server.asked("speech.write").map(({ model }) => model)).toContain("lb/other");
+});
+
+it("sends what was said with what is written, and says in the thread how it stands with the words", async () => {
+  app.server.answer("threads.send", app.take);
+  app.server.answer("threads.writeAgain", () => undefined);
+  await app.open("Sent");
+  await app.write("Then");
+  await begin("Sent");
+  await app.press("Send as audio");
+  await app.sees("Writing it down");
+  expect(heard.isOn).toBe(false);
+  expect(app.written()).toBe("");
+  expect(isThere("Play")).toBe(true);
+  expect(app.server.asked("threads.send").at(-1)?.message).toMatchObject({
+    text: "Then",
+    recording: { attachmentId: "speech" },
+  });
+  app.unwritten("Sent", { _tag: "Failed", detail: "cpa is overloaded" });
+  await app.sees("cpa is overloaded");
+  await app.misses("Writing it down");
+  await app.press("Another model");
+  await app.press("Other from lb");
+  await app.until("another try", () => app.server.asked("threads.writeAgain").length === 1);
+  expect(app.server.asked("threads.writeAgain")).toMatchObject([{ threadId: "Sent", model: "lb/other" }]);
+  await app.press("Take back");
+  await app.until("the text in the field again", () => app.written() === "Then");
+  expect(isThere("Play")).toBe(false);
+});
+
+it("keeps what could not be sent, with what is written", async () => {
+  uploads.end = { _tag: "Refused", status: 507, says: "The disk is full" };
+  await app.open("Unsent");
+  await app.write("Then");
+  await begin("Unsent");
+  await app.press("Send as audio");
+  await app.sees("Couldn't send what you said");
+  await app.sees("The disk is full");
+  expect(app.written()).toBe("Then");
+  uploads.end = KEPT;
+  await app.press("Try again");
+  await app.sees("Writing it down");
+  await app.misses("Couldn't send what you said");
+  expect(app.server.asked("threads.send").at(-1)?.message).toMatchObject({ text: "Then" });
+});
+
+it("has the recording again where the server refuses the message", async () => {
+  app.server.answer("threads.send", () => {
+    throw new Refused(new Rejected({ reason: { _tag: "Invalid" }, detail: "It is turned off" }));
+  });
+  await app.open("Refusing");
+  await app.write("Then");
+  await begin("Refusing");
+  await app.press("Send as audio");
+  await app.sees("It is turned off");
+  await app.sees("isn't written down yet");
+  expect(app.written()).toBe("Then");
+  app.server.answer("threads.send", app.take);
+  await app.press("Send as audio");
+  await app.sees("Writing it down");
+  expect(app.server.asked("threads.send").at(-1)?.message).toMatchObject({ recording: { attachmentId: "speech" } });
+});
+
+it("offers to send no command with what is said, as no agent is to read it", async () => {
+  await app.open("Command");
+  await app.write("/fork look into this");
+  await begin("Command");
+  expect(isThere("Write it down")).toBe(true);
+  expect(isThere("Send as audio")).toBe(false);
+  await app.press("Delete the recording");
 });
 
 it("leads to the choice where no model is chosen", async () => {

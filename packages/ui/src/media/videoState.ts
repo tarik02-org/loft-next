@@ -3,7 +3,7 @@
 /** Until it has played, nobody knows how long a frame of it is. */
 const USUAL_FRAME = 1 / 30;
 /** What an arrow goes by, in seconds. */
-const LEAP = 5;
+export const LEAP = 5;
 const LOUDER = 0.1;
 export const SPEEDS = [0.25, 0.5, 1, 1.5, 2] as const;
 
@@ -35,10 +35,10 @@ interface MaySound {
   readonly mozHasAudio?: boolean;
   readonly webkitAudioDecodedByteCount?: number;
 }
-const hasSound = (video: HTMLVideoElement & MaySound): boolean =>
+const hasSound = (video: HTMLMediaElement & MaySound): boolean =>
   (video.audioTracks?.length ?? 0) > 0 || video.mozHasAudio === true || (video.webkitAudioDecodedByteCount ?? 0) > 0;
 
-export const stateOf = (video: HTMLVideoElement, before: VideoState): VideoState => ({
+export const stateOf = (video: HTMLMediaElement, before: VideoState): VideoState => ({
   isPlaying: !video.paused && !video.ended,
   time: video.currentTime,
   duration: Number.isFinite(video.duration) ? video.duration : 0,
@@ -49,7 +49,7 @@ export const stateOf = (video: HTMLVideoElement, before: VideoState): VideoState
 });
 
 /** How far it is loaded from where it is, in seconds. */
-export function loadedUpTo({ buffered, currentTime }: HTMLVideoElement): number {
+export function loadedUpTo({ buffered, currentTime }: HTMLMediaElement): number {
   for (let index = 0; index < buffered.length; index += 1) {
     if (buffered.start(index) <= currentTime + USUAL_FRAME && buffered.end(index) >= currentTime) {
       return buffered.end(index);
@@ -58,12 +58,12 @@ export function loadedUpTo({ buffered, currentTime }: HTMLVideoElement): number 
   return currentTime;
 }
 
-const endOf = ({ duration }: HTMLVideoElement): number => (Number.isFinite(duration) ? duration : 0);
+const endOf = ({ duration }: HTMLMediaElement): number => (Number.isFinite(duration) ? duration : 0);
 export const goTo = (video: HTMLVideoElement, seconds: number): void => {
   video.currentTime = Math.min(endOf(video), Math.max(0, seconds));
 };
 
-export const toggle = (video: HTMLVideoElement): void => {
+export const toggle = (video: HTMLMediaElement): void => {
   if (video.paused) {
     // What keeps it from playing is told as an error of the element, or the browser wants a press.
     video.play().catch(() => undefined);

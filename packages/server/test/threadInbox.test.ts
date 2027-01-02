@@ -14,6 +14,7 @@ import * as Statement from "effect/sql/Statement";
 import { acquireLease } from "../src/agent/threadLease.ts";
 import { placeParty } from "../src/history/Mark.ts";
 import { answeredKey, reportKey, triedKey } from "../src/history/ThreadInbox.ts";
+import { SpokenStoreLive } from "../src/history/SpokenStoreLive.ts";
 import { makeThreadInbox, ThreadInboxLive } from "../src/history/ThreadInboxLive.ts";
 import { ThreadStoreLive } from "../src/history/ThreadStoreLive.ts";
 import { HappeningStore } from "../src/threads/HappeningStore.ts";
@@ -25,7 +26,7 @@ import { projectRow } from "./support/loft/threadRow.ts";
 
 // What only the tables show. What it promises beside that is in `threadStoresLive.test.ts`.
 
-const Stores = Layer.mergeAll(ThreadStoreLive, ThreadInboxLive, HappeningStoreLive);
+const Stores = Layer.mergeAll(ThreadStoreLive, ThreadInboxLive, SpokenStoreLive, HappeningStoreLive);
 const here = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const over = makeThreadsOver(
