@@ -134,6 +134,8 @@ it.live("sends logs, traces and metrics of a run, in the binary form and with th
     expect(Number(run?.fields["loft.db.statements"])).toBeGreaterThan(10);
     expect(Number(run?.fields["loft.db.time"])).toBeGreaterThan(0);
     expect(within.filter(({ fields }) => "loft.db.statements" in fields)).toEqual([]);
+    const asked = collector.spans.find(({ name }) => name === "threads.waits");
+    expect(Number(asked?.fields["loft.db.statements"])).toBeGreaterThan(0);
     expect(point("loft.runs.active", {})).toBe(0);
     // Threads would make a series each.
     expect(collector.points.filter(({ fields }) => Object.values(fields).includes(threadId))).toEqual([]);
