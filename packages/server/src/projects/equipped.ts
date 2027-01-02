@@ -11,6 +11,7 @@ import * as Settings from "@loft/domain/Settings";
 import type { ThreadId } from "@loft/domain/Thread";
 import { isIn } from "@loft/domain/Zones";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 
 import { Catalog } from "../catalog/Catalog.ts";
 import type { Equipped, Projects } from "./Projects.ts";
@@ -57,19 +58,21 @@ export const makeEquipped = Effect.fn("makeEquipped")(function* () {
   );
   const settingsOfMany = Effect.gen(function* () {
     const all = yield* Effect.cached(Effect.all({ projects: Effect.map(ask(store.list), byId), around }));
-    const known = new Map<Project.ProjectId, Settings.Resolved>();
+    const known = new Map<Project.ProjectId, Exit.Exit<Settings.Resolved, NotFound>>();
     return Effect.fnUntraced(function* (id: Project.ProjectId) {
       const before = known.get(id);
       if (before !== undefined) {
-        return before;
+        return yield* before;
       }
       const read = yield* all;
       const line = lineTo(read.projects, id);
       // The list leaves out what is broken. Asked for alone, it says so, and is not taken for one that says nothing.
       const settings =
-        line[0]?.parentId === null ? Settings.resolve(layersIn(line, read.around)) : yield* settingsIn(id);
+        line[0]?.parentId === null
+          ? Exit.succeed(Settings.resolve(layersIn(line, read.around)))
+          : yield* Effect.exit(settingsIn(id));
       known.set(id, settings);
-      return settings;
+      return yield* settings;
     });
   });
   /** All are kept for a moment, as many ask then. Else only those that count are read, and mostly there are none. */
