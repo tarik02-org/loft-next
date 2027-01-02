@@ -73,10 +73,10 @@ const BASICS = [
 const tellRole = ({ isSubagent, canStart, isAwaited }: Role, knowsServers: boolean): string =>
   [
     ...(isSubagent
-      ? ["You are a subagent: another agent gave you the task. Once it is over, `finish` with your answer."]
+      ? ["You are a subagent: another agent gave you the task, and reads only the `answer` of your `status`."]
       : []),
     ...(isAwaited
-      ? ["Another agent started this project and gave you the task. Once it is over, `finish` with your answer."]
+      ? ["Another agent started this project and gave you the task. It reads only the `answer` of your `status`."]
       : []),
     ...(canStart
       ? [
