@@ -4,9 +4,12 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Latch from "effect/Latch";
+import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import { expect, it } from "@effect/vitest";
 
 import { Server } from "../src/address.ts";
+import { AppUpdates } from "../src/AppUpdates.ts";
 import { APP_MENU, FOLLOWS, GO, HEEDS_APP_MENU, HEEDS_MENUS, MENU, REFUSED, TELL } from "../src/channels.ts";
 import { OpenChromium } from "../src/contract.ts";
 import { AppEvent } from "../src/electron/ElectronApp.ts";
@@ -59,7 +62,8 @@ const running = (
     pins = {},
     isMac = false,
     prepare,
-  }: {
+    ...others
+  }: Pick<Parameters<typeof makeElectron>[0], "appUpdates"> & {
     readonly isMac?: boolean;
     readonly kept?: Parameters<typeof writeKept>[0];
     readonly args?: Array<string>;
@@ -76,7 +80,7 @@ const running = (
     if (kept !== undefined) {
       yield* fs.writeFileString(`${folder}/shell.json`, writeKept(kept));
     }
-    const electron = makeElectron({ folder, isMac, ...(args === undefined ? {} : { args }) });
+    const electron = makeElectron({ folder, isMac, ...others, ...(args === undefined ? {} : { args }) });
     for (const [origin, pin] of Object.entries(pins)) {
       electron.pins.set(origin, pin);
       electron.answers.set(`${origin}/api/health`, Response.json({ status: "ready" }));
@@ -781,4 +785,67 @@ it.live("does not silently restart other windows for a new unencrypted server", 
       expect(addresses(electron)).toEqual([HOME, "loft-shell://pages/"]);
     }),
   ),
+);
+
+/** A newer app that is there at once, or after what the person does meanwhile. */
+const newerApp = (meanwhile = () => undefined as void) => {
+  const done: Array<string> = [];
+  const note = (what: string) => Effect.sync(() => void done.push(what));
+  const appUpdates = Layer.succeed(
+    AppUpdates,
+    AppUpdates.of({
+      now: Effect.succeed({ version: "1", newer: "2", mode: "tell", step: null, part: null, problem: null }),
+      changes: Stream.empty,
+      begin: Effect.void,
+      check: note("check"),
+      choose: note,
+      get: Effect.sync(() => {
+        meanwhile();
+        return true;
+      }),
+      replace: note("replace"),
+      finish: note("finish"),
+    }),
+  );
+  return { appUpdates, done };
+};
+const UPDATE = JSON.stringify({ _tag: "UpdateApp", doing: "update" });
+
+it.live("starts again with a newer app, and has the windows where they were", () =>
+  Effect.gen(function* () {
+    const { appUpdates, done } = newerApp();
+    const after = yield* running({ kept: KNOWN, appUpdates }, (electron) =>
+      Effect.gen(function* () {
+        yield* electron.say("connect", connecting(HOME), from(electron, "loft-shell://pages/"));
+        electron.windows.at(-1)?.loaded.push(`${HOME}${THREAD}?settings=updates`);
+        yield* electron.say(TELL, UPDATE, from(electron, `${HOME}/`));
+        expect(done).toEqual(["replace"]);
+      }),
+    );
+    expect(after.reopen).toEqual([{ server: HOME, path: `${THREAD}?settings=updates` }]);
+
+    const next = yield* running({ kept: after }, (electron) =>
+      Effect.asVoid(shown(electron, (all) => all.includes(`${HOME}${THREAD}?settings=updates`))),
+    );
+    expect(next.reopen).toEqual([]);
+  }),
+);
+
+it.live("asks before it starts again if the person went on meanwhile", () =>
+  Effect.gen(function* () {
+    let press: (() => void) | undefined;
+    const { appUpdates, done } = newerApp(() => {
+      press?.();
+    });
+    const after = yield* running({ kept: KNOWN, appUpdates }, (electron) =>
+      Effect.gen(function* () {
+        ({ press } = electron);
+        electron.setConfirm(false);
+        yield* electron.say(TELL, UPDATE, from(electron, `${HOME}/`));
+        expect(done).toEqual([]);
+      }),
+    );
+    expect(after.reopen).toEqual([]);
+    expect(done).toEqual(["finish"]);
+  }),
 );

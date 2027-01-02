@@ -1,4 +1,5 @@
-import { OwnLive } from "../src/ownLayers.ts";
+import { AppUpdatesLive } from "../src/AppUpdatesLive.ts";
+import { ownLayers } from "../src/ownLayers.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -34,6 +35,7 @@ export const makeElectron = ({
   isMac = false,
   isWindows = false,
   program = "/opt/loft/loft",
+  appUpdates = AppUpdatesLive,
 }: {
   readonly folder: string;
   /** Where the app is. */
@@ -41,6 +43,7 @@ export const makeElectron = ({
   readonly args?: Array<string>;
   readonly isMac?: boolean;
   readonly isWindows?: boolean;
+  readonly appUpdates?: Parameters<typeof ownLayers>[0];
   readonly windowsLayer?: Layer.Layer<ElectronWindow>;
 }) => {
   const noted: Array<string> = [];
@@ -54,7 +57,7 @@ export const makeElectron = ({
   let osWindowsOpened = 0;
   let confirmAnswer = true;
   let mayLeaveAnswer = true;
-  let pressedAt = 0;
+  let presses = 0;
   let isShuttingDown = false;
   const listeners = new Map<string, (said: string, sender: Sender) => Effect.Effect<string>>();
   /** The windows that the person has closed while their pages go on, by their contents. */
@@ -172,7 +175,7 @@ export const makeElectron = ({
         askLeave: Effect.sync(() => mayLeaveAnswer),
         act: (doing) => note(`does ${doing}`),
         answerMenu: (chosen) => note(`chose ${JSON.stringify(chosen)}`),
-        pressedAt: Effect.sync(() => pressedAt),
+        presses: Effect.sync(() => presses),
         close,
       };
       if (reused !== undefined) {
@@ -274,7 +277,7 @@ export const makeElectron = ({
   let menus: SystemMenus = { menus: [], servers: [], dock: [] };
   let hearMenu: ((chosen: MenuChosen) => Effect.Effect<void>) | undefined;
   let hearFront: ((contents: number | undefined) => Effect.Effect<void>) | undefined;
-  const layer = OwnLive.pipe(
+  const layer = ownLayers(appUpdates).pipe(
     Layer.provide([Layer.succeed(LinkProgram, linkProgram), Layer.succeed(ServerProgram, serverProgram), updater]),
     Layer.provideMerge(
       Layer.mergeAll(
@@ -378,9 +381,9 @@ export const makeElectron = ({
     setConfirm: (answer: boolean) => {
       confirmAnswer = answer;
     },
-    /** Has the person press something in all windows, at this time. */
-    press: (at: number) => {
-      pressedAt = at;
+    /** Has the person press something in all windows. */
+    press: () => {
+      presses += 1;
     },
     shutDown: () => {
       isShuttingDown = true;

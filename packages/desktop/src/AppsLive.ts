@@ -2,6 +2,7 @@ import type { ShellApp, ShellDesktop, ShellServer, ShellMessage } from "@loft/do
 import type { Chosen } from "@loft/domain/Theme";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Equivalence from "effect/Equivalence";
 import * as Layer from "effect/Layer";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
@@ -60,6 +61,8 @@ const stopQuestion = (agents: number) => ({
   leave: "Stop",
   stay: "Cancel",
 });
+
+const sameNumbers = Equivalence.Array(Equivalence.Number);
 
 const withApp = (app: ShellApp | undefined) => (app === undefined ? {} : { app });
 
@@ -305,41 +308,41 @@ export const makeApps = Effect.fn("makeApps")(function* () {
 
   const openAgain = Effect.gen(function* () {
     const { reopen, servers: known, local: own } = yield* kept.now;
-    const open = reopen.filter(({ server }) => known.includes(server));
-    if (open.length === 0) {
+    const wanted = reopen.filter(({ server }) => known.includes(server));
+    if (wanted.length === 0) {
       yield* openLast;
       return;
     }
     yield* kept.change((before) => ({ ...before, reopen: [] }));
-    for (const { server, path } of open) {
+    for (const { server, path } of wanted) {
       yield* server === own ? openLocal(server, { host: new URL(server).host, path }) : change(server, undefined, path);
     }
   }).pipe(Effect.withSpan("Apps.openAgain"));
 
   const updateApp = Effect.fn("Apps.updateApp")(function* (from: OpenWindow) {
-    const begun = yield* Clock.currentTimeMillis;
+    const presses = Effect.flatMap(apps.all, (all) => Effect.forEach(all, ({ window }) => window.presses));
+    const before = yield* presses;
     if (!(yield* updates.get)) {
       return;
     }
-    const open = yield* apps.all;
-    const pressed = yield* Effect.forEach(open, ({ window }) => window.pressedAt);
     // Who only waits has asked for it already. Who has gone on with something meanwhile may be in the middle of it.
-    if (pressed.some((at) => at > begun) && !(yield* from.confirm(UPDATE_APP))) {
+    if (!sameNumbers(before, yield* presses) && !(yield* from.confirm(UPDATE_APP))) {
       return;
     }
 
-    const reopen = yield* Effect.forEach(
-      open.filter(({ isOfApp }) => isOfApp),
-      ({ window, server }) =>
-        Effect.map(window.address, (address) => {
-          const { pathname, search } = new URL(address);
-          return { server, path: `${pathname}${search}` };
-        }),
+    const inSight = yield* Effect.filter(yield* apps.all, ({ isOfApp, window }) =>
+      isOfApp ? Effect.map(window.isPutAway, (isAway) => !isAway) : Effect.succeed(false),
+    );
+    const reopen = yield* Effect.forEach(inSight, ({ window, server }) =>
+      Effect.map(window.address, (address) => {
+        const { pathname, search } = new URL(address);
+        return { server, path: `${pathname}${search}` };
+      }),
     );
     if (!(yield* close(undefined, from)) || !(yield* from.askLeave)) {
       return;
     }
-    yield* kept.change((before) => ({ ...before, reopen }));
+    yield* kept.change((now) => ({ ...now, reopen }));
     yield* updates.replace;
   });
 

@@ -69,12 +69,17 @@ export const makeElectronApp = Effect.fn("makeElectronApp")(function* () {
   });
 
   let isEndedByPersonNow = true;
-  const ready = Effect.promise(async () => {
-    await app.whenReady();
-    powerMonitor.on("shutdown", () => {
-      isEndedByPersonNow = false;
-    });
-  });
+  const ready = Effect.promise(() => app.whenReady()).pipe(
+    // Windows ends the app then without a word, so nothing comes after that.
+    Effect.andThen(
+      Effect.sync(() =>
+        powerMonitor.on("shutdown", () => {
+          isEndedByPersonNow = false;
+        }),
+      ),
+    ),
+    Effect.asVoid,
+  );
   const isEndedByPerson = Effect.sync(() => isEndedByPersonNow);
 
   const hear: ElectronApp["Service"]["hear"] = Effect.fnUntraced(function* (handle) {

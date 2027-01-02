@@ -191,10 +191,14 @@ export const makeAppUpdates = Effect.fn("makeAppUpdates")(function* (keys = LOFT
 
   const get = getNewer.pipe(
     Effect.catchTag("NoUpdate", (why) => Effect.as(tellWhy(why), false)),
-    inTurn.withPermit,
+    Semaphore.withPermits(inTurn, 1),
     Effect.withSpan("AppUpdates.get"),
   );
-  const check = look.pipe(Effect.catchTag("NoUpdate", tellWhy), inTurn.withPermit, Effect.withSpan("AppUpdates.check"));
+  const check = look.pipe(
+    Effect.catchTag("NoUpdate", tellWhy),
+    Semaphore.withPermits(inTurn, 1),
+    Effect.withSpan("AppUpdates.check"),
+  );
 
   const lookByItself = Effect.gen(function* () {
     const mode = (yield* kept.now).appUpdates;
@@ -246,7 +250,7 @@ export const makeAppUpdates = Effect.fn("makeAppUpdates")(function* (keys = LOFT
 
   const replace = startUpdater(true).pipe(
     Effect.andThen(app.quit),
-    Effect.catchTag(["PlatformError", "UpdaterNotStarted"], (error) =>
+    Effect.catchTag("PlatformError", (error) =>
       Effect.andThen(Effect.logError("The newer version of the app was not put in place", { error }), app.restart([])),
     ),
     Effect.withSpan("AppUpdates.replace"),

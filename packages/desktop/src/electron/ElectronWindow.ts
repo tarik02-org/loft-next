@@ -57,8 +57,8 @@ export interface OpenWindow {
   readonly answerMenu: (chosen: ShellChosen) => Effect.Effect<void>;
   /** Does what the person has chosen in the menu of the app that the page draws. */
   readonly act: (doing: ShellDoing) => Effect.Effect<void>;
-  /** When the person has last pressed a key or a button in it, in epoch milliseconds; zero if never. */
-  readonly pressedAt: Effect.Effect<number>;
+  /** How often the person has pressed a key or a button in it. */
+  readonly presses: Effect.Effect<number>;
   readonly close: Effect.Effect<void>;
 }
 

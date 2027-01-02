@@ -1,11 +1,6 @@
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type { PlatformError } from "effect/PlatformError";
-import * as Schema from "effect/Schema";
-
-export class UpdaterNotStarted extends Schema.TaggedError<UpdaterNotStarted>()("UpdaterNotStarted", {
-  cause: Schema.Defect(),
-}) {}
 
 export interface Replacing {
   /** The folder of the app, which on a Mac is the app itself. */
@@ -26,6 +21,6 @@ export class Updater extends Context.Service<
   {
     readonly isThere: Effect.Effect<boolean>;
     /** It goes on once the app has ended, by itself. */
-    readonly start: (replacing: Replacing) => Effect.Effect<void, PlatformError | UpdaterNotStarted>;
+    readonly start: (replacing: Replacing) => Effect.Effect<void, PlatformError>;
   }
 >()("@loft/desktop/Updater") {}

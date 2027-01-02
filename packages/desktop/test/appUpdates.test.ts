@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { DESKTOP_WINDOWS, DESKTOP_WINDOWS_ABOUT } from "@loft/domain/ReleaseFiles";
 import { NAMESPACES } from "@loft/domain/Signed";
 import type { UpdateMode } from "@loft/domain/Update";
-import { waitUntil } from "@loft/domain/testing/waiting";
+import { stays, waitUntil } from "@loft/domain/testing/waiting";
 import * as SshSignature from "@loft/utils/SshSignature";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -22,6 +22,7 @@ import { makeElectron } from "./standIns.ts";
 const OWN = { version: "0.1.0-nightly.20270102.aaaaaaa", built: "2027-01-02T12:00:00.000Z" };
 // Its commit sorts before that of the one that runs.
 const NEWER = { version: "0.1.0-nightly.20270102.0000000", built: "2027-01-02T15:00:00.000Z" };
+const address = (name: string) => `https://github.example/${name}`;
 const PACKAGE = "an installer";
 
 const keyIn = Effect.fnUntraced(function* (folder: string, name: string) {
@@ -74,7 +75,6 @@ const running = (
 
     const electron = makeElectron({ folder, isWindows: true, program: `${folder}/Programs/Loft/Loft.exe` });
     let asked = 0;
-    const address = (name: string) => `https://github.example/${name}`;
     electron.answers.set("https://api.github.com/repos/tarik02-org/loft/releases?per_page=100", () => {
       asked += 1;
       const names = [DESKTOP_WINDOWS, DESKTOP_WINDOWS_ABOUT, `${DESKTOP_WINDOWS_ABOUT}.sig`];
@@ -200,8 +200,7 @@ it.live("looks and gets it by itself only if the person wants that", () =>
       ({ updates, asked }) =>
         Effect.gen(function* () {
           yield* updates.begin;
-          yield* Effect.sleep("50 millis");
-          expect(asked()).toBe(0);
+          expect(yield* Effect.sync(asked).pipe(stays((times) => times === 0))).toBe(0);
           yield* updates.choose("tell");
           expect(yield* updates.now).toMatchObject({ newer: NEWER.version, step: null });
         }).pipe(Effect.scoped),

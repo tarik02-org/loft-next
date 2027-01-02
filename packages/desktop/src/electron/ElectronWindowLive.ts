@@ -148,20 +148,15 @@ export const makeElectronWindow = Effect.fn("makeElectronWindow")(function* () {
 
   const screens = Effect.sync(() => screen.getAllDisplays().map(({ workArea }) => workArea));
 
-  const canShow = Effect.callback<boolean>((resume) => {
-    const { webContents } = new WebContentsView({ webPreferences: CLOSED_IN });
-    webContents.loadURL("data:text/html,Loft").then(
-      () => {
-        resume(Effect.succeed(true));
-      },
-      () => {
-        resume(Effect.succeed(false));
-      },
-    );
-    return Effect.sync(() => {
-      webContents.close();
-    });
-  });
+  const canShow = Effect.scoped(
+    Effect.gen(function* () {
+      const { webContents } = yield* Effect.acquireRelease(
+        Effect.sync(() => new WebContentsView({ webPreferences: CLOSED_IN })),
+        (view) => Effect.sync(() => view.webContents.close()),
+      );
+      return yield* Effect.tryPromise(() => webContents.loadURL("data:text/html,Loft")).pipe(Effect.isSuccess);
+    }),
+  );
 
   const open = Effect.fnUntraced(function* (options: WindowOptions) {
     const { reuse, isFrameless, mayGo, beforeLeaving, isOnlyHidden, drawsMenus, drawsAppMenu, hear } = options;
@@ -208,10 +203,10 @@ export const makeElectronWindow = Effect.fn("makeElectronWindow")(function* () {
 
     /** Whether the person has pressed something since the page last pasted: it gets no copied files by itself. */
     let hasPressed = false;
-    let pressedAt = 0;
+    let presses = 0;
     const press = () => {
       hasPressed = true;
-      pressedAt = Date.now();
+      presses += 1;
     };
     webContents.on("before-input-event", (_event, { type }) => {
       if (type === "keyDown") {
@@ -330,7 +325,7 @@ export const makeElectronWindow = Effect.fn("makeElectronWindow")(function* () {
         Effect.suspend(() =>
           isDetached || window.isDestroyed() || !mayDo(doing) ? Effect.void : actOn(doing, window),
         ),
-      pressedAt: Effect.sync(() => pressedAt),
+      presses: Effect.sync(() => presses),
       close: Effect.sync(() => {
         if (!isDetached && !window.isDestroyed()) {
           going.add(window);
