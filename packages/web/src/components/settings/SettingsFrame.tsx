@@ -5,9 +5,9 @@ import { UnsavedContext } from "@loft/ui/unsaved";
 import type { useUnsavedWithin } from "@loft/ui/unsaved";
 import { cn } from "@loft/ui/utils";
 import type { ReactNode, RefObject } from "react";
-import { flushSync } from "react-dom";
 
 import { ROOM, WINDOW } from "#/components/settings/frame.ts";
+import { leaveField } from "#/components/settings/leaveField.ts";
 
 interface SettingsFrameProps {
   readonly label: string;
@@ -20,6 +20,8 @@ interface SettingsFrameProps {
   /** Whether Escape had something else to close. */
   readonly onEscape?: () => boolean;
   readonly onClose: () => void;
+  /** Within the frame, for who leaves the page under it and not only what is typed here. */
+  readonly beside?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -32,6 +34,7 @@ export function SettingsFrame({
   own,
   onEscape,
   onClose,
+  beside,
   children,
 }: SettingsFrameProps) {
   const { open, onClosed } = useDialogPresence();
@@ -42,12 +45,7 @@ export function SettingsFrame({
         if (reason === "escape-key" && onEscape?.() === true) {
           return;
         }
-        // A field is saved when it is left, and one that disappears with the dialog never is.
-        flushSync(() => {
-          if (document.activeElement instanceof HTMLElement) {
-            document.activeElement.blur();
-          }
-        });
+        leaveField();
         if (own === undefined) {
           onClose();
         } else {
@@ -79,6 +77,7 @@ export function SettingsFrame({
               {children}
               <UnsavedAsked />
             </UnsavedContext>
+            {beside}
           </DialogPrimitive.Popup>
         </DialogPrimitive.Viewport>
       </DialogPrimitive.Portal>

@@ -150,28 +150,32 @@ const windowOf = (
   return { after: (told[0]?.first ?? 1) - 1, upTo, goesOn: false, turns: told, later: [] };
 };
 
+/** One of this name, as it is at first. */
+export const threadOf = (name: string, more: Partial<Thread> = {}): Thread => ({
+  id: ThreadId.make(name),
+  projectId: ProjectId.make(`project of ${name}`),
+  title: name,
+  model: MODEL.id,
+  engine: MODEL.engine,
+  effort: null,
+  state: "idle",
+  unread: false,
+  parent: null,
+  forkedFrom: null,
+  startedBy: null,
+  closedAt: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+  ...more,
+});
+
 /** A project for each of these names, with a thread of that name in it. */
 export function makeConversations(names: ReadonlyArray<string>) {
   const threads = new Map(
     names.map((name): [string, Known] => [
       name,
       {
-        thread: {
-          id: ThreadId.make(name),
-          projectId: ProjectId.make(`project of ${name}`),
-          title: name,
-          model: MODEL.id,
-          engine: MODEL.engine,
-          effort: null,
-          state: "idle",
-          unread: false,
-          parent: null,
-          forkedFrom: null,
-          startedBy: null,
-          closedAt: null,
-          createdAt: NOW,
-          updatedAt: NOW,
-        },
+        thread: threadOf(name),
         state: "idle",
         items: [],
         cutOff: new Set(),

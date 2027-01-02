@@ -20,8 +20,10 @@ import { slides, Slides } from "@loft/ui/Slides";
 import { useNow } from "@loft/ui/useNow";
 import { SearchIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
+import { TourChip } from "#/components/onboarding/TourChip.tsx";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { Bar } from "#/components/phone/Bar.tsx";
 import { Chips } from "#/components/phone/Chips.tsx";
 import { Choosing } from "#/components/phone/Choosing.tsx";
@@ -36,10 +38,16 @@ import { BranchRows, DraftAt, OtherRows } from "#/components/sidebar/BranchRows.
 import type { Navigation } from "#/components/sidebar/BranchRows.tsx";
 import { ZoneTitle } from "#/components/zones/ZoneTitle.tsx";
 
-function Section({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+interface SectionProps {
+  readonly ref?: Ref<HTMLElement>;
+  readonly title: string;
+  readonly children: ReactNode;
+}
+
+function Section({ ref, title, children }: SectionProps) {
   const id = useId();
   return (
-    <section aria-labelledby={id}>
+    <section ref={ref} aria-labelledby={id}>
       <h2
         {...slides(`heading:${title}`)}
         id={id}
@@ -123,6 +131,7 @@ export function ThreadsPage() {
               <header className="flex h-16 items-center ps-2 pe-1">
                 <ZoneTitle />
                 <Button
+                  ref={SPOTS.search.ref}
                   size="icon"
                   variant="ghost-muted"
                   className="size-11 rounded-full bg-secondary"
@@ -134,6 +143,7 @@ export function ThreadsPage() {
                   <SearchIcon className="size-5" />
                 </Button>
               </header>
+              <TourChip className="mx-2 mb-2" />
               <Chips narrowing={narrowing} onSelect={begin} />
               {waiting.length > 0 && (
                 <Section title="Needs you">
@@ -149,7 +159,7 @@ export function ThreadsPage() {
                   ))}
                 </Section>
               )}
-              <Section title="Open">
+              <Section ref={SPOTS.threads.ref} title="Open">
                 {atTheTop.map((id) => (
                   <DraftAt key={id} id={id} list={navigation} />
                 ))}

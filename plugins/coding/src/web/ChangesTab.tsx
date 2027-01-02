@@ -223,8 +223,9 @@ function Shown({ projectId, checkout, since, shown, onSince, pickers }: ShownPro
   const entries = environment === undefined ? [] : placeEntries({ environment, path: checkout.path });
   const isPhone = useIsPhone();
   const { wanted: wantedLines } = useLines();
-  const { changes, error, loaded, errors, added, removed, isReading, readAgain, isPlaced, load, readWhole, onMissing } =
-    useCheckoutChanges({ checkout, since, shown, loadReader, wantedLines, onSince });
+  const shownChanges = useCheckoutChanges({ checkout, since, shown, loadReader, wantedLines, onSince });
+  const { changes, error, loaded, errors, added, removed, isReading, isPlaced } = shownChanges;
+  const { readAgain, load, setIsSearched, readWhole, onMissing } = shownChanges;
   return (
     <ChangesPane
       of={{ _tag: "Repository", id: checkout.id, since }}
@@ -261,6 +262,7 @@ function Shown({ projectId, checkout, since, shown, onSince, pickers }: ShownPro
       }
       canHideSpaces
       onNear={load}
+      onLook={setIsSearched}
       readWhole={readWhole}
       onOpen={(path) => {
         const id = fileId(projectId, { place: { _tag: "Repository", repositoryId: checkout.id }, path });

@@ -12,7 +12,7 @@ import { useIsPhone } from "@loft/ui/useIsPhone";
 import { unheard } from "@loft/utils/answering";
 import { Link, linkOptions, useNavigate, useRouterState } from "@tanstack/react-router";
 import { createContext, useContext } from "react";
-import type { MouseEventHandler, ReactNode } from "react";
+import type { MouseEventHandler, ReactNode, Ref } from "react";
 
 import { listOf, LISTS, pathOf } from "#/components/frame/listed.ts";
 import type { Listed } from "#/components/frame/listed.ts";
@@ -27,6 +27,7 @@ export const ALL_SETTINGS = "all";
 type Section = SettingsPageId | typeof ALL_SETTINGS;
 
 interface SettingsLinkProps {
+  readonly ref?: Ref<HTMLAnchorElement> | undefined;
   readonly section: Section;
   readonly projectId?: ProjectId | undefined;
   /** The key of what to show on that page. */

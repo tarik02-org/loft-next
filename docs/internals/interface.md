@@ -122,6 +122,17 @@ Parts of a page go up to `z-40`, dialogs have `z-50`, and menus, tooltips, what 
 
 A popup, a dialog or anything else that covers a part of the page has `isolate`, which makes it a layer. `scrollBars.ts` puts the scrollbar of what scrolls into the nearest layer around it. Without `isolate`, a popup covers its own scrollbar.
 
+## Tours
+
+A tour leads through a few stops, each with words beside a part of the page. There are two: what a new Loft needs (`useSetupStops.ts`), and what is where (`lookStops.ts`). The second goes on from the first message of the setup as the same tour, and else begins only if somebody wants it.
+
+- **A stop is data**: its words, how to get there, and what it points at. `runTour` in `onboarding/tour.ts` goes through them as one effect, which ends with whatever began it. The words answer a press at once. The ring goes along if its target is there, and else once that has loaded and stands still. A stop whose target never comes is passed over.
+- **Doing what a stop asks for never ends the tour.** A stop says in `isAt` which pages that may lead to. As long as the person is on one of them and the target is away or covered, the tour steps aside: no ring and no shade, and its words in a corner with Next and Back. It does the same when the agent needs an answer or its run has failed. It ends once the person is elsewhere for a second.
+- **Targets are in `SPOTS`** (`onboarding/spots.ts`), and the part that is meant takes its `ref`: the button or the row itself, as the ring has the same room on opposite sides of it. Tests go to each of them.
+- **`Spotlight` of `@loft/ui`** draws it, and knows nothing of tours. The page can be used meanwhile, and what opens later lies over it. In the settings there is another one, which goes on from the `SpotlightPlace` of the first.
+- **Only `transform` and `opacity` move**, so that a page which is busy opening something holds nothing up. That is why the shade and the ring are made of pieces (`ringPieces.ts`).
+- **Looking around leaves no trace.** What the person was asked to open is closed again, and they are back where they began.
+
 ## Selecting, and menus
 
 `selecting.css` says what can be selected: what is read can, and what is pressed can't. `ContextMenu` goes by it. A finger that stays on a text selects it, and the system's menu comes. On a row, ours does. So whatever a menu on a text offers has to be reachable by a button, too.

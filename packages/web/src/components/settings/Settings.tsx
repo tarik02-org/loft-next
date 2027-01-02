@@ -36,12 +36,14 @@ import {
   useOpenSettings,
 } from "#/components/frame/SettingsLink.tsx";
 import { PAGE, SCROLLED } from "#/components/settings/frame.ts";
+import { leaveField } from "#/components/settings/leaveField.ts";
 import { ListHead, NARROW, PageHead } from "#/components/settings/SettingsHead.tsx";
 import { PresetBar } from "#/components/settings/PresetDialog.tsx";
 import { NoneFound, NOTHING_CHANGED } from "#/components/settings/onlyChanged.tsx";
 import { PresetPlace, useChosenPlace, useChosenPreset, presetPlace } from "#/components/settings/place.tsx";
 import { SettingsFrame } from "#/components/settings/SettingsFrame.tsx";
 import { SettingsNav } from "#/components/settings/SettingsNav.tsx";
+import { Tour } from "#/components/onboarding/Tour.tsx";
 import { SettingsPages } from "#/components/settings/SettingsPages.tsx";
 import { useSettingsSearch } from "#/components/settings/useSettingsSearch.ts";
 import { useKeptSearch } from "@loft/client/finding/keptSearch";
@@ -214,6 +216,11 @@ export function SettingsWindow({
     onClose();
   };
 
+  const close = () => {
+    leaveField();
+    leavePage(onClose);
+  };
+
   return (
     <SettingsFrame
       label={project === undefined ? "Settings" : `Project settings: ${project.name}`}
@@ -235,6 +242,7 @@ export function SettingsWindow({
         return hasSearch;
       }}
       onClose={onClose}
+      beside={<Tour isInSettings onEscape={close} />}
     >
       <LeavingContext value={leave}>
         {/* The search has projects too, and their dialogs open over this one. */}

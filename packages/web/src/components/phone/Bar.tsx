@@ -4,25 +4,28 @@ import { useIsDeveloperMode } from "@loft/client/queries/updates";
 import { cn } from "@loft/ui/utils";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { MessagesSquareIcon, SettingsIcon, SquarePenIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { useRowsOfPhone } from "#/components/frame/appRows.ts";
 import { WaitingIn, waitingWords } from "#/components/frame/RowLink.tsx";
 import { useRowMenu } from "#/components/frame/rowMenu.ts";
 import { ALL_SETTINGS, toSettings, useOpenSettings } from "#/components/frame/SettingsLink.tsx";
+import { SPOTS } from "#/components/onboarding/spots.ts";
 import { Holding } from "#/components/phone/Holding.tsx";
 import { goBeside, stepsToPage, THREADS_PAGE } from "#/components/phone/wayBack.ts";
 import { useArePluginsHere } from "#/plugins/plugins.ts";
 
 interface BarButtonProps {
+  readonly ref?: Ref<HTMLButtonElement>;
   readonly label: string;
   readonly isHere: boolean;
   readonly onClick: () => void;
   readonly children: ReactNode;
 }
 
-const BarButton = ({ label, isHere, onClick, children }: BarButtonProps) => (
+const BarButton = ({ ref, label, isHere, onClick, children }: BarButtonProps) => (
   <button
+    ref={ref}
     type="button"
     aria-label={label}
     aria-current={isHere ? "page" : undefined}
@@ -119,6 +122,7 @@ export function Bar({ at }: { readonly at: string }) {
         <Holding title="Pages" entries={ofAll} className={HELD}>
           {() => (
             <BarButton
+              ref={SPOTS.settings.ref}
               label={isDeveloperMode ? "Settings. Developer mode is on" : "Settings"}
               isHere={at === SETTINGS}
               onClick={() => {
@@ -137,6 +141,7 @@ export function Bar({ at }: { readonly at: string }) {
         </Holding>
       </div>
       <Link
+        ref={SPOTS.newThread.ref}
         to="/"
         search={toSettings(undefined)}
         aria-label="New"

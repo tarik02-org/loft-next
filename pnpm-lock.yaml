@@ -276,6 +276,9 @@ catalogs:
     '@electron-internal/extract-zip':
       specifier: 1.0.11
       version: 1.0.11
+    '@floating-ui/react-dom':
+      specifier: ^2.1.10
+      version: 2.1.10
     '@fontsource-variable/geist':
       specifier: ^6.0.0
       version: 6.0.2
@@ -1406,6 +1409,9 @@ importers:
       '@effect/platform-browser':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)
+      '@floating-ui/react-dom':
+        specifier: 'catalog:'
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@loft/domain':
         specifier: workspace:^
         version: link:../domain

@@ -1,4 +1,5 @@
 import { ViewScope, useView } from "@loft/plugin/client/view";
+import { useFindField } from "@loft/plugin/kit/find";
 import { Choice } from "@loft/ui/Choice";
 import { Button } from "@loft/ui/button";
 import { Input } from "@loft/ui/input";
@@ -8,7 +9,7 @@ import { useSettledDown } from "@loft/ui/useSettledDown";
 import * as SearchWords from "@loft/utils/SearchWords";
 import * as Schema from "effect/Schema";
 import { ChevronDownIcon, SearchIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { SEARCH_PAUSE_MILLISECONDS, useProjects, useSearch } from "../client/coding.ts";
@@ -38,6 +39,8 @@ export function TrackerList({ accountId, shown, picker, ...props }: TrackerListP
   const [project, setProject] = useView("project", Schema.String, EVERY);
   const [text, setText] = useView("search", Schema.String, "");
   const wanted = useSettledDown(text.trim(), SEARCH_PAUSE_MILLISECONDS);
+  const field = useRef<HTMLInputElement>(null);
+  useFindField(field);
   const { data, error, isFetching } = useSearch(
     accountId,
     {
@@ -66,6 +69,7 @@ export function TrackerList({ accountId, shown, picker, ...props }: TrackerListP
             <SearchIcon className="size-3.5 shrink-0" />
           )}
           <Input
+            ref={field}
             type="search"
             unstyled
             size="sm"

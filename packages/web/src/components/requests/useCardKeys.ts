@@ -1,7 +1,7 @@
 import { isTypedOnScreen } from "@loft/ui/screenKeyboard";
 import { useEffect, useEffectEvent } from "react";
 
-import { isDialogOpen, placeOf } from "#/commands/place.ts";
+import { isDialogOpen, isInSpotlight, placeOf } from "#/commands/place.ts";
 import { useConversation } from "#/dock/panel.ts";
 
 interface CardKeys {
@@ -24,7 +24,11 @@ export function useCardKeys(isAsked: boolean, { isInMessage, onNumber, onEnter }
     if (!isPlain || event.repeat || event.defaultPrevented || !isInSight() || isDialogOpen()) {
       return;
     }
-    const place = placeOf(event.composedPath());
+    const path = event.composedPath();
+    if (isInSpotlight(path)) {
+      return;
+    }
+    const place = placeOf(path);
     const isWriting = isInMessage && place === "message";
     // A button that has the focus is pressed with Enter. A click beside all of them gives it to the tab around, which is
     // not among what Tab goes through.

@@ -171,6 +171,8 @@ function AllChanges({
   return (
     <ChangedFiles
       read={data}
+      // Its host tells only so many; of older commits nobody knows how many there were.
+      isCut={news === undefined && data !== undefined && pull.files > data.length}
       error={error}
       of={useChangesOf(pull)}
       at={{ ...pull.ref, commit: pull.commit }}

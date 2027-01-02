@@ -573,6 +573,39 @@ it.effect("mends a link that cannot be read when it is linked again", () =>
   }),
 );
 
+it.effect("says nothing of a link at a look without news, though another thread may not have its account", () =>
+  Effect.gen(function* () {
+    const said: Array<ReadonlyArray<string | null>> = [];
+    const store = Layer.effect(
+      LinkStore,
+      Effect.map(LinkStore, (whole) => {
+        const noted = Effect.orDie(
+          Effect.map(whole.list(), (all) => said.push(all.map(({ problem }) => problem?.slice(0, 11) ?? null))),
+        );
+        return {
+          ...whole,
+          see: (...its) => Effect.tap(whole.see(...its), noted),
+          fail: (...its) => Effect.tap(whole.fail(...its), noted),
+          pass: (...its) => Effect.tap(whole.pass(...its), noted),
+        };
+      }),
+    ).pipe(Layer.provide(LinkStoreTest));
+    pulls.set(22, aPull(22));
+    const coding = yield* makeCoding(store);
+    const [without, thread] = [yield* coding.thread(), yield* coding.thread()];
+    const { id: accountId } = yield* coding.account([without.projectId, thread.projectId], FORGE_ADDRESS, adapter);
+    const ref = { accountId, repository: "acme/app", kind: "pull" as const, number: 22 };
+    yield* coding.links.add(without.id, ref, "person");
+    yield* coding.links.add(thread.id, ref, "person");
+    coding.revoke(without.projectId);
+    yield* coding.links.look(ref);
+    said.length = 0;
+    yield* coding.links.look(ref);
+    expect(said).not.toEqual([]);
+    expect(new Set(said.map((all) => all.join()))).toEqual(new Set(["The account,"]));
+  }),
+);
+
 it.effect("looks at others where what the host says of one cannot be kept", () =>
   Effect.gen(function* () {
     pulls.set(23, aPull(23, { head: "odd" }));

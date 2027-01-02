@@ -2,7 +2,7 @@ import * as SettingsModel from "@loft/domain/Settings";
 import type { SettingsPart } from "@loft/domain/SettingsPart";
 import { ChevronRightIcon, LockKeyholeIcon, Undo2Icon } from "lucide-react";
 import { createContext, useContext } from "react";
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType, ReactNode, Ref } from "react";
 
 import { Button } from "#/base/button.tsx";
 import { Input } from "#/base/input.tsx";
@@ -58,6 +58,7 @@ export function Override({
 }
 
 interface SettingsSectionProps extends Omit<SettingsPart, "id" | "description"> {
+  readonly ref?: Ref<HTMLElement> | undefined;
   /** A list on a page of its own: without a frame, its rows as `ListRow` has them, and the arrows go between them. */
   readonly compact?: boolean;
   /** How many there are, for a list. */
@@ -82,6 +83,7 @@ interface SettingsSectionProps extends Omit<SettingsPart, "id" | "description"> 
 }
 
 export function SettingsSection({
+  ref,
   id,
   title,
   description,
@@ -112,7 +114,7 @@ export function SettingsSection({
   if (compact) {
     return (
       <CompactContext value>
-        <section {...STEPS} aria-label={title} data-setting={id ?? undefined} className="relative">
+        <section ref={ref} {...STEPS} aria-label={title} data-setting={id ?? undefined} className="relative">
           <ShownMark id={id} />
           <div className="flex items-end justify-between gap-x-6">
             <div className="min-w-0">
@@ -136,6 +138,7 @@ export function SettingsSection({
     <SearchedContext value={inside}>
       <CompactContext value={false}>
         <section
+          ref={ref}
           aria-label={title}
           data-setting={id ?? undefined}
           data-found={finding === "found" ? "" : undefined}

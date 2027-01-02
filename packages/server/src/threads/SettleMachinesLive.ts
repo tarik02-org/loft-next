@@ -15,6 +15,8 @@ import { OldThreadStoreLive } from "./OldThreadStoreLive.ts";
 import { settledNow } from "./settledNow.ts";
 
 const AGAIN = Duration.toMillis("1 minute");
+/** After news: it looks at all threads, and while some work there is news all the time. */
+const SETTLE = Duration.seconds(5);
 
 const RELEVANT = new Set<Change>([
   "threads",
@@ -68,7 +70,7 @@ const settleMachines = Effect.gen(function* () {
   );
   yield* keepLooking({
     round,
-    news: Effect.andThen(Queue.take(news), Effect.sleep("1 second")),
+    news: Effect.andThen(Queue.take(news), Effect.sleep(SETTLE)),
     broken: "Sandboxes were not checked on settle",
     afterBroken: AGAIN,
   }).pipe(Effect.forkScoped);

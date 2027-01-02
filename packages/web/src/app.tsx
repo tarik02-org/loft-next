@@ -58,6 +58,7 @@ import { PluginsRunning } from "#/components/plugins/PluginsRunning.tsx";
 import { AgentToCome } from "#/components/agents/AgentToCome.tsx";
 import { SettingsToCome } from "#/components/settings/SettingsToCome.tsx";
 import { Frame } from "#/components/frame/Frame.tsx";
+import { Onboarding } from "#/components/onboarding/Onboarding.tsx";
 import { PageOutline } from "#/components/frame/PageOutline.tsx";
 import { OPENED } from "#/components/frame/listed.ts";
 import { ListOrOne, OpenedOver } from "#/components/frame/overList.tsx";
@@ -187,6 +188,7 @@ const root = createRootRouteWithContext<{ readonly makeReady: MakeReady }>()({
                 {({ id, onClose }) => (isAgentId(id) ? <AgentDialog key={id} id={id} onClose={onClose} /> : undefined)}
               </OpenedOver>
               <SettingsOverPage />
+              <Onboarding />
               <WaysHeld />
               <UnsavedAsked />
               <SignInBeside />

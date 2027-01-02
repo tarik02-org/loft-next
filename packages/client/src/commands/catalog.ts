@@ -110,17 +110,17 @@ const OWN = {
     keys: [],
     slash: { word: "handoff", also: "handover", takes: "to which harness", isChoice: true },
   },
-  // In terminals, and in tabs that are no thread, it is the browser's.
-  "thread.find": { title: "Find in the thread or file", group: MESSAGES, keys: ["Mod+F"], where: "elsewhere" },
+  // Where nobody offers it, such as in terminals, it is the browser's.
+  "thread.find": { title: "Find in what is open", group: MESSAGES, keys: ["Mod+F"], where: "elsewhere" },
   "thread.findNext": {
-    title: "Next match in the thread",
+    title: "Next match",
     group: MESSAGES,
     keys: ["Mod+G"],
     where: "elsewhere",
     repeats: true,
   },
   "thread.findPrevious": {
-    title: "Previous match in the thread",
+    title: "Previous match",
     group: MESSAGES,
     keys: ["Mod+Shift+G"],
     where: "elsewhere",
@@ -224,6 +224,7 @@ const OWN = {
   "settings.open": { title: "Settings", inMenu: "Settings…", group: APP, keys: ["Mod+,"] },
   "updates.open": { title: "Updates…", group: APP, words: "newer version what's new", keys: [] },
   "diagnostics.open": { title: "Diagnostics", group: APP, words: "log problem help", keys: [] },
+  "tour.look": { title: "Show me around", group: APP, words: "help tour guide where learn", keys: [] },
   "docs.open": { title: "Documentation", group: APP, words: "help guide manual", keys: [] },
   "settings.search": { title: "Search settings", group: APP, keys: ["/", "Mod+F"], where: "settings" },
 } as const satisfies Readonly<Record<string, Listed>>;

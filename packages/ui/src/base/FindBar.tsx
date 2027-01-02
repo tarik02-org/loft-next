@@ -17,6 +17,8 @@ export interface FindBarProps {
   readonly count: { readonly current: number; readonly total: number } | undefined;
   /** Whether somebody has waited for it long enough to be told. */
   readonly isSearching: boolean;
+  /** What could not be looked through, so that there may be more of them. */
+  readonly lacks?: string | undefined;
   readonly error: string | undefined;
   /** Grows each time it is asked for, also when it is open. */
   readonly asked: number;
@@ -32,6 +34,7 @@ export function FindBar({
   words,
   count,
   isSearching,
+  lacks,
   error,
   asked,
   onChange,
@@ -58,7 +61,7 @@ export function FindBar({
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- asked for again, it takes the focus again
   }, [asked]);
-  const isMissing = count?.total === 0 && !isSearching;
+  const isMissing = count?.total === 0 && !isSearching && lacks === undefined;
   const step = count !== undefined && count.total > 0 ? onStep : undefined;
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) {
@@ -101,7 +104,7 @@ export function FindBar({
         />
         {/* Escape closes it from here too, also for who has given that key to a command. */}
         <InputGroupAddon align="inline-end" inset="pill" {...OWN_KEYS}>
-          <Tip says={error}>
+          <Tip says={error ?? lacks}>
             <span
               aria-live="polite"
               className={cn(
@@ -114,7 +117,14 @@ export function FindBar({
               ) : (
                 // It keeps its width under the spinner.
                 count !== undefined && (
-                  <span className={isSearching ? "invisible" : undefined}>{`${count.current}/${count.total}`}</span>
+                  <span className={isSearching ? "invisible" : undefined}>
+                    {`${count.current}/${count.total}`}
+                    {lacks !== undefined && (
+                      <>
+                        +<span className="sr-only"> {lacks}</span>
+                      </>
+                    )}
+                  </span>
                 )
               )}
               {isSearching && error === undefined && (
