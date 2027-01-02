@@ -17,11 +17,12 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 // Speaks as Anthropic's API does, with a stand-in for a model: `! tool {json}` calls a tool, and several such lines
 // call several at once, but one behind `then ` waits for those above it; `$ command` runs it; `?` is answered with all messages that it was given, `end?` with the end of what the last tool answered,
 // `images?` with how many it sees, `effort?` with how hard it is to think, `refuse?` with an error; anything else with
-// itself, word by word. `% words` before calls is a block of thinking. Where it has `status`, it gives its answers with that, but not `= words`, which are said alone.
+// itself, word by word. `% words` before calls is a block of thinking. Where it has `status`, it gives its answers with that, but not `= words`, which are said alone. If that is refused, it says that it waits.
 
 const Block = Schema.Struct({
   type: Schema.String,
   text: Schema.optionalKey(Schema.String),
+  name: Schema.optionalKey(Schema.String),
   is_error: Schema.optionalKey(Schema.Boolean),
   content: Schema.optionalKey(Schema.Json),
 });
@@ -128,14 +129,20 @@ const answerTo = ({ messages, output_config: { effort = "as usual" } = {} }: typ
   return calls.length > 0 ? { thoughts, text: "", calls } : { text: `You said: ${asked}`, calls: [] };
 };
 
+const isStatus = (name: string) => name === STATUS_TOOL || name.endsWith(`__loft__${STATUS_TOOL}`);
+
 /** As an agent that another one gave work: with the tool for that, unless something is wrong or the words are to be alone. */
 const finished = (answer: Answer | Refusal, { messages, tools = [] }: typeof Asked.Type): Answer | Refusal => {
   const isFailed = messages
     .slice(-1)
     .flatMap(blocksOf)
     .some((block) => block.is_error === true);
+  const calledLast = messages.findLast(({ role }) => role === "assistant");
+  if (isFailed && calledLast !== undefined && blocksOf(calledLast).some(({ name = "" }) => isStatus(name))) {
+    return { text: "", calls: [{ name: STATUS_TOOL, input: { state: "waiting" } }] };
+  }
   const isAlone = messages.flatMap(saidIn).at(-1)?.startsWith(ALONE) === true;
-  const has = tools.some(({ name }) => name === STATUS_TOOL || name.endsWith(`__loft__${STATUS_TOOL}`));
+  const has = tools.some(({ name }) => isStatus(name));
   return !has ||
     "status" in answer ||
     answer.calls.length > 0 ||

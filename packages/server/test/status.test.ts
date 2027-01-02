@@ -153,6 +153,30 @@ layer(
     ),
   );
 
+  it.effect("keeps what was read of an answer of Pi that a person cuts off, and goes on behind it", () =>
+    onServer(
+      Effect.gen(function* () {
+        const runner = yield* AgentRunner;
+        const { id } = yield* thread();
+        const before = yield* lastPosition(id);
+        yield* start(id, "tide ".repeat(8000));
+        const seen = yield* shown(id, "tide tide");
+        yield* runner.stop(id);
+        const cut = yield* keptOf(id, before).pipe(waitUntil("the end", (items) => saidIn(items).length > 0));
+        const [words = ""] = saidIn(cut);
+        expect(words.startsWith(seen)).toBe(true);
+        expect(words.length).toBeLessThan("tide ".repeat(8000).length);
+        expect(cut.at(-1)?.content).toMatchObject({ _tag: "Assistant", stopped: true, toolCalls: [] });
+
+        const last = yield* lastPosition(id);
+        yield* runner.goOn(id);
+        yield* settled(id, last);
+        const [, , goesOn] = yield* keptOf(id, before);
+        expect(goesOn?.content).toMatchObject({ _tag: "Outcome", name: "status", state: "stopped", text: words });
+      }),
+    ),
+  );
+
   describe.skipIf(!hasProgram)("with the Claude Agent", () => {
     it.effect("keeps what was read of an answer that a person cuts off, and goes on behind it", () =>
       onServer(

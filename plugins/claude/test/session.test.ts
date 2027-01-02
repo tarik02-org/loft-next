@@ -330,13 +330,8 @@ describe.skipIf(!hasProgram)("a stop", () => {
       const partials = yield* run(
         Effect.gen(function* () {
           const kept = makeKept();
-          const finish = Tool.make({
-            name: STATUS_TOOL,
-            description: "Ends",
-            input: Schema.Struct({ answer: Schema.String }),
-            run: () => Effect.succeed("The answer is given."),
-          });
-          const { submit } = yield* talk(yield* engineOf(), kept, { tools: [finish] });
+          const status = answering(STATUS_TOOL, { text: "", endsTurn: true });
+          const { submit } = yield* talk(yield* engineOf(), kept, { tools: [status] });
           const goesOn = yield* (yield* Api).halt;
           const answers = () =>
             kept.lives.flatMap(({ partial }) =>
@@ -394,7 +389,7 @@ describe.skipIf(!hasProgram)("a stop", () => {
           }),
         );
         // The program lets the model go on, which hears that its call could not be read.
-        expect(said).toMatchObject([{ answer: beginning }, { text: "The call failed." }]);
+        expect(said).toMatchObject([{ answer: beginning }, { text: "" }]);
       }),
     );
 

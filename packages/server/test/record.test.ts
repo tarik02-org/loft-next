@@ -62,6 +62,27 @@ const inOrder = (text: string, parts: ReadonlyArray<string>) => {
   expect(places).toEqual(places.toSorted((one, other) => one - other));
 };
 
+it("leaves out how turns end, but not what an agent waits for or was refused", () => {
+  const status = (id: string, state: string, isError = false) => [
+    answer(`Words ${id}.`, call(id, "status", { state })),
+    result(id, "status", `Result ${id}.`, isError),
+  ];
+  const asked = { ...user("Your turn has ended."), source: "loft", asksStatus: true } as const;
+  const { text } = record(
+    conversation(
+      user("Build it"),
+      ...status("a", "done", true),
+      ...status("b", "waiting"),
+      asked,
+      ...status("c", "done"),
+    ),
+  );
+  inOrder(text, ["Words a.", "Result a.", "Words b.", '[called status: {"state":"waiting"}]', "Words c."]);
+  for (const left of ["Result b.", "Your turn has ended.", "Result c.", '{"state":"done"}']) {
+    expect(text).not.toContain(left);
+  }
+});
+
 it("names the skills that were called, also where what called them is left out", () => {
   const items = conversation(
     user("Begin with [$plan](loft:skill/plan)"),
