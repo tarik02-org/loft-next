@@ -1,7 +1,13 @@
 import { useStart } from "@loft/plugin/client/start";
 import { withWords, wordsOf } from "@loft/client/equipment/ofThread";
 import { useBringAround } from "@loft/client/queries/broughtThreads";
-import { useEnvironments, useOfThreads, useProjects, useThreadFamily } from "@loft/client/queries/lists";
+import {
+  useAllProfiles,
+  useEnvironments,
+  useOfThreads,
+  useProjects,
+  useThreadFamily,
+} from "@loft/client/queries/lists";
 import { useChosen } from "#/appearance/appearance.ts";
 import { NotReadYet } from "#/components/frame/Away.tsx";
 import type { EquipmentWord } from "@loft/domain/Equipment";
@@ -13,7 +19,7 @@ import { useUsage } from "@loft/client/glance/useUsage";
 import type { CallId } from "@loft/domain/CallId";
 import type * as Project from "@loft/domain/Project";
 import type { Request } from "@loft/domain/Request";
-import { speechModelsIn } from "@loft/domain/speechModels";
+import { speechOffersIn } from "@loft/domain/speechModels";
 import type { TerminalId } from "@loft/domain/Terminal";
 import type * as Thread from "@loft/domain/Thread";
 import { useViewRef, useViewSet } from "@loft/plugin/client/view";
@@ -203,7 +209,7 @@ function Page({ thread, project, words }: PageProps) {
     },
   };
   const offered = useOffered(settings);
-  const speechModels = speechModelsIn(settings, useSpeechModels());
+  const speechOffers = speechOffersIn(settings, useSpeechModels(), useAllProfiles());
   const run = useThreadRun({
     thread,
     isWorking: working,
@@ -286,7 +292,7 @@ function Page({ thread, project, words }: PageProps) {
     goOnWith,
     openMarked,
     offered,
-    speechModels,
+    speechOffers,
     changes,
     asker,
   };

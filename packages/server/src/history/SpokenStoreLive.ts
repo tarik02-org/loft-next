@@ -1,6 +1,7 @@
 import { storableJson } from "@loft/database/storable";
 import { millisOf, rows, uuid } from "@loft/database/Store";
 import { now } from "@loft/database/time";
+import type { Chosen } from "@loft/domain/Profile";
 import { ThreadId } from "@loft/domain/Thread";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -46,9 +47,10 @@ export const makeSpokenStore = Effect.fn("makeSpokenStore")(function* () {
     message: SpokenItem,
     key: string | null,
     ceiling: Mark | null,
+    model?: Chosen,
   ) {
     const json = storableJson(yield* Effect.orDie(encodeMessage(message)));
-    const state = yield* Effect.orDie(encodeState({ _tag: "Writing" }));
+    const state = yield* Effect.orDie(encodeState({ _tag: "Writing", ...(model === undefined ? {} : { model }) }));
     yield* sql`
       INSERT INTO spoken_messages (thread_id, key, message, ceiling, state, created_at) VALUES (
         ${id}, ${key}, ${json}::text::jsonb, ${yield* jsonOfMark(ceiling)}::text::jsonb, ${state}::text::jsonb,

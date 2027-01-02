@@ -80,6 +80,7 @@ import CaptureIds from "./migrations/0048_CaptureIds.ts";
 import ChainsToTargets from "./migrations/0049_ChainsToTargets.ts";
 import RoomTaken from "./migrations/0050_RoomTaken.ts";
 import SpokenMessages from "./migrations/0051_SpokenMessages.ts";
+import ModelOrders from "./migrations/0052_ModelOrders.ts";
 
 export const migrations = {
   "0001_Tables": Tables,
@@ -133,6 +134,7 @@ export const migrations = {
   "0049_ChainsToTargets": ChainsToTargets,
   "0050_RoomTaken": RoomTaken,
   "0051_SpokenMessages": SpokenMessages,
+  "0052_ModelOrders": ModelOrders,
 };
 
 /** The table has the name that Effect's `Migrator` gave it. */

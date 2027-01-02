@@ -1,7 +1,7 @@
 import type { ModelId, Effort, Speed } from "@loft/domain/Model";
 import type { NotFound, Rejected } from "@loft/domain/error";
 import type { EngineId } from "@loft/domain/Engine";
-import type { Chosen, Profile, ProfileId, SaveProfile, Setup } from "@loft/domain/Profile";
+import type { AnyProfile, Chosen, Profile, ProfileId, SaveAnyProfile, Setup } from "@loft/domain/Profile";
 import type { Resolved } from "@loft/domain/Settings";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
@@ -50,10 +50,13 @@ export interface PlainChoice {
 export class Profiles extends Context.Service<
   Profiles,
   {
+    /** Those that an agent can work with. */
     readonly list: Effect.Effect<ReadonlyArray<Profile>>;
-    readonly create: (input: SaveProfile, newId?: string) => Effect.Effect<Profile, Rejected>;
+    /** With those for what needs no agent. */
+    readonly all: Effect.Effect<ReadonlyArray<AnyProfile>>;
+    readonly create: (input: SaveAnyProfile, newId?: string) => Effect.Effect<AnyProfile, Rejected>;
     /** Threads that have it are changed with it, and say so with their next message. */
-    readonly update: (id: ProfileId, input: SaveProfile) => Effect.Effect<Profile, NotFound | Rejected>;
+    readonly update: (id: ProfileId, input: SaveAnyProfile) => Effect.Effect<AnyProfile, NotFound | Rejected>;
     /** Threads that have it keep what it said. */
     readonly remove: (id: ProfileId) => Effect.Effect<void>;
     /** What a thread gets that is given a profile, or a model. */

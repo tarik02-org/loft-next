@@ -10,6 +10,7 @@ import { AgentRunner } from "../src/agent/AgentRunner.ts";
 import { sendMessage } from "../src/actions/sendMessage.ts";
 import { startThread } from "../src/actions/startThread.ts";
 import { Attachments } from "../src/files/Attachments.ts";
+import { Profiles } from "../src/profiles/Profiles.ts";
 import { Providers } from "../src/providers/Providers.ts";
 import { VoiceMessages } from "../src/actions/VoiceMessages.ts";
 import { Threads } from "../src/threads/Threads.ts";
@@ -125,10 +126,24 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "1 minute" })((it) 
           expect(failed?.unwritten).toMatchObject({ detail: expect.stringContaining("status 500") });
           expect(yield* Effect.isSuccess((yield* Attachments).get(attachmentId))).toBe(true);
           const voices = yield* VoiceMessages;
+          const both = yield* (yield* Profiles).create({
+            name: "Both",
+            _tag: "Order",
+            asks: "speech",
+            models: [model("whisper-large-v3"), model("whisper-large-v3-turbo")],
+          });
+          apis.failing.push({ status: 502, body: "" }, { status: 503, body: "" });
+          yield* voices.again(id, failed?.id ?? "", { profile: both.id });
+          yield* untilWaiting(id, "what each said", ([first]) => {
+            const how = first?.unwritten;
+            return how?._tag === "Failed" && /status 502\n.*status 503/.test(how.detail);
+          });
           yield* voices.again(id, failed?.id ?? "", model("whisper-large-v3-turbo"));
           yield* settled(id, before);
           expect(yield* saidIn(id, before)).toEqual([SAID]);
-          expect(apis.asked.map(({ body }) => body["model"])).toEqual(["whisper-large-v3", "whisper-large-v3-turbo"]);
+          expect(apis.asked.map(({ body }) => body["model"])).toEqual(
+            ["", "", "-turbo", "-turbo"].map((end) => `whisper-large-v3${end}`),
+          );
           expect(yield* Effect.flip(voices.again(id, failed?.id ?? ""))).toMatchObject({ _tag: "NotFound" });
         }),
       );
@@ -238,25 +253,31 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "1 minute" })((it) 
     }),
   );
 
-  it.effect("writes down after a restart what the server before had not", () =>
-    Effect.gen(function* () {
-      const { apis } = yield* listener;
-      const isOver = yield* Deferred.make<void>();
-      apis.hearing = Deferred.await(isOver);
-      const begun = yield* onServer(
-        Effect.gen(function* () {
-          const { id } = yield* thread();
-          const before = yield* lastPosition(id);
-          yield* speak(id);
-          yield* waitUntil("the service to be asked", (count) => count === 1)(Effect.sync(() => apis.asked.length));
-          return { id, before };
-        }),
-      );
-      delete apis.hearing;
-      yield* restart();
-      yield* onServer(settled(begun.id, begun.before));
-      expect(yield* onServer(saidIn(begun.id, begun.before))).toEqual([SAID]);
-      yield* Deferred.succeed(isOver, undefined);
-    }),
+  it.effect(
+    "writes down after a restart what the server before had not, by the model that was chosen as it was sent",
+    () =>
+      Effect.gen(function* () {
+        const { apis, model } = yield* listener;
+        const isOver = yield* Deferred.make<void>();
+        apis.hearing = Deferred.await(isOver);
+        const begun = yield* onServer(
+          Effect.gen(function* () {
+            const { id } = yield* thread();
+            const before = yield* lastPosition(id);
+            const threads = yield* Threads;
+            yield* threads.update(id, { speechModel: model("whisper-large-v3-turbo") });
+            yield* speak(id);
+            yield* waitUntil("the service to be asked", (count) => count === 1)(Effect.sync(() => apis.asked.length));
+            yield* threads.update(id, { speechModel: model("whisper-large-v3") });
+            return { id, before };
+          }),
+        );
+        delete apis.hearing;
+        yield* restart();
+        yield* onServer(settled(begun.id, begun.before));
+        expect(yield* onServer(saidIn(begun.id, begun.before))).toEqual([SAID]);
+        expect(apis.asked.map(({ model: one }) => one)).toEqual(["whisper-large-v3-turbo", "whisper-large-v3-turbo"]);
+        yield* Deferred.succeed(isOver, undefined);
+      }),
   );
 });

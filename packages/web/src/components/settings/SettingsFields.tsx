@@ -1,7 +1,8 @@
 import { imageChoices } from "@loft/client/models/imageChoices";
+import { speechOffersIn } from "@loft/domain/speechModels";
 import { speechChoices } from "@loft/client/models/speechChoices";
 import { useHandoverWays } from "@loft/client/queries/handover";
-import { useModels, useProfiles } from "@loft/client/queries/lists";
+import { useModels, useAllProfiles, useProfiles } from "@loft/client/queries/lists";
 import { useImageModels, useSpeechModels } from "@loft/client/queries/models";
 import { AUTOMATIC } from "@loft/domain/Handover";
 import { MACHINE_SPANS, USUAL } from "@loft/domain/Retention";
@@ -144,6 +145,7 @@ export function SettingsFields({ section = "all", projectIds }: SettingsFieldsPr
   const imageModels = useImageModels();
   const speechModels = useSpeechModels();
   const profiles = useProfiles();
+  const allProfiles = useAllProfiles();
   const ways = useHandoverWays();
   const names = useProviderNames();
   const zonesOf = useZonesOfProviders();
@@ -219,8 +221,7 @@ export function SettingsFields({ section = "all", projectIds }: SettingsFieldsPr
           part={PLACE.speechModel}
           said={local.speechModel}
           above={inherited.speechModel}
-          choices={speechChoices(speechModels, {
-            settings: there,
+          choices={speechChoices(speechOffersIn(there, speechModels, allProfiles), {
             chosen: shownValue(local.speechModel, inherited.speechModel),
             isSaidAbove: inherited.speechModel !== undefined,
           })}

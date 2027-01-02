@@ -1,4 +1,4 @@
-import { calledIn } from "@loft/client/models/choicesOfOne";
+import { speechOffered } from "@loft/client/models/speechChoices";
 import { attachmentUrl } from "@loft/client/queries/files";
 import { useWriteAgain } from "@loft/client/queries/threads";
 import { useThreadId } from "@loft/client/thread/longParts";
@@ -40,7 +40,7 @@ export function Unwritten({ row: { item, waits } }: { readonly row: RowOf<"user"
 }
 
 function Failed({ messageId, detail }: { readonly messageId: string; readonly detail: string }) {
-  const { speechModels } = useContext(TimelineContext);
+  const offered = speechOffered(useContext(TimelineContext).speechOffers);
   const { mutate, isPending, error } = useWriteAgain(useThreadId());
   return (
     <div role="alert" className="mt-1.5 max-w-prose text-sm">
@@ -55,14 +55,14 @@ function Failed({ messageId, detail }: { readonly messageId: string; readonly de
         >
           Try again
         </Button>
-        {speechModels.length > 1 && (
+        {offered.length > 1 && (
           <MenuButton
             align="end"
             side="top"
-            entries={speechModels.map((model) => ({
-              label: calledIn(model),
+            entries={offered.map(([model, label]) => ({
+              label,
               onSelect: () => {
-                mutate({ messageId, model: model.id }, { failed: SHOWN_HERE });
+                mutate({ messageId, model }, { failed: SHOWN_HERE });
               },
             }))}
             render={<Button size="xs" variant="ghost" disabled={isPending} />}

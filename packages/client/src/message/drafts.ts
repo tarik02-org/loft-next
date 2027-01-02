@@ -5,6 +5,7 @@ import { CredentialKind, CredentialRef } from "@loft/domain/Credential";
 import { commentedWith } from "@loft/domain/LineComment";
 import { InstanceRef } from "@loft/domain/Equipment";
 import type { Mention } from "@loft/domain/Mention";
+import { Chosen } from "@loft/domain/Profile";
 import { FolderAt, NewPlace, ProjectId } from "@loft/domain/Project";
 import { MessageFolder } from "@loft/domain/Thread";
 import type { ThreadId } from "@loft/domain/Thread";
@@ -134,6 +135,8 @@ export const StartDraft = Schema.Struct({
   equipment: Schema.NullOr(NewPlace),
   /** How far its agent goes; without one, as settings say there. */
   level: Schema.optionalKey(LevelId),
+  /** What writes down what is said there. */
+  speechModel: Schema.optionalKey(Chosen),
   /** What its project is to be called; it has the thread itself then, and none inside of it. */
   name: Schema.optionalKey(Schema.String),
   /** The main folders in environments. Those of one that is not attached any more do not count. */

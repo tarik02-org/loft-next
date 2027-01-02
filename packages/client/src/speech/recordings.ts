@@ -1,6 +1,7 @@
 import { AttachmentId } from "@loft/domain/Attachment";
 import { ModelId } from "@loft/domain/Model";
 import { NewId } from "@loft/domain/newId";
+import { Chosen } from "@loft/domain/Profile";
 import { SpeechPlace } from "@loft/domain/SpeechRpcs";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -26,6 +27,7 @@ const LASTS = Duration.days(7);
 export const Spoken = Schema.Struct({
   at: SpeechPlace,
   uses: Schema.optionalKey(ModelId),
+  model: Schema.optionalKey(Chosen),
   before: Schema.String,
 });
 export type Spoken = typeof Spoken.Type;
@@ -43,7 +45,7 @@ export const Recording = Schema.Struct({
   /** Once somebody has ended it, and waits for its text. */
   spoken: Schema.NullOr(Spoken),
   /** Chosen for this try alone. */
-  model: Schema.optionalKey(ModelId),
+  model: Schema.optionalKey(Chosen),
   /** Of the try that goes on: asked for by the same one, nobody pays twice. */
   newId: NewId,
   /** By what the server has it, once it does. */

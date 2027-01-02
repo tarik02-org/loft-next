@@ -4,6 +4,8 @@ import * as Schema from "effect/Schema";
 export const LARGEST_RECORDING = 25 * 1024 * 1024;
 /** In seconds. A model that hears takes about a quarter of that to write it down, and answers only then. */
 export const LONGEST_RECORDING = 10 * 60;
+/** In seconds, how long a model is waited for that writes down a recording of so many. */
+export const patienceFor = (seconds: number): number => Math.min(15 + seconds / 2, 240);
 /** In characters, of the draft that goes along so that names are spelled as they are there. */
 export const MOST_AROUND = 300;
 

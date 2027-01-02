@@ -380,10 +380,10 @@ export class Threads extends Context.Service<
       id: Thread.ThreadId,
       messageId: string,
       end: Exclude<SpokenState, { _tag: "Writing" }>,
-      model?: ModelId,
+      model?: Chosen,
     ) => Effect.Effect<boolean, NotFound>;
     /** Has one whose recording failed wait for its words again. */
-    readonly writeAgain: (id: Thread.ThreadId, messageId: string, model?: ModelId) => Effect.Effect<void, NotFound>;
+    readonly writeAgain: (id: Thread.ThreadId, messageId: string, model?: Chosen) => Effect.Effect<void, NotFound>;
     /** The person stops the agent: what is being written down goes with their next message, and wakes nobody. */
     readonly holdSpoken: (id: Thread.ThreadId) => Effect.Effect<void>;
     /** The same as `wrote` for what is written down and was not handed over yet. */

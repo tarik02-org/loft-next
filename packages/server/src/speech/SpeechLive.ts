@@ -1,10 +1,13 @@
 import { callCost } from "@loft/domain/Model";
 import type { ProjectId } from "@loft/domain/Project";
+import type { Chosen } from "@loft/domain/Profile";
 import { layersOf, NOTHING, repositoriesIn, resolve } from "@loft/domain/Settings";
 import type { Resolved } from "@loft/domain/Settings";
-import { NotWritten } from "@loft/domain/speech";
-import { speechModelIn, speechModelsIn } from "@loft/domain/speechModels";
+import { NotWritten, patienceFor } from "@loft/domain/speech";
+import { speechChoiceIn, speechOffersIn, speechOrderIn } from "@loft/domain/speechModels";
+import type { SpeechOffers } from "@loft/domain/speechModels";
 import type { SpeechPlace } from "@loft/domain/SpeechRpcs";
+import { NotMade } from "@loft/plugin/server/Generators";
 import type { Asker } from "@loft/plugin/server/Models";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -12,7 +15,9 @@ import * as Layer from "effect/Layer";
 
 import { SideModels } from "../asking/SideModels.ts";
 import { Catalog } from "../catalog/Catalog.ts";
+import { Profiles } from "../profiles/Profiles.ts";
 import { Projects } from "../projects/Projects.ts";
+import { makeAskInOrder } from "../providers/askInOrder.ts";
 import { Repositories } from "../repositories/Repositories.ts";
 import { Threads } from "../threads/Threads.ts";
 import { namesFor } from "./namesFor.ts";
@@ -20,25 +25,24 @@ import { Speech } from "./Speech.ts";
 import type { Spoken } from "./Speech.ts";
 import { SpeechModels } from "./SpeechModels.ts";
 
-/** A model takes about a quarter of the time that somebody spoke. */
-const PATIENCE = Duration.minutes(4);
-
 const gone = () => new NotWritten({ reason: "Failed", detail: "The place that this was said for no longer exists" });
 
-const whyNone = (said: string | undefined) => {
-  switch (said) {
-    case undefined:
-      return "No model is chosen that writes down speech";
-    case NOTHING:
-      return "Writing down speech is turned off here";
-    default:
-      return `${said} can't write down speech here`;
+const whyNone = (chosen: Chosen | typeof NOTHING | undefined, { orders }: SpeechOffers) => {
+  if (chosen === undefined) {
+    return "No model is chosen that writes down speech";
   }
+  if (chosen === NOTHING) {
+    return "Writing down speech is turned off here";
+  }
+  const name = typeof chosen === "string" ? chosen : orders.find(({ id }) => id === chosen.profile)?.name;
+  return `${name ?? "The chosen profile"} can't write down speech here`;
 };
 
 export const makeSpeech = Effect.fn("makeSpeech")(function* () {
   const catalog = yield* Catalog;
   const models = yield* SpeechModels;
+  const profiles = yield* Profiles;
+  const askInOrder = yield* makeAskInOrder();
   const projects = yield* Projects;
   const repositories = yield* Repositories;
   const { count } = yield* SideModels;
@@ -51,6 +55,7 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
       settings: resolve(layersOf(settings, zone, [], presets)),
       of: null,
       uses: undefined,
+      own: undefined,
       around: { branches: [], project: undefined, thread: undefined, remotes: [] },
     };
   });
@@ -70,10 +75,10 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
   });
 
   const inThread = Effect.fnUntraced(function* ({ threadId }: Extract<SpeechPlace, { _tag: "Thread" }>) {
-    const { projectId, title, model } = yield* threads.get(threadId);
+    const { projectId, title, model, speechModel } = yield* threads.get(threadId);
     const { settings, around } = yield* inProject(projectId);
     const of: Asker = { threadId };
-    return { settings, of, uses: model, around: { ...around, thread: title } };
+    return { settings, of, uses: model, own: speechModel, around: { ...around, thread: title } };
   });
 
   const placeOf = Effect.fnUntraced(function* (at: SpeechPlace) {
@@ -85,7 +90,7 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
       case "Project": {
         const { settings, around } = yield* inProject(at.projectId);
         const of: Asker = { projectId: at.projectId };
-        return { settings, of, uses: undefined, around: { ...around, thread: undefined } };
+        return { settings, of, uses: undefined, own: undefined, around: { ...around, thread: undefined } };
       }
     }
   });
@@ -96,31 +101,39 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
       repositories: [...repositoriesIn(settings).map(({ value }) => value), ...remotes],
     });
 
-  const write = Effect.fn("Speech.write")(function* ({ recording, at, uses, model: named, before = "" }: Spoken) {
+  const write = Effect.fn("Speech.write")(function* ({
+    recording,
+    seconds,
+    at,
+    uses,
+    model: named,
+    before = "",
+  }: Spoken) {
     const place = yield* Effect.catchTag(placeOf(at), "NotFound", gone);
     const { settings, of } = place;
-    const all = yield* models.models;
-    const model =
-      named === undefined
-        ? speechModelIn(settings, all, place.uses ?? uses)
-        : speechModelsIn(settings, all).find(({ id }) => id === named);
-    if (model === undefined) {
-      return yield* new NotWritten({ reason: "NoModel", detail: whyNone(named ?? settings.speechModel?.value) });
+    const offers = speechOffersIn(settings, yield* models.models, yield* profiles.all);
+    const words = { own: named ?? place.own, uses: place.uses ?? uses };
+    const order = speechOrderIn(settings, offers, words);
+    if (order.length === 0) {
+      return yield* new NotWritten({ reason: "NoModel", detail: whyNone(speechChoiceIn(settings, words), offers) });
     }
 
     const names = namesIn(settings, place.around);
     const instructions = settings.speechInstructions.map(({ value }) => value).join("\n\n");
-    const { text, used } = yield* models.make(model.id, { recording, names, instructions, before }).pipe(
-      Effect.timeoutOrElse({
-        duration: PATIENCE,
-        orElse: () =>
-          new NotWritten({
-            reason: "Failed",
-            detail: `${model.name} didn't answer within ${Duration.toMinutes(PATIENCE)} minutes`,
-          }),
-      }),
-      Effect.catchTag("NotMade", ({ detail }) => new NotWritten({ reason: "Failed", detail })),
-    );
+    const patience = Duration.seconds(Math.ceil(patienceFor(seconds)));
+    const { model, text, used } = yield* askInOrder(order, (one) =>
+      models.make(one.id, { recording, names, instructions, before }).pipe(
+        Effect.timeoutOrElse({
+          duration: patience,
+          orElse: () =>
+            new NotMade({
+              detail: `${one.name} didn't answer within ${Duration.toSeconds(patience)} seconds`,
+              kind: "transient",
+            }),
+        }),
+        Effect.map((made) => ({ ...made, model: one })),
+      ),
+    ).pipe(Effect.catchTag("NotMade", ({ detail }) => new NotWritten({ reason: "Failed", detail })));
     if (used !== undefined) {
       const tokens = { ...used, cacheRead: 0, cacheWrite: 0 };
       const cost = model.price === null ? null : callCost(tokens, model.price);

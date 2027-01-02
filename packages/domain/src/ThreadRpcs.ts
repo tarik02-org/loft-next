@@ -20,7 +20,7 @@ import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 
-import { ModelId } from "./Model.ts";
+import { Chosen } from "./Profile.ts";
 import { TurnLine } from "./TurnSlot.ts";
 import { made } from "./newId.ts";
 import { NotFound, Rejected } from "./error.ts";
@@ -108,7 +108,7 @@ export class ThreadRpcs extends RpcGroup.make(
   }),
   /** Has the recording of a message that waits written down once more, also with another model. */
   Rpc.make("writeAgain", {
-    payload: { ...one, messageId: Schema.String, model: Schema.optionalKey(ModelId) },
+    payload: { ...one, messageId: Schema.String, model: Schema.optionalKey(Chosen) },
     error: NotFound,
   }),
   /** Ends a call that the agent went on without. */

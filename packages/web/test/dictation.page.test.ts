@@ -1,14 +1,14 @@
 import { allHere, oneHere, openApp } from "./app.ts";
 import { Refused } from "./standInServer.ts";
-import { editableZones } from "./settingsServer.ts";
 
 import { NoMicrophone } from "@loft/client/connection/place";
 import type { Place, SentAnswer, Voice } from "@loft/client/connection/place";
 import { Rejected } from "@loft/domain/error";
 import { ModelId } from "@loft/domain/Model";
+import { ProfileId } from "@loft/domain/Profile";
+import type { ModelOrder } from "@loft/domain/Profile";
 import { NOTHING } from "@loft/domain/Settings";
 import type { Settings } from "@loft/domain/Settings";
-import { partId } from "@loft/domain/SettingsPart";
 import { NotWritten } from "@loft/domain/speech";
 import type { SpeechModel } from "@loft/domain/speechModels";
 import * as UrlPath from "@loft/utils/UrlPath";
@@ -64,7 +64,14 @@ let hearing: ReadonlyArray<SpeechModel> = [
   { id: ASTRA, name: "GPT-6.3 Astra", vendor: "GPT", provider: "cpa", hears: true, price: null },
   { id: ModelId.make("lb/other"), name: "Other", vendor: "GPT", provider: "lb", hears: false, price: null },
 ];
-const zones = editableZones();
+const NOTES: ModelOrder = {
+  id: ProfileId.make("dictation"),
+  name: "Dictation",
+  _tag: "Order",
+  asks: "speech",
+  models: [ASTRA, ModelId.make("lb/other")],
+};
+
 const app = await openApp(
   [
     "Tides",
@@ -76,6 +83,7 @@ const app = await openApp(
     "Dropped",
     "Failing",
     "Unchosen",
+    "Later",
     "Refused",
     "Off",
     "Held",
@@ -87,7 +95,7 @@ const app = await openApp(
     "Command",
   ],
   (server) => {
-    zones.answer(server);
+    server.answer("profiles.list", () => [NOTES]);
     server.answer("settings.get", () => settings);
     server.answer("speech.models", () => hearing);
     server.answer("speech.write", () => ({ text: "rebase the branch.", model: ASTRA }));
@@ -111,7 +119,10 @@ const begin = async (name: string) => {
   await app.press("Dictate");
   await app.until("the microphone", () => heard.isOn);
 };
-/** In the thread that is shown: those opened before are kept as they were. */
+/** In the thread that is shown, and the tab: what is not shown is kept as it was. */
+const names = () =>
+  allHere("[role=option]").flatMap((one) => (one.closest("[inert]") === null ? [one.textContent] : []));
+const tabOfList = () => oneHere('[aria-label="What the model is for"] [aria-selected=true]');
 const isThere = (label: string) => allHere(`[aria-label="${label}"]`).length > 0;
 
 it("puts what was said at the caret, and sends nothing", async () => {
@@ -338,9 +349,12 @@ it("keeps to the draft of a tab from the first moment, so that a reload finds th
 });
 
 it("keeps what a service could not write down, for another try with another model", async () => {
-  app.server.answer("speech.write", ({ model }) => ({ text: "at last", model: model ?? ASTRA }));
+  app.server.answer("speech.write", ({ model }) => ({
+    text: "at last",
+    model: typeof model === "string" ? model : ASTRA,
+  }));
   const detail = "cpa refused it with status 500";
-  app.server.refuse("speech.write", new NotWritten({ reason: "Failed", detail }), ({ model }) => model === undefined);
+  app.server.refuse("speech.write", new NotWritten({ reason: "Failed", detail }), ({ model }) => model === ASTRA);
   await begin("Failing");
   await app.press("Write it down");
   await app.sees("cpa refused it with status 500");
@@ -420,28 +434,36 @@ it("offers to send no command with what is said, as no agent is to read it", asy
   await app.press("Delete the recording");
 });
 
-it("leads to the choice where no model is chosen", async () => {
+it("leads to what there is to choose where no model is chosen, and takes what is chosen from then on", async () => {
   await say({});
   await app.open("Unchosen");
   await app.press("Dictate");
-  await app.until("the row", () => asked().get("row") === partId("speechModel"));
+  await app.until("the profile", () => names().some((one) => one.startsWith("Dictation")));
+  allHere("[role=option]")
+    .find(({ textContent }) => textContent.startsWith("Dictation"))
+    ?.click();
+  await app.until("the choice to be kept", () => app.server.asked("threads.update").length > 0);
   expect(heard.isOn).toBe(false);
-  window.history.back();
-  await app.until("the thread", () => !asked().has("settings"));
+  const speechModel = { profile: NOTES.id };
+  expect(app.server.asked("threads.update").at(-1)).toMatchObject({ threadId: "Unchosen", speechModel });
+  await begin("Later");
+  expect(app.server.asked("threads.update").at(-1)).toMatchObject({ threadId: "Later", speechModel });
+  await app.press("Delete the recording");
 });
 
-it("leads to the zone where that has chosen a model which is not there any more", async () => {
-  zones.replace({ ...zones.get("personal"), settings: { speechModel: ModelId.make("gone/model") } });
-  app.server.tell("changes.watch", [["zones"]]);
-  await app.open("Unchosen");
-  await app.until("its choice in the address", () => {
-    oneHere("[aria-label=Dictate]")?.click();
-    return asked().get("place") === "personal";
-  });
-  expect(asked().get("row")).toBe(partId("speechModel"));
-  zones.replace({ ...zones.get("personal"), settings: {} });
-  app.server.tell("changes.watch", [["zones"]]);
-  window.history.back();
+it("opens its list by the right button, beside that of the models for the thread", async () => {
+  await say({ speechModel: ASTRA });
+  await app.open("Pressed");
+  await app.button("Dictate");
+  oneHere("[aria-label=Dictate]")?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  await app.until("those that write down speech", () => names().length === 3);
+  expect(names()[0]).toContain("GPT-6.3 Astra, then Other");
+  expect(tabOfList()?.textContent).toBe("Transcribe");
+  tabOfList()?.focus();
+  app.key("ArrowLeft");
+  await app.until("those for the thread", () => names().some((one) => one.includes("Echo")));
+  expect(tabOfList()?.textContent).toBe("Chat");
+  app.key("Escape");
 });
 
 it("says why the microphone does not come on", async () => {

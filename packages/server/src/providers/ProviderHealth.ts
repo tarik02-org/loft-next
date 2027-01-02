@@ -24,7 +24,8 @@ export type Reservation =
 export interface Health {
   readonly blocked: (model: ModelId) => Effect.Effect<Issue | undefined>;
   readonly answered: (id: ThreadId) => Effect.Effect<void>;
-  readonly reserve: (model: ModelId, id: ThreadId) => Effect.Effect<Reservation, never, Scope.Scope>;
+  /** For a thread, or for something else that asks once, by an ID of its own. */
+  readonly reserve: (model: ModelId, by: string) => Effect.Effect<Reservation, never, Scope.Scope>;
   readonly list: Effect.Effect<ReadonlyArray<ProviderIssue>>;
   readonly restore: (pending: PendingFailover) => Effect.Effect<ProviderIssue | undefined>;
   readonly reset: (key: HealthKey) => Effect.Effect<void>;

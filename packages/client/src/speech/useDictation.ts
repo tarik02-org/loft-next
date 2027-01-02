@@ -1,4 +1,4 @@
-import type { ModelId } from "@loft/domain/Model";
+import type { Chosen } from "@loft/domain/Profile";
 import { useStart } from "@loft/plugin/client/start";
 import { usePlaceStore } from "@loft/plugin/client/view";
 import { useEffect, useEffectEvent, useMemo } from "react";
@@ -68,7 +68,7 @@ export function useDictation({ key, name, isShown, tell, take, ...given }: Dicta
     drop: (id: string) => {
       dictationsHere.drop(id, tell);
     },
-    again: (id: string, model?: ModelId) => {
+    again: (id: string, model?: Chosen) => {
       dictationsHere.again(id, given.spoken(), model);
     },
   };

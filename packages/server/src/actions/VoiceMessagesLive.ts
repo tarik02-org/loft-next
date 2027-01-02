@@ -2,7 +2,7 @@ import { throughOutages } from "@loft/database/statements";
 import { ask } from "@loft/database/Store";
 import { hideEvident } from "@loft/domain/evidentSecret";
 import { MOST_AROUND } from "@loft/domain/speech";
-import type { ModelId } from "@loft/domain/Model";
+import type { Chosen } from "@loft/domain/Profile";
 import type { ThreadId } from "@loft/domain/Thread";
 import * as Excerpt from "@loft/utils/Excerpt";
 import * as Effect from "effect/Effect";
@@ -38,6 +38,7 @@ export const makeVoiceMessages = Effect.fn("makeVoiceMessages")(function* () {
     );
     const { text } = yield* speech.write({
       recording,
+      seconds: message.recording.seconds,
       at: { _tag: "Thread", threadId },
       before: Excerpt.clipEnd(hideEvident(message.text), MOST_AROUND),
       ...(model === undefined ? {} : { model }),
@@ -82,7 +83,7 @@ export const makeVoiceMessages = Effect.fn("makeVoiceMessages")(function* () {
     Effect.forkScoped,
   );
 
-  const again = Effect.fn("VoiceMessages.again")(function* (threadId: ThreadId, messageId: string, model?: ModelId) {
+  const again = Effect.fn("VoiceMessages.again")(function* (threadId: ThreadId, messageId: string, model?: Chosen) {
     yield* threads.writeAgain(threadId, messageId, model);
     yield* write(threadId);
   });

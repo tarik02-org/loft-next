@@ -1,5 +1,5 @@
 import { useHandoverWays } from "@loft/client/queries/handover";
-import { useLevels, useModels, useProfiles, useProjects, useTemplates, useZones } from "@loft/client/queries/lists";
+import { useLevels, useModels, useAllProfiles, useProjects, useTemplates, useZones } from "@loft/client/queries/lists";
 import { changesNothing, staysBehind, useMoving } from "@loft/client/finding/moving";
 import type { FamilyChange } from "@loft/client/projects/movingFamily";
 import { plainNameOf } from "@loft/domain/Credential";
@@ -144,7 +144,7 @@ function Facts({ title, facts, kept, credentials }: FactsProps) {
   const { infos, contributed } = usePlugins();
   const lists = {
     models: useModels(),
-    profiles: useProfiles(),
+    profiles: useAllProfiles(),
     templates: useTemplates(),
     levels: useLevels(),
     ways: useHandoverWays(),

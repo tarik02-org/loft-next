@@ -4,6 +4,7 @@ import { useModelNow } from "@loft/client/choosing/modelNow";
 import { useModelOptions } from "@loft/client/choosing/modelOptions";
 import { NO_PROFILES, rowOf, USUALLY, usePicking } from "@loft/client/choosing/picking";
 import type { Opened } from "@loft/client/choosing/picking";
+import type { SpeechChoice } from "@loft/client/choosing/useSpeechChoice";
 import { useModelCommands } from "@loft/client/choosing/useModelCommands";
 import { useShortcuts, withKeys } from "@loft/client/commands/context";
 import { EFFORTS, SPEEDS } from "@loft/client/models/efforts";
@@ -22,14 +23,14 @@ import { Fold } from "@loft/ui/Fold";
 import { FoldChevron } from "@loft/ui/FoldChevron";
 import { LevelIcon } from "@loft/ui/LevelIcon";
 import { MakerMark } from "@loft/ui/MakerMark";
-import { SearchField, SearchList, SearchRow, SearchRows } from "@loft/ui/SearchList";
+import { SearchList, SearchRow, SearchRows } from "@loft/ui/SearchList";
 import { Sheet } from "@loft/ui/Sheet";
 import { Tip } from "@loft/ui/Tip";
 import { Popover, PopoverPopup, PopoverTrigger } from "@loft/ui/popover";
 import { useIsPhone } from "@loft/ui/useIsPhone";
 import { cn } from "@loft/ui/utils";
-import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon, SearchIcon, SlidersHorizontalIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { CheckIcon, ChevronDownIcon, ChevronsUpDownIcon, SlidersHorizontalIcon } from "lucide-react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { InThisTurn } from "#/components/levels/InThisTurn.tsx";
@@ -40,11 +41,10 @@ import { SPOTS } from "#/components/onboarding/spots.ts";
 import { ModelSheet } from "#/components/phone/ModelSheet.tsx";
 import { useConversation } from "#/dock/panel.ts";
 
-import { ModelRail, useModelRows, optionRows } from "./catalog.tsx";
+import { ModelRail, ModelSearch, optionRows, ROW, useModelRows } from "./catalog.tsx";
 import type { MarkedOption, ModelListProps } from "./catalog.tsx";
+import { ForWhat } from "./ForWhat.tsx";
 
-const ROW =
-  "group flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-start text-sm outline-none hover:bg-foreground/[0.09] data-highlighted:bg-foreground/[0.09]";
 const COLUMN_ROW =
   "flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm text-foreground outline-none hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09]";
 
@@ -93,6 +93,8 @@ interface ModelPickerProps {
   readonly footer?: ReactNode;
   /** How far the agent goes, where that is chosen here too. */
   readonly level?: LevelChoice;
+  /** What writes down speech, where that is chosen here too. */
+  readonly speech?: SpeechChoice;
   readonly onChange: (choice: ModelChoice) => void;
 }
 
@@ -115,9 +117,15 @@ export function ModelPicker({
   insteadOf,
   footer,
   level,
+  speech,
   onChange,
 }: ModelPickerProps) {
-  const [opened, setOpened] = useState<Opened>();
+  const [own, setOwn] = useState<Opened>();
+  const opened = speech?.isAsked === true ? USUALLY : own;
+  const setOpened = (next: Opened | undefined) => {
+    setOwn(next);
+    speech?.setIsAsked(false);
+  };
   const open = opened !== undefined;
   const setOpen = (isOpen: boolean) => {
     setOpened(isOpen ? USUALLY : undefined);
@@ -194,7 +202,7 @@ export function ModelPicker({
 
   const List = isPhone ? ModelSheet : ModelList;
   const list = { picked, opened: opened ?? USUALLY, level, footer, onClose: () => setOpen(false) };
-  const content = <LimitsOfModels>{(limitOf) => <List {...list} limitOf={limitOf} />}</LimitsOfModels>;
+  const ofChat = <LimitsOfModels>{(limitOf) => <List {...list} limitOf={limitOf} />}</LimitsOfModels>;
 
   if (isPhone) {
     return (
@@ -210,7 +218,13 @@ export function ModelPicker({
           {shown}
         </ComposerControl>
         <Sheet isWhole open={open} label="Models" onOpenChange={setOpen}>
-          {content}
+          {speech?.isOn === true ? (
+            <ForWhat speech={speech} onClose={list.onClose}>
+              {ofChat}
+            </ForWhat>
+          ) : (
+            ofChat
+          )}
         </Sheet>
       </>
     );
@@ -222,8 +236,17 @@ export function ModelPicker({
         {shown}
       </PopoverTrigger>
       <PopoverPopup padding="none" align={isOfMessage ? "end" : "start"} side={side}>
-        {content}
-        {footer}
+        {speech?.isOn === true ? (
+          <ForWhat speech={speech} onClose={list.onClose}>
+            {ofChat}
+            {footer}
+          </ForWhat>
+        ) : (
+          <>
+            {ofChat}
+            {footer}
+          </>
+        )}
       </PopoverPopup>
     </Popover>
   );
@@ -252,7 +275,6 @@ function ModelList({ picked, opened, level: ofThread, limitOf, footer, onClose }
     ];
   };
 
-  const fieldId = useId();
   /** The row that is unfolded, one at a time. */
   const [unfolded, setUnfolded] = useState<string | undefined>(opened.at);
   const unfolding = (row: string) => ({
@@ -292,18 +314,7 @@ function ModelList({ picked, opened, level: ofThread, limitOf, footer, onClose }
             words={query}
             onWords={setQuery}
           >
-            <label htmlFor={fieldId} className="block shrink-0 cursor-text px-3 pt-2.5">
-              <span className="relative block border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring">
-                <SearchIcon aria-hidden className="absolute top-1.5 left-0 size-4 text-faint-foreground" />
-                <SearchField
-                  id={fieldId}
-                  autoFocus={visit === 0}
-                  aria-label="Search models"
-                  placeholder="Search models…"
-                  className="h-6.5 w-full bg-transparent pl-5 text-sm outline-none placeholder:text-placeholder"
-                />
-              </span>
-            </label>
+            <ModelSearch isFocused={visit === 0} />
             <SearchRows aria-label="Models" className="min-h-0 flex-1 overflow-y-auto p-1">
               {rows.map((choice) => {
                 const { item, isChosen, mark, pick } = choice;

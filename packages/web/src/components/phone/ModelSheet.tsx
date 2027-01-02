@@ -14,7 +14,7 @@ import { cn } from "@loft/ui/utils";
 import * as SearchWords from "@loft/utils/SearchWords";
 import { CheckIcon, SearchIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import { LevelPicker } from "#/components/levels/LevelPicker.tsx";
 import type { ModelListProps } from "#/components/models/catalog.tsx";
@@ -96,7 +96,7 @@ export function ModelSheet({ footer, level, opened, limitOf, onClose, picked }: 
             )}
           >
             {rows.map((row) => (
-              <Row
+              <SheetRow
                 key={rowOf(row.item)}
                 {...row}
                 about={row._tag === "Profile" ? row.about : about(row.route, row.provider, row.isChosen)}
@@ -107,7 +107,7 @@ export function ModelSheet({ footer, level, opened, limitOf, onClose, picked }: 
               />
             ))}
             {missing.map(({ model, by }) => (
-              <Row
+              <SheetRow
                 key={rowOf(model)}
                 mark={<MakerMark vendor={model.vendor} className="size-5 opacity-50" />}
                 name={model.name}
@@ -145,46 +145,72 @@ export function ModelSheet({ footer, level, opened, limitOf, onClose, picked }: 
           )}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2 px-3 pt-2">
-        <label className="flex h-12 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-(--control-radius) bg-secondary px-3 has-focus-visible:ring-2 has-focus-visible:ring-ring">
-          <SearchIcon aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />
-          <input
-            ref={field}
-            type="text"
-            enterKeyHint="search"
-            autoComplete="off"
-            aria-label="Search models"
-            placeholder="Search"
-            value={query}
-            className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-placeholder"
-            onFocus={() => {
-              setIsFinding(true);
+      <SheetSearch ref={field} query={query} onQuery={setQuery} isFinding={isFinding} onFinding={setIsFinding} />
+    </>
+  );
+}
+
+interface SheetSearchProps {
+  readonly ref?: RefObject<HTMLInputElement | null>;
+  readonly query: string;
+  readonly onQuery: (query: string) => void;
+  /** Whether somebody is at it, and the list has all of the room. */
+  readonly isFinding: boolean;
+  readonly onFinding: (isFinding: boolean) => void;
+}
+
+/** Where models are searched, under the thumb. */
+export function SheetSearch({ ref, query, onQuery, isFinding, onFinding }: SheetSearchProps) {
+  const own = useRef<HTMLInputElement>(null);
+  const field = ref ?? own;
+  return (
+    <div className="flex shrink-0 items-center gap-2 px-3 pt-2">
+      <label className="flex h-12 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-(--control-radius) bg-secondary px-3 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+        <SearchIcon aria-hidden className="size-4.5 shrink-0 text-muted-foreground" />
+        <input
+          ref={field}
+          type="text"
+          enterKeyHint="search"
+          autoComplete="off"
+          aria-label="Search models"
+          placeholder="Search"
+          value={query}
+          className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-placeholder"
+          onFocus={() => {
+            onFinding(true);
+          }}
+          onChange={({ currentTarget }) => {
+            onQuery(currentTarget.value);
+          }}
+        />
+        {query !== "" && (
+          <Button
+            size="icon"
+            variant="ghost-muted"
+            aria-label="Clear search"
+            onClick={() => {
+              onQuery("");
+              field.current?.focus();
             }}
-            onChange={({ currentTarget }) => {
-              setQuery(currentTarget.value);
-            }}
-          />
-          {query !== "" && (
-            <Button
-              size="icon"
-              variant="ghost-muted"
-              aria-label="Clear search"
-              onClick={() => {
-                setQuery("");
-                field.current?.focus();
-              }}
-            >
-              <XIcon />
-            </Button>
-          )}
-        </label>
-        {isFinding && (
-          <Button variant="ghost" className="h-12 text-base text-link" onClick={leave}>
-            Cancel
+          >
+            <XIcon />
           </Button>
         )}
-      </div>
-    </>
+      </label>
+      {isFinding && (
+        <Button
+          variant="ghost"
+          className="h-12 text-base text-link"
+          onClick={() => {
+            onQuery("");
+            onFinding(false);
+            field.current?.blur();
+          }}
+        >
+          Cancel
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -217,7 +243,7 @@ function Options({ picking, isAtAgent, picked }: OptionsProps) {
   );
 }
 
-interface RowProps {
+interface SheetRowProps {
   readonly mark: ReactNode;
   readonly name: ReactNode;
   readonly speed?: ReactNode;
@@ -232,7 +258,18 @@ interface RowProps {
   readonly onPick?: () => void;
 }
 
-const Row = ({ mark, name, speed, about, used, isOlder, isMissing, isChosen, star, onPick }: RowProps) => (
+export const SheetRow = ({
+  mark,
+  name,
+  speed,
+  about,
+  used,
+  isOlder,
+  isMissing,
+  isChosen,
+  star,
+  onPick,
+}: SheetRowProps) => (
   <li className={cn("flex shrink-0 items-center rounded-(--control-radius)", isChosen && "bg-chosen")}>
     <button
       type="button"

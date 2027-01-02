@@ -157,10 +157,10 @@ export const makeHearing = Effect.fn("makeHearing")(function* () {
     const { isWhole, ...heard } = yield* Effect.catchTag(
       way.read(answer),
       "SchemaError",
-      () => new NotMade({ detail: `What ${provider.name} answered has no text in it` }),
+      () => new NotMade({ detail: `What ${provider.name} answered has no text in it`, kind: "transient" }),
     );
     if (!isWhole) {
-      return yield* new NotMade({ detail: `${model.name} stopped before the end` });
+      return yield* new NotMade({ detail: `${model.name} stopped before the end`, kind: "transient" });
     }
     return { ...heard, text: heard.text.trim() };
   });

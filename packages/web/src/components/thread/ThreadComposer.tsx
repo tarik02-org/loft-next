@@ -27,6 +27,7 @@ import { useMainFolders } from "@loft/client/folders/mainFolders";
 import { AboveKeyBar } from "#/components/frame/AboveKeyBar.tsx";
 import { HandoverLine } from "#/components/handover/HandoverLine.tsx";
 import { useArriving } from "#/components/home/useArriving.ts";
+import { useSpeechChoice } from "@loft/client/choosing/useSpeechChoice";
 import type { LevelChoice } from "@loft/client/choosing/levelNow";
 import { InsteadLine } from "#/components/models/InsteadLine.tsx";
 import { insteadName } from "@loft/client/models/insteadWords";
@@ -139,6 +140,14 @@ export function ThreadComposer({
       update.mutate({ level: next }, { failed: SHOWN_HERE });
     },
   };
+  const speech = useSpeechChoice({
+    settings,
+    own: (update.isPending ? update.variables.speechModel : undefined) ?? thread.speechModel,
+    uses: thread.model,
+    onChoose: (speechModel) => {
+      update.mutate({ speechModel }, { failed: SHOWN_HERE });
+    },
+  });
   const equipment: ComponentProps<typeof EquipmentMenu> = {
     at: project,
     value: { parentId: project.parentId, environmentIds: project.environmentIds },
@@ -168,7 +177,7 @@ export function ThreadComposer({
         projectId={project.id}
         zoneId={project.zoneId}
         writtenIn={{ name: thread.title, zoneId: project.zoneId }}
-        speaksTo={{ key: its, at: { _tag: "Thread", threadId: thread.id }, settings, uses: thread.model }}
+        speaksTo={{ key: its, at: { _tag: "Thread", threadId: thread.id }, uses: thread.model, speech }}
         placeholder={
           editing !== undefined ? "Edit your message" : state === "running" ? "Add to the running task" : "Reply"
         }
@@ -185,6 +194,7 @@ export function ThreadComposer({
               </>
             }
             level={level}
+            speech={speech}
             {...offered}
             value={update.isPending ? { ...choiceOf(thread), ...update.variables } : choiceOf(thread)}
             onChange={(chosen) => {

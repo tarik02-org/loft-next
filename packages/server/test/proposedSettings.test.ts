@@ -156,7 +156,7 @@ it.live("writes nothing where it would not count any more", () =>
     expect([yield* muted.said, (yield* muted.answer)?._tag]).toEqual([{}, "Outdated"]);
     yield* owner["presets.remove"]({ presetId });
 
-    const profile = yield* owner["profiles.create"](CALM);
+    const profile = yield* owner["profiles.create"]({ profile: CALM });
     const chosen = yield* proposing({ ...proposal, setting: NEW_THREADS, value: undefined, profile: CALM.name });
     yield* owner["profiles.remove"]({ profileId: profile.id });
     yield* chosen.accept();
@@ -168,7 +168,9 @@ it.live("keeps a profile, and what it is called, where it can be chosen", () =>
   Effect.gen(function* () {
     const [zone] = yield* owner["zones.list"]();
     const { id: zoneId } = yield* Effect.fromNullishOr(zone);
-    const profile = yield* owner["profiles.create"]({ ...CALM, zones: { _tag: "Only", zoneIds: [zoneId] } });
+    const profile = yield* owner["profiles.create"]({
+      profile: { ...CALM, zones: { _tag: "Only", zoneIds: [zoneId] } },
+    });
     const { ask } = yield* proposing({ ...proposal, setting: NEW_THREADS, value: undefined, profile: CALM.name });
     expect(ask.places.map(({ at }) => at._tag)).toEqual(["Project", "Zone"]);
 

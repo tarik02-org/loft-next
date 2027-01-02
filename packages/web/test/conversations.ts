@@ -510,7 +510,7 @@ export function makeConversations(names: ReadonlyArray<string>) {
         const thread = threads.get(id)?.thread;
         return thread === undefined || isDeleted(thread) ? [] : thread;
       }),
-    "threads.update": ({ threadId, settled, model, engine, effort, speed, cache }) => {
+    "threads.update": ({ threadId, settled, model, speechModel, engine, effort, speed, cache }) => {
       const known = of(threadId);
       known.thread = {
         ...known.thread,
@@ -518,6 +518,7 @@ export function makeConversations(names: ReadonlyArray<string>) {
           ? {}
           : { closedAt: settled ? NOW : null, ...(settled ? {} : { isKeptOpen: true as const }) }),
         ...(typeof model === "string" ? { model } : {}),
+        ...(speechModel === undefined ? {} : { speechModel }),
         ...(engine === undefined ? {} : { engine }),
         ...(effort === undefined ? {} : { effort }),
         ...(speed === undefined && model === undefined && engine === undefined ? {} : { speed: speed ?? "normal" }),

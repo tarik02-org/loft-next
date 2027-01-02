@@ -19,7 +19,7 @@ import { TemplateId } from "./TemplateId.ts";
 import { levelIn } from "./Instance.ts";
 import * as JsonText from "@loft/utils/JsonText";
 import type { Instance } from "./Instance.ts";
-import { byName, Failover, ModelForOne, repositoriesIn, Source, Unanswered } from "./Settings.ts";
+import { byName, ChosenForOne, Failover, ModelForOne, repositoriesIn, Source, Unanswered } from "./Settings.ts";
 import type { Resolved, Said, Settings } from "./Settings.ts";
 import { ZoneId } from "./Zone.ts";
 
@@ -42,7 +42,7 @@ export const Fact = Schema.Union([
   said("subagentModel", alone, Chosen),
   said("smallModel", alone, Chosen),
   said("imageModel", alone, ModelForOne),
-  said("speechModel", alone, ModelForOne),
+  said("speechModel", alone, ChosenForOne),
   said("speechInstructions", alone, Schema.String),
   said("failover", Schema.Literal("profiles"), Failover.fields.profiles.schema),
   said("failover", Schema.Literal("allowHarnessSwitch"), Failover.fields.allowHarnessSwitch.schema),

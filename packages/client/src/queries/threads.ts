@@ -1,5 +1,5 @@
 import type { CallId } from "@loft/domain/CallId";
-import type { ModelId } from "@loft/domain/Model";
+import type { Chosen } from "@loft/domain/Profile";
 import type { Project } from "@loft/domain/Project";
 import type * as Thread from "@loft/domain/Thread";
 import type { BranchId } from "@loft/domain/Thread";
@@ -93,7 +93,7 @@ export const useTakeBack = (threadId: Thread.ThreadId) =>
 /** Has what was said in a message that waits written down once more. */
 export const useWriteAgain = (threadId: Thread.ThreadId) =>
   useChange(
-    ({ messageId, model }: { readonly messageId: string; readonly model: ModelId | undefined }) =>
+    ({ messageId, model }: { readonly messageId: string; readonly model: Chosen | undefined }) =>
       loft["threads.writeAgain"]({ threadId, messageId, ...(model === undefined ? {} : { model }) }),
     { reads: [threadRow(threadId)] },
   );

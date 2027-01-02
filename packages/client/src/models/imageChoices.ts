@@ -17,7 +17,7 @@ export const imageChoices = (models: ReadonlyArray<ImageModel>, { settings, chos
   const allowed = imageModelsIn(settings, models);
   const usual = usualImageModel(allowed, undefined);
   return choicesOfOne({
-    allowed,
+    offered: allowed.map((model) => [model.id, calledIn(model)]),
     chosen,
     usual: isSaidAbove ? undefined : usual === undefined ? "no model can" : calledIn(usual),
   });

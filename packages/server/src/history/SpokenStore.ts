@@ -1,5 +1,5 @@
 import type { Stored } from "@loft/database/Store";
-import { ModelId } from "@loft/domain/Model";
+import { Chosen } from "@loft/domain/Profile";
 import { MessageRecording, ThreadId, UserItem } from "@loft/domain/Thread";
 import * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
@@ -13,8 +13,8 @@ const isHeld = Schema.optionalKey(Schema.Literal(true));
 /** How far the recording of a message is. */
 export const SpokenState = Schema.Union([
   Schema.TaggedStruct("Writing", {
-    /** Chosen for this try alone. */
-    model: Schema.optionalKey(ModelId),
+    /** Chosen for this try: what the thread had as it was sent, or what the person named since. */
+    model: Schema.optionalKey(Chosen),
     isHeld,
   }),
   /** It waits for those that were said before it. */
@@ -52,7 +52,13 @@ export class SpokenStore extends Context.Service<
     readonly threads: Stored<ReadonlyArray<ThreadId>>;
     readonly has: (id: ThreadId, key: string) => Stored<boolean>;
     /** Nothing becomes of one whose key was there. */
-    readonly add: (id: ThreadId, message: SpokenItem, key: string | null, ceiling: Mark | null) => Stored<void>;
+    readonly add: (
+      id: ThreadId,
+      message: SpokenItem,
+      key: string | null,
+      ceiling: Mark | null,
+      model?: Chosen,
+    ) => Stored<void>;
     readonly set: (messageId: string, state: SpokenState) => Stored<void>;
     readonly remove: (messageId: string) => Stored<void>;
   }

@@ -56,6 +56,7 @@ export const makeBeginning = Effect.fn("makeBeginning")(function* () {
       context,
       cache,
       level,
+      speechModel,
       newId,
     }: Omit<Thread.StartThread, "message"> & { readonly newId?: string | undefined },
     message: NewMessage,
@@ -85,6 +86,9 @@ export const makeBeginning = Effect.fn("makeBeginning")(function* () {
         if (level !== undefined && !settings.level?.source.enforced) {
           // What an agent or a program begins has it from them.
           yield* ask(store.setLevel(id, level, message.source === "user" && message.through === undefined));
+        }
+        if (speechModel !== undefined) {
+          yield* ask(store.setSpeechModel(id, speechModel));
         }
         yield* projects.followTitle(project.id);
         yield* history.begin(id);

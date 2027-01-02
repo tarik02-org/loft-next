@@ -3,6 +3,7 @@ import { NotFound } from "@loft/domain/error";
 import { citedBelow, withCitations } from "@loft/domain/Mention";
 import type * as Thread from "@loft/domain/Thread";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import { flow } from "effect/Function";
 
 import { History } from "../history/History.ts";
@@ -79,7 +80,7 @@ export const makeSpeaking = Effect.fn("makeSpeaking")(function* (retitle: Thread
     }
     const { state } = found;
     // Two servers may have tried it, and the person another model meanwhile: words count, and no failure but of this try.
-    if (end._tag === "Failed" && (state._tag !== "Writing" || state.model !== model)) {
+    if (end._tag === "Failed" && (state._tag !== "Writing" || !Equal.equals(state.model, model))) {
       return false;
     }
     const isHeld = state._tag !== "Failed" && state.isHeld === true;

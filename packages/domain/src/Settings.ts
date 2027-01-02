@@ -36,6 +36,9 @@ export const NOTHING = "nothing";
 /** A model that does one thing beside threads, such as making images, by its ID, which has a slash, or none at all. */
 export const ModelForOne = Schema.Union([Schema.Literal(NOTHING), ModelId.check(Schema.isNonEmpty())]);
 export type ModelForOne = typeof ModelForOne.Type;
+/** The same for what a profile can be made for. */
+export const ChosenForOne = Schema.Union([Schema.Literal(NOTHING), Chosen]);
+export type ChosenForOne = typeof ChosenForOne.Type;
 
 /** The most that can be said for a number of wakes. */
 export const MOST_WAKES = 1000;
@@ -78,7 +81,7 @@ export const Settings = Schema.Struct({
   /** What makes images where an agent wants one. Without it, `imageModels.ts` says which. */
   imageModel: Schema.optionalKey(ModelForOne),
   /** What writes down speech. Without it, `speechModels.ts` says which. */
-  speechModel: Schema.optionalKey(ModelForOne),
+  speechModel: Schema.optionalKey(ChosenForOne),
   /** How speech is written down: names that come up, and what to do with the words. Those of all places count. */
   speechInstructions: Schema.optionalKey(Schema.NonEmptyString),
   failover: Schema.optionalKey(Failover),

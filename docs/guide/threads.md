@@ -37,7 +37,7 @@ Press the microphone in the message field, or `Mod+Shift+L`, and speak. Press **
 
 A recording can be 10 minutes long, and ends by itself when you leave the thread. It stays on your device for up to a week, until its text is there or it's sent. So if the connection, the page or the service fails, you can try again, also with another model.
 
-Browsers only allow the microphone over [HTTPS](../server/https.md) or on `localhost`. Which model listens is up to you: [What writes down speech](models.md#what-writes-down-speech).
+Browsers only allow the microphone over [HTTPS](../server/https.md) or on `localhost`. Which model listens is up to you, and you can give it backups: [What writes down speech](models.md#what-writes-down-speech).
 
 ### Quote something
 

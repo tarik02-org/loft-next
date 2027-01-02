@@ -7,10 +7,12 @@ import type { EngineId } from "@loft/domain/Engine";
 import type { Model } from "@loft/domain/Model";
 import type { LimitOf } from "@loft/plugin/client/ModelLimits";
 import { MakerMark } from "@loft/ui/MakerMark";
+import { SearchField } from "@loft/ui/SearchList";
 import { Tip } from "@loft/ui/Tip";
 import { Button } from "@loft/ui/button";
 import { cn } from "@loft/ui/utils";
-import { HistoryIcon, SlidersHorizontalIcon, StarIcon } from "lucide-react";
+import { HistoryIcon, SearchIcon, SlidersHorizontalIcon, StarIcon } from "lucide-react";
+import { useId } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
 import { nearlyUsed } from "./LimitsOfModels.tsx";
@@ -20,6 +22,28 @@ import { targetSummary } from "./targetSummary.ts";
 type Picking = ReturnType<typeof usePicking>;
 
 export const LAST = "last used";
+
+export const ROW =
+  "group flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-start text-sm outline-none hover:bg-foreground/[0.09] data-highlighted:bg-foreground/[0.09]";
+
+/** Searches the `SearchList` that it is in. */
+export function ModelSearch({ isFocused }: { readonly isFocused: boolean }) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className="block shrink-0 cursor-text px-3 pt-2.5">
+      <span className="relative block border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring">
+        <SearchIcon aria-hidden className="absolute top-1.5 left-0 size-4 text-faint-foreground" />
+        <SearchField
+          id={id}
+          autoFocus={isFocused}
+          aria-label="Search models"
+          placeholder="Search models…"
+          className="h-6.5 w-full bg-transparent pl-5 text-sm outline-none placeholder:text-placeholder"
+        />
+      </span>
+    </label>
+  );
+}
 
 export interface ModelListProps {
   readonly picked: Picked;
