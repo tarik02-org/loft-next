@@ -4,8 +4,9 @@ import type { ImageModel } from "@loft/domain/imageModels";
 import type { Level } from "@loft/domain/Level";
 import { Effort, partsOf } from "@loft/domain/Model";
 import type { Model, ModelId } from "@loft/domain/Model";
-import type { Profile } from "@loft/domain/Profile";
+import type { Chosen, Profile } from "@loft/domain/Profile";
 import type { Resolved } from "@loft/domain/Settings";
+import type { SpeechOffers } from "@loft/domain/speechModels";
 import { eachModel, routesFor } from "@loft/domain/whoRuns";
 import * as Tool from "@loft/engine/Tool";
 import * as SearchWords from "@loft/utils/SearchWords";
@@ -113,6 +114,18 @@ export const imageModelsCalled = (said: string, all: ReadonlyArray<ImageModel>):
   called(said, all, namesOfModel);
 export const imageModelNamed = (said: string, all: ReadonlyArray<ImageModel>) =>
   theOne(said, "image model", { found: imageModelsCalled(said, all), all, nameOf: ({ id }) => id });
+/** What writes down speech, by the name of a model or of a profile for that. */
+export const speechChoiceNamed = (said: string, { models, orders }: SpeechOffers) => {
+  const all: ReadonlyArray<{ readonly names: ReadonlyArray<string>; readonly name: string; readonly chosen: Chosen }> = [
+    ...orders.map(({ id, name }) => ({ names: [name], name, chosen: { profile: id } })),
+    ...models.map((model) => ({ names: namesOfModel(model), name: model.id, chosen: model.id })),
+  ];
+  const found = called(said, all, ({ names }) => names);
+  return Effect.map(
+    theOne(said, "model that writes down speech", { found, all, nameOf: ({ name }) => name }),
+    ({ chosen }) => chosen,
+  );
+};
 const isCurrent = ([{ superseded }]: Ways) => !superseded;
 
 export const agentNamed = ({ engines }: Pick<Offers, "engines">, id: EngineId): string =>

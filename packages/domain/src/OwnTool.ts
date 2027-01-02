@@ -54,6 +54,7 @@ export const OwnTool = Schema.Literals([
   "stop_thread",
   "subscribe_to_event",
   "tell_thread",
+  "transcribe",
   "type_in_terminal",
   "wait_for_threads",
   "write",

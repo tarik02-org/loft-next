@@ -101,6 +101,12 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
       repositories: [...repositoriesIn(settings).map(({ value }) => value), ...remotes],
     });
 
+  const offeredAt = Effect.fnUntraced(function* (at: SpeechPlace) {
+    const place = yield* Effect.catchTag(placeOf(at), "NotFound", gone);
+    return { place, offers: speechOffersIn(place.settings, yield* models.models, yield* profiles.all) };
+  });
+  const offers: Speech["Service"]["offers"] = (at) => Effect.map(offeredAt(at), (found) => found.offers);
+
   const write = Effect.fn("Speech.write")(function* ({
     recording,
     seconds,
@@ -108,10 +114,10 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
     uses,
     model: named,
     before = "",
+    hint = "",
   }: Spoken) {
-    const place = yield* Effect.catchTag(placeOf(at), "NotFound", gone);
+    const { place, offers } = yield* offeredAt(at);
     const { settings, of } = place;
-    const offers = speechOffersIn(settings, yield* models.models, yield* profiles.all);
     const words = { own: named ?? place.own, uses: place.uses ?? uses };
     const order = speechOrderIn(settings, offers, words);
     if (order.length === 0) {
@@ -122,7 +128,7 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
     const instructions = settings.speechInstructions.map(({ value }) => value).join("\n\n");
     const patience = Duration.seconds(Math.ceil(patienceFor(seconds)));
     const { model, text, used } = yield* askInOrder(order, (one) =>
-      models.make(one.id, { recording, names, instructions, before }).pipe(
+      models.make(one.id, { recording, names, instructions, hint, before }).pipe(
         Effect.timeoutOrElse({
           duration: patience,
           orElse: () =>
@@ -145,7 +151,7 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
     return { text, model: model.id };
   });
 
-  return Speech.of({ write });
+  return Speech.of({ offers, write });
 });
 
 export const SpeechLive = Layer.effect(Speech, makeSpeech());

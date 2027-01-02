@@ -49,6 +49,8 @@ export interface WantedTranscript {
   readonly instructions: string;
   /** What was written before it, to go by; empty if nothing was. */
   readonly before: string;
+  /** What is said may be about this, for words that are hard to hear; empty if nobody knows. It is no part of the text. */
+  readonly hint: string;
 }
 
 export interface MadeTranscript {

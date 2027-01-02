@@ -45,6 +45,7 @@ import { makeTerminalTools } from "./terminalTools.ts";
 import type { ThreadCredentials } from "./threadCredentials.ts";
 import type { makeThreadEquipment } from "./threadEquipment.ts";
 import type { makeThreadPlugins } from "./threadPlugins.ts";
+import { makeTranscribe } from "./transcribeTool.ts";
 import { makeWhatToStart } from "./whatToStart.ts";
 
 type Made<Make extends (...options: never) => Effect.Effect<unknown, unknown, unknown>> = Effect.Success<
@@ -111,6 +112,9 @@ const SOURCES = [
     Effect.flatMap(Places, ({ named }) => makeFileTools({ thread, place: (at) => named(thread.id, at) })),
   ),
   alone("all", ({ thread, plugins }) => makeMentionTool(thread, plugins.readMention)),
+  alone("all", ({ thread: { id } }) =>
+    Effect.flatMap(Places, ({ named }) => makeTranscribe({ threadId: id, place: (at) => named(id, at) })),
+  ),
   source("all", ({ thread }) => makeSearchTools(thread)),
   alone("all", () => makeDocsTool()),
   alone("all", ({ thread }) => makeFindSettings(thread)),

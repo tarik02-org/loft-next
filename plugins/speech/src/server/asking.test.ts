@@ -20,6 +20,7 @@ const NOTHING_KNOWN = {
 const HINTS = {
   names: ["speech-to-text", "nimbus"],
   instructions: "No full stop at the end.",
+  hint: "A server is down.",
   before: "Then look at the logs.",
 };
 
@@ -40,6 +41,7 @@ const gateway = Effect.gen(function* () {
     recording: { mimeType: "audio/webm", bytes: new Uint8Array([1, 2, 3]) },
     names: [],
     instructions: "",
+    hint: "",
     before: "",
     ...more,
   });
