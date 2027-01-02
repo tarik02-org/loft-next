@@ -24,7 +24,7 @@ If you run PostgreSQL yourself, we recommend two settings. Loft works without th
 - **`jit = off`**: PostgreSQL compiles a statement that it takes for a large one, and for Loft's that takes longer than the answer.
 - **`random_page_cost = 1.1`**: the default of 4 is for hard disks. On an SSD it makes PostgreSQL read whole tables where an index is faster.
 
-Set them for Loft's user or for its database, both called `loft` here, and restart Loft:
+Set them for Loft's user or for its database, both called `loft` here. They count for new connections, so restart Loft then, and a pooler before it:
 
 ```sql
 ALTER ROLE loft SET jit = off;
