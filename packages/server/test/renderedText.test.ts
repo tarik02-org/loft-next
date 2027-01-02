@@ -126,7 +126,7 @@ it("tells an agent which of the files it was said in, as the words may be mishea
     { boundary, paths: new Map() },
   );
   expect(text).toContain("Rebase it");
-  expect(text).toMatch(/"name":"speech\.weba".*may have misheard/);
+  expect(text).toMatch(/"name":"speech\.weba".*may have misheard.*`transcribe`/);
 });
 
 const said = (id: string, comment?: string) =>

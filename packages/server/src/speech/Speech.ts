@@ -32,9 +32,9 @@ export interface Written {
 export class Speech extends Context.Service<
   Speech,
   {
-    /** Asks each model once, until one answers. What it takes counts for the place. */
     /** What may be chosen there. */
     readonly offers: (at: SpeechPlace) => Effect.Effect<SpeechOffers, NotWritten>;
+    /** Asks each model once, until one answers. What it takes counts for the place. */
     readonly write: (spoken: Spoken) => Effect.Effect<Written, NotWritten>;
   }
 >()("@loft/server/speech/Speech") {}

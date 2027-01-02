@@ -68,8 +68,11 @@ it.live("gives what it can go by in the prompt, and names apart from it to a mod
     yield* transcribe("whisper-large-v3", HINTS);
     yield* transcribe("openai/gpt-transcribe", HINTS);
     expect(apis.asked.map(({ body: { model: _model, file: _file, ...hints } }) => hints)).toEqual([
-      { prompt: "No full stop at the end. speech-to-text, nimbus. Then look at the logs." },
-      { prompt: "No full stop at the end. Then look at the logs.", "keywords[]": ["speech-to-text", "nimbus"] },
+      { prompt: "No full stop at the end. speech-to-text, nimbus. A server is down. Then look at the logs." },
+      {
+        prompt: "No full stop at the end. A server is down. Then look at the logs.",
+        "keywords[]": ["speech-to-text", "nimbus"],
+      },
     ]);
   }),
 );
@@ -100,6 +103,7 @@ for (const [protocol, place, audio] of WAYS) {
       expect(asked?.body).toHaveProperty([...place], expect.objectContaining(audio));
       expect(asked?.text).toContain("- nimbus");
       expect(asked?.text).toContain("No full stop at the end.");
+      expect(asked?.text).toContain('\n"A server is down."');
       expect(asked?.text).toContain('\n"Then look at the logs."');
     }),
   );

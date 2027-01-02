@@ -105,7 +105,9 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
     const place = yield* Effect.catchTag(placeOf(at), "NotFound", gone);
     return { place, offers: speechOffersIn(place.settings, yield* models.models, yield* profiles.all) };
   });
-  const offers: Speech["Service"]["offers"] = (at) => Effect.map(offeredAt(at), (found) => found.offers);
+  const offers = Effect.fn("Speech.offers")(function* (at: SpeechPlace) {
+    return (yield* offeredAt(at)).offers;
+  });
 
   const write = Effect.fn("Speech.write")(function* ({
     recording,
@@ -116,12 +118,12 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
     before = "",
     hint = "",
   }: Spoken) {
-    const { place, offers } = yield* offeredAt(at);
+    const { place, offers: offered } = yield* offeredAt(at);
     const { settings, of } = place;
     const words = { own: named ?? place.own, uses: place.uses ?? uses };
-    const order = speechOrderIn(settings, offers, words);
+    const order = speechOrderIn(settings, offered, words);
     if (order.length === 0) {
-      return yield* new NotWritten({ reason: "NoModel", detail: whyNone(speechChoiceIn(settings, words), offers) });
+      return yield* new NotWritten({ reason: "NoModel", detail: whyNone(speechChoiceIn(settings, words), offered) });
     }
 
     const names = namesIn(settings, place.around);

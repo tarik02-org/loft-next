@@ -116,10 +116,11 @@ export const imageModelNamed = (said: string, all: ReadonlyArray<ImageModel>) =>
   theOne(said, "image model", { found: imageModelsCalled(said, all), all, nameOf: ({ id }) => id });
 /** What writes down speech, by the name of a model or of a profile for that. */
 export const speechChoiceNamed = (said: string, { models, orders }: SpeechOffers) => {
-  const all: ReadonlyArray<{ readonly names: ReadonlyArray<string>; readonly name: string; readonly chosen: Chosen }> = [
-    ...orders.map(({ id, name }) => ({ names: [name], name, chosen: { profile: id } })),
-    ...models.map((model) => ({ names: namesOfModel(model), name: model.id, chosen: model.id })),
-  ];
+  const all: ReadonlyArray<{ readonly names: ReadonlyArray<string>; readonly name: string; readonly chosen: Chosen }> =
+    [
+      ...orders.map(({ id, name }) => ({ names: [name], name, chosen: { profile: id } })),
+      ...models.map((model) => ({ names: namesOfModel(model), name: model.id, chosen: model.id })),
+    ];
   const found = called(said, all, ({ names }) => names);
   return Effect.map(
     theOne(said, "model that writes down speech", { found, all, nameOf: ({ name }) => name }),

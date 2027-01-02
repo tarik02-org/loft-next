@@ -155,6 +155,7 @@ const READ_ARGUMENTS = {
   stop_thread: Schema.Struct({ thread: Text }),
   subscribe_to_event: Schema.Struct({ server: Text, event: Text }),
   tell_thread: Schema.Struct({ thread: Text, message: optional, files }),
+  transcribe: Schema.Struct({ at: optional, path: Text, model: optional }),
   type_in_terminal: Schema.Struct({ terminal: optional, steps: Schema.Array(TypedStep) }),
   write: Schema.Struct({ at: optional, path: Text, content: Schema.optionalKey(Schema.Unknown) }),
 } satisfies Partial<Record<OwnTool, Schema.Codec<unknown, unknown>>>;

@@ -475,6 +475,13 @@ const OWN: Readonly<Record<OwnTool, ToolLook>> = {
     }),
     "picture",
   ),
+  transcribe: other(
+    did(words("Listening to", "Listened to", "Didn't listen to", "listening to"), (call) => {
+      const path = textIn(call, "path");
+      return path === undefined ? undefined : `${PosixPath.name(path)}${askedWork(call)}`;
+    }),
+    "file",
+  ),
   see_terminal: { ...other(always("Looked at a terminal"), "command"), icon: "terminal" },
   type_in_terminal: {
     ...other(did(words("Typing", "Typed", "Didn't type", "typing"), typedIn)),
