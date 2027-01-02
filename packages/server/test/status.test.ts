@@ -114,8 +114,13 @@ layer(
   it.effect("waits for what will still wake a thread, also over a restart", () =>
     Effect.gen(function* () {
       const { asker, id } = yield* onServer(listening);
-      const refused = (yield* onServer(itemsOf(id))).findLast(({ content }) => content._tag === "ToolResult")?.content;
-      expect(refused).toMatchObject({ name: "status", isError: true, text: expect.stringContaining("test fails") });
+      const ends = (yield* onServer(itemsOf(id))).filter(
+        ({ content }) => content._tag === "ToolResult" && content.name === "status",
+      );
+      expect(ends).toMatchObject([
+        { content: { isError: true, text: expect.stringContaining("test fails") } },
+        { content: { isError: false } },
+      ]);
       yield* restart({ plugins: [claudePlugin] });
       yield* onServer(
         Effect.gen(function* () {

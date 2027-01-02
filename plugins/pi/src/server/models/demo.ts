@@ -47,7 +47,7 @@ const mumWords = (messages: Parameters<FauxResponseFactory>[0]["messages"]): str
  * A model without a model, to try the app at no cost: `$ ls` or `@nimbus $ ls` runs the command, each line `& task`
  * gives the task to a subagent, `! name {json}` calls any tool, which it finds first if that is not listed, a line `and ! name {json}` below it one more in the same step, a line `then ! name {json}` one more after that, `?` is answered with all messages that the model is given, `end?` with the end of what the last tool answered, `images?` with how many it
  * sees, `effort?` with how hard it is to think, `refuse?` with an error, `= words` with these words alone, and anything else with itself. A line `~ words` before any of these it thinks first. The note of what woke it may be `= words` or a tool too.
- * Where it has `status`, it gives its answers with that, but not with `= words`; behind `== words` it does so not even when it is asked.
+ * Where it has `status`, it gives its answers with that, but not with `= words`; behind `== words` it does so not even when it is asked. If it is told that the work is not done, it says that it waits.
  */
 export function demoProvider(window: number, tokensPerSecond: number) {
   /** What the answer that is made now begins with. */
@@ -106,7 +106,7 @@ export function demoProvider(window: number, tokensPerSecond: number) {
     const asked = whole === "" ? (notes.find((note) => note.startsWith("! ")) ?? "") : whole;
     const step = asked.split(THEN)[done];
     if (last?.role === "toolResult" && last.toolName === STATUS) {
-      return fauxAssistantMessage("Then it is not over yet.");
+      return fauxAssistantMessage([fauxToolCall(STATUS, { state: "waiting" })], { stopReason: "toolUse" });
     }
     if (last?.role === "toolResult" && (step === undefined || last.isError)) {
       return answered(say(last.isError ? "The command failed." : "Done. The output is above."));
