@@ -56,11 +56,12 @@ it("has above the settings what has no room in the bar, and leads back there", a
   await app.touch("Settings");
   await app.until("the list", () => list() !== null);
   const links = [...(list()?.querySelectorAll("a") ?? [])].map(({ textContent }) => textContent);
-  expect(links.slice(0, 7)).toEqual([
+  expect(links.slice(0, 8)).toEqual([
     "Projects",
     "Environments",
     "Connections",
     "Sandboxes",
+    "Agents",
     "Usage",
     "Problems",
     "General",
@@ -109,7 +110,7 @@ it("has the menu of a page that is held arrange them, also those that are hidden
   await hold(IN_LIST, "Usage");
   await choose("Hidden");
   await app.until("no usage", () => !above().includes("Usage"));
-  expect(above()).toEqual(["Environments", "Projects", "Connections", "Sandboxes", "Problems", "General"]);
+  expect(above()).toEqual(["Environments", "Projects", "Connections", "Sandboxes", "Agents", "Problems"]);
   await hold(`${IN_LIST} nav`, "Pull requests");
   await choose("Move down");
   await app.until("another first one", () => inBar()[1] === "Issues");
@@ -131,7 +132,7 @@ it("has the menu of a page that is held arrange them, also those that are hidden
   await choose("Reset the pages");
   await app.until("all again", () => inBar().length === 4 && above().includes("Usage"));
   expect(inBar()).toEqual(["Threads", "Pull requests", "Issues", "Settings"]);
-  expect(above()).toEqual(["Projects", "Environments", "Connections", "Sandboxes", "Usage", "Problems"]);
+  expect(above()).toEqual(["Projects", "Environments", "Connections", "Sandboxes", "Agents", "Usage"]);
   // Nothing is there to be brought back.
   await hold(`${IN_LIST} nav`, "Settings");
   expect(document.querySelectorAll("[role=dialog]")).toHaveLength(1);

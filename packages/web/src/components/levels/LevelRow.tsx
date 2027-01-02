@@ -8,6 +8,7 @@ import type { SettingsPart } from "@loft/domain/SettingsPart";
 import { LevelIcon, LevelName } from "@loft/ui/LevelIcon";
 import { Select } from "@loft/ui/select";
 import { shownValue, fromOrReset, OpenSource, SettingsRow } from "@loft/ui/settingsLayout";
+import { cn } from "@loft/ui/utils";
 
 import { useOpenSource } from "#/components/settings/useOpenSource.ts";
 
@@ -45,5 +46,39 @@ export function LevelRow({ part, said, above, onSay }: LevelRowProps) {
         }
       />
     </OpenSource>
+  );
+}
+
+const NO_LIMIT = "";
+
+/** How far threads of an agent may go: a limit beside what holds where they work, and no value in place of that. */
+export function LevelLimitRow({ part, said, onSay }: Omit<LevelRowProps, "above">) {
+  const made = useLevels();
+  const visible = visibleLevels(made, useSettings());
+  // One that is hidden since stays, until another is chosen.
+  const offered =
+    said === undefined || visible.some(({ id }) => id === said) ? visible : [...visible, levelNamed(made, said)];
+
+  return (
+    <SettingsRow
+      {...part}
+      {...fromOrReset(said, undefined, () => {
+        onSay(undefined);
+      })}
+      control={
+        <Select<LevelId | typeof NO_LIMIT>
+          aria-label={part.title}
+          className={cn(said === undefined && "text-muted-foreground")}
+          value={said ?? NO_LIMIT}
+          options={[
+            [NO_LIMIT, "No limit of its own"],
+            ...offered.map(({ id, name }) => [id, name, <LevelIcon key={id} level={id} />] as const),
+          ]}
+          onChange={(level) => {
+            onSay(level === NO_LIMIT ? undefined : level);
+          }}
+        />
+      }
+    />
   );
 }

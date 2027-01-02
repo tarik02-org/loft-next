@@ -6,7 +6,8 @@ import { groupOf, refOf } from "@loft/domain/Equipment";
 import type { Instance } from "@loft/domain/Instance";
 import { resolve } from "@loft/domain/Settings";
 import type { Source } from "@loft/domain/Settings";
-import { ALL_ZONES } from "@loft/domain/Zones";
+import { ZoneId } from "@loft/domain/Zone";
+import { ALL_ZONES, onlyIn } from "@loft/domain/Zones";
 import { ViewsContext } from "@loft/plugin/host/clientContexts";
 import { OpenSource } from "@loft/ui/settingsLayout";
 import { Tips } from "@loft/ui/Tip";
@@ -59,7 +60,12 @@ function placesIn(
   });
 }
 
-function drawTable(above: ReadonlyArray<readonly [Source, Levels]>, own: Levels, equipment: ReadonlyArray<Instance>) {
+function drawTable(
+  above: ReadonlyArray<readonly [Source, Levels]>,
+  own: Levels,
+  equipment: ReadonlyArray<Instance>,
+  more: { readonly kind?: "agent"; readonly zoneId?: ZoneId } = {},
+) {
   queryClient.setQueryData(KEYS.equipment, equipment);
   const opened: Array<string | null> = [];
   const inherited = resolve(above.map(([from, said]) => ({ source: from, settings: { equipment: said } })));
@@ -82,6 +88,7 @@ function drawTable(above: ReadonlyArray<readonly [Source, Levels]>, own: Levels,
                 there: withOwn(inherited, { equipment: own }),
                 zoneId: undefined,
                 change: () => undefined,
+                ...more,
               }}
             />
           </OpenSource>
@@ -169,4 +176,38 @@ it("folds the skills of a source away, and leaves its row", () => {
   expect(rows()).toEqual(["Everything", "All Skills", "tides/skills"]);
   press();
   expect(rows()).toHaveLength(5);
+});
+
+const HARBOUR = ZoneId.make("harbour");
+const rowOf = (place: Element, title: string) =>
+  [...place.querySelectorAll("[data-find]")].find((row) => row.querySelector("h3")?.textContent === title);
+
+it("says that what the project of an agent has off stays so, whatever the agent says", () => {
+  const above = [[source("project", "shop", "Shop"), { "mcp/grafana": "off" }]] as const;
+  const inShop = { kind: "agent", zoneId: HARBOUR } as const;
+  const both = [instance("grafana"), instance("tracker")];
+
+  const all = drawTable(above, { "*": "on" }, both, inShop);
+  expect(rowOf(all.place, "grafana")?.textContent).toContain("From project Shop");
+  expect(rowOf(all.place, "grafana")?.querySelector("[aria-label='For agents: grafana']")?.textContent).toBe("Off");
+  expect(rowOf(all.place, "tracker")?.textContent).toContain("From here, for everything");
+
+  const one = drawTable(above, { "mcp/grafana": "on" }, both, inShop);
+  expect(rowOf(one.place, "grafana")?.textContent).toContain("Off where it works");
+  expect(one.place.querySelectorAll("[aria-label='Reset grafana']")).toHaveLength(1);
+  expect(rowOf(one.place, "tracker")?.textContent).not.toContain("Off where it works");
+});
+
+it("shows what is said of something that is not available here, so that it can be taken back", () => {
+  const { place } = drawTable(
+    [],
+    { "mcp/far": "off", "skill/*": "on", "mcp/gone": "off" },
+    [instance("grafana"), { ...instance("far"), zones: onlyIn(ZoneId.make("sea")) }],
+    { zoneId: HARBOUR },
+  );
+  expect(rowOf(place, "far")?.textContent).toContain("Not available here.");
+  expect(rowOf(place, "skill/*")?.textContent).toContain("Not available here.");
+  expect(rowOf(place, "gone")).toBeUndefined();
+  expect(rowOf(place, "mcp/gone")?.textContent).toContain("hasn't been added yet");
+  expect(place.querySelectorAll("[aria-label^='Reset ']")).toHaveLength(3);
 });

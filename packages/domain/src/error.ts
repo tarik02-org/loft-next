@@ -35,6 +35,7 @@ export class NotFound extends Schema.TaggedError<NotFound>()(
       "Content",
       "Part",
       "Message",
+      "Agent",
       "Profile",
       "Equipment",
       "Theme",

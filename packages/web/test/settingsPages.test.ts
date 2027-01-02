@@ -283,7 +283,7 @@ it("lists the settings in groups, in the order that was agreed", () => {
   // Pages of the app, which the search knows too.
   const inSettings = new Set(settings.all.pages.map(({ name }) => name));
   const ofApp = settings.pages.filter(({ name, under }) => !inSettings.has(name) && under === undefined);
-  expect(ofApp.slice(4, 12).map(({ title }) => title)).toEqual([
+  expect(ofApp.slice(5, 13).map(({ title }) => title)).toEqual([
     "Coding",
     "Chats",
     "Aperture",
@@ -293,10 +293,16 @@ it("lists the settings in groups, in the order that was agreed", () => {
     "Kubernetes",
     "Other",
   ]);
-  expect(ofApp.slice(0, 4).map(({ title }) => title)).toEqual(["Projects", "Automations", "Environments", "Sandboxes"]);
+  expect(ofApp.slice(0, 5).map(({ title }) => title)).toEqual([
+    "Projects",
+    "Automations",
+    "Environments",
+    "Sandboxes",
+    "Agents",
+  ]);
   expect(
     ofApp
-      .slice(12)
+      .slice(13)
       .map(({ title }) => title)
       .toSorted(),
   ).toEqual(["Contacts", "Memory", "Problems", "Usage"]);

@@ -43,6 +43,7 @@ export const queries = {
   environments: list(KEYS.environments, "environments.list"),
   models: list(KEYS.models, "providers.models"),
   profiles: list(KEYS.profiles, "profiles.list"),
+  agents: list(KEYS.agents, "agents.list"),
   settings: list(KEYS.settings, "settings.get"),
   presets: list(KEYS.presets, "presets.list"),
   policies: list(KEYS.policies, "policies.list"),
@@ -80,6 +81,8 @@ export const useZones = () => useSuspenseQuery(queries.zones).data;
 export const useEnvironments = () => useSuspenseQuery(queries.environments).data;
 export const useModels = () => useSuspenseQuery(queries.models).data;
 export const useProfiles = () => useSuspenseQuery(queries.profiles).data;
+/** Those that a person has set up. */
+export const useAgents = () => useSuspenseQuery(queries.agents).data;
 export const useSettings = () => useSuspenseQuery(queries.settings).data;
 /** Those that a person has made: `choosable` has those that came with Loft too. */
 export const useLevels = () => useSuspenseQuery(queries.levels).data;

@@ -5,7 +5,7 @@ import type { ThreadId } from "@loft/domain/Thread";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
-import { comingAt, countingIn, isOfOthers, joined, levelParty, restored, withoutLevels } from "../history/Mark.ts";
+import { comingAt, countingIn, isOfOthers, joined, levelParties, restored, withoutLevels } from "../history/Mark.ts";
 import { MarkStore } from "../history/MarkStore.ts";
 import type { MarkedPlace } from "../history/MarkStore.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
@@ -19,7 +19,8 @@ export const makeSentMark = Effect.fn("makeSentMark")(function* () {
 
   const threadAt = Effect.fnUntraced(function* (id: ThreadId) {
     const thread = yield* Effect.flatMap(ask(store.meta(id)), mustBeThere());
-    return { thread, level: levelIn(yield* Effect.orDie(projects.settingsOf(thread))) };
+    const settings = yield* Effect.orDie(projects.settingsOf(thread));
+    return { thread, level: levelIn(settings), ofAgents: settings.agentLevels.map(({ value }) => value) };
   });
 
   return Effect.fnUntraced(function* (sender: MarkedPlace, id: ThreadId, begins = false, assigns = false) {
@@ -32,7 +33,11 @@ export const makeSentMark = Effect.fn("makeSentMark")(function* () {
     }
     // Of a turn whose limit was taken off, only what it begins and its subagents are a part.
     const isOfIt = begins || child;
-    const own = levelParty(from.level, to.level, { threadId: sender.threadId, at });
+    // A subagent is held by the agents above it anyway, as they are now.
+    const own = levelParties([from.level, ...(child ? [] : from.ofAgents)], to.level, {
+      threadId: sender.threadId,
+      at,
+    });
     return joined([comingAt(isOfIt ? sent : restored(sent), at), own]);
   });
 });

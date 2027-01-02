@@ -60,7 +60,9 @@ interface Labelled {
 
 /** With what an agent started something, as far as it said that. */
 const askedWork = (call: ToolCall): string => {
-  const said = (["profile", "model", "agent", "effort"] as const).flatMap((name) => textIn(call, name) ?? []);
+  const said = (["profile", "agent", "model", "harness", "effort"] as const).flatMap(
+    (name) => textIn(call, name) ?? [],
+  );
   return said.length === 0 ? "" : ` with ${said.join(", ")}`;
 };
 

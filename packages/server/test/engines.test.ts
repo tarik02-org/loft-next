@@ -601,7 +601,7 @@ layer(
         if (when === "before") {
           failures = 4;
           failureCause = yield* oversizedRowError;
-          const task = { title: "Review", task: "Inspect the pier", model: SHAKY.model, agent: SHAKY.engine };
+          const task = { title: "Review", task: "Inspect the pier", model: SHAKY.model, harness: SHAKY.engine };
           yield* start(parentId, call("delegate", task));
         } else {
           yield* start(parentId, "& refuse?");

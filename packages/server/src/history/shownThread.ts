@@ -1,3 +1,4 @@
+import { AgentOfThread } from "@loft/domain/Agent";
 import { LevelId } from "@loft/domain/LevelId";
 import { ProfileId } from "@loft/domain/Profile";
 import { ThreadSettings } from "@loft/domain/Settings";
@@ -28,6 +29,9 @@ export const ThreadMetaRow = Schema.Struct({
   isKeptOpen: Schema.Boolean,
   isQuiet: Schema.Boolean,
   profile: Schema.NullOr(Schema.Struct({ id: Schema.NullOr(ProfileId), name: Schema.String })),
+  agent: Schema.NullOr(
+    Schema.Struct({ ...AgentOfThread.fields, level: Schema.NullOr(LevelId), isRemoved: Schema.Boolean }),
+  ),
   insteadOf: Schema.NullOr(KeptInstead),
   pendingFailover: Schema.NullOr(PendingFailover),
 });
@@ -51,6 +55,18 @@ const shownInstead = ({ choice: { model, engine, setup }, why, until }: KeptInst
   until,
 });
 
+const shownAgent = ({
+  id,
+  name,
+  level,
+  isRemoved,
+}: NonNullable<(typeof ThreadMetaRow.Type)["agent"]>): AgentOfThread => ({
+  id,
+  name,
+  ...(level === null ? {} : { level }),
+  ...(isRemoved ? { isRemoved } : {}),
+});
+
 export const metaOf = ({
   profile,
   result,
@@ -68,6 +84,7 @@ export const metaOf = ({
   reopenedAt,
   isKeptOpen,
   isQuiet,
+  agent,
   insteadOf,
   pendingFailover,
   ...thread
@@ -88,6 +105,7 @@ export const metaOf = ({
   ...(isKeptOpen ? { isKeptOpen } : {}),
   ...(isQuiet ? { isQuiet } : {}),
   ...(pendingFailover === null ? {} : { pendingFailover }),
+  ...(agent === null ? {} : { agent: shownAgent(agent) }),
   ...(insteadOf === null ? {} : { insteadOf: shownInstead(insteadOf) }),
 });
 

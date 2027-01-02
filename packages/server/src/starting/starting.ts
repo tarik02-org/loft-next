@@ -5,7 +5,7 @@ import type { Level } from "@loft/domain/Level";
 import type { EngineId } from "@loft/domain/Engine";
 import { parseMentionHref } from "@loft/domain/Mention";
 import type { Project } from "@loft/domain/Project";
-import { repositoriesIn } from "@loft/domain/Settings";
+import { repositoriesIn, startingAs } from "@loft/domain/Settings";
 import type { Resolved } from "@loft/domain/Settings";
 import { byProfileName, eachModel, profilesWith } from "@loft/domain/whoRuns";
 import * as Tool from "@loft/engine/Tool";
@@ -13,17 +13,20 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { AgentStore } from "../agents/AgentStore.ts";
 import { Catalog } from "../catalog/Catalog.ts";
 import { Engines } from "../engines/Engines.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
 import { ImageModels } from "../images/ImageModels.ts";
 import { Profiles } from "../profiles/Profiles.ts";
 import { Projects } from "../projects/Projects.ts";
+import { agentsIn } from "../threads/chosenAgent.ts";
+import type { Equipped } from "../projects/Projects.ts";
 import { optionsText } from "./optionsText.ts";
 import { choicesIn, imageMaker, modelsIn, placeOf } from "./StartOptions.ts";
 import type { StartOptions } from "./StartOptions.ts";
-import { called, imageModelsCalled, listed, modelsCalled, pickWork } from "./whoIsMeant.ts";
-import type { Asked, Offers, Usual } from "./whoIsMeant.ts";
+import { agentNamed, called, imageModelsCalled, listed, modelsCalled, pickWork } from "./whoIsMeant.ts";
+import type { Asked, AskedAs, Offers, Usual } from "./whoIsMeant.ts";
 
 /** More of them is no answer to what somebody calls a model. */
 const MOST_MODELS = 10;
@@ -36,7 +39,7 @@ const LOOK = {
   ),
 };
 export const OPTIONS =
-  "What can be started, and with what: models with the agents that run them, efforts and prices, profiles, levels, and what is usual. Also the models that make images.";
+  "What can be started, and with what: agents, models with the harnesses that run them, efforts and prices, profiles, levels, and what is usual. Also the models that make images.";
 export const LOOK_HERE = Schema.Struct({
   project: Schema.optionalKey(
     Schema.String.annotate({
@@ -80,12 +83,16 @@ interface Asking<E> {
 
 /** What can be started where, and what somebody asks for of that: for agents and for programs outside. */
 export const makeStarting = Effect.fn("makeStarting")(function* () {
+  const agents = yield* AgentStore;
   const catalog = yield* Catalog;
   const engines = yield* Engines;
   const images = yield* ImageModels;
   const profiles = yield* Profiles;
   const projects = yield* Projects;
   const threadStore = yield* ThreadStore;
+
+  const givenTo = (place: Equipped) =>
+    agentsIn(place).pipe(Effect.provideService(AgentStore, agents), Effect.provideService(Catalog, catalog));
 
   const offersIn = Effect.fnUntraced(function* (
     settings: Resolved,
@@ -117,7 +124,8 @@ export const makeStarting = Effect.fn("makeStarting")(function* () {
     if (found.length > 1) {
       return { _tag: "Projects", projects: found.map((one) => placeOf(all, one)) };
     }
-    const { settings, environments } = yield* Effect.orDie(projects.equipped(project.id));
+    const equipped = yield* Effect.orDie(projects.equipped(project.id));
+    const { settings, environments } = equipped;
     const offers = yield* offersIn(settings, yield* levelsIn(project));
     if (model !== undefined) {
       const makers = imageModelsFor(settings, yield* images.models)?.models ?? [];
@@ -140,9 +148,17 @@ export const makeStarting = Effect.fn("makeStarting")(function* () {
       return modelsIn(offers, models, atLimit, imageModels);
     }
     const more = yield* about(project, offers);
+    const there = seesSetup ? yield* givenTo(equipped) : [];
     const makers = imageModelsFor(settings, yield* images.models, (more.own ?? more.usual.thread)?.model);
     return choicesIn(offers, {
       ...more,
+      ...(there.length === 0
+        ? {}
+        : {
+            agents: there.map(({ name, description: purpose }) =>
+              purpose === undefined ? { agent: name } : { agent: name, purpose },
+            ),
+          }),
       ...(makers === undefined
         ? {}
         : { usual: { ...more.usual, image: makers.usual.id }, imageModels: makers.models.map(imageMaker) }),
@@ -163,6 +179,25 @@ export const makeStarting = Effect.fn("makeStarting")(function* () {
   });
 
   return {
+    /** As whom something works that is started in a project, with what holds there then, and the rest of what was asked. */
+    as: Effect.fnUntraced(function* ({ agent: said, ...asked }: AskedAs, equipped: Equipped) {
+      if (said === undefined) {
+        return { agent: undefined, settings: equipped.settings, asked };
+      }
+      const agent = yield* agentNamed(said, yield* givenTo(equipped), yield* engines.list);
+      const model = agent.settings.model;
+      if (
+        typeof model === "object" &&
+        asked.model === undefined &&
+        asked.profile === undefined &&
+        (asked.effort !== undefined || asked.harness !== undefined)
+      ) {
+        return yield* Tool.failed(
+          `${agent.name} works by a profile, which has a harness and an effort of its own. Leave these out, or give a \`model\` too.`,
+        );
+      }
+      return { agent, settings: startingAs(equipped.layers, agent), asked };
+    }),
     /** What a tool answers. A script gets the value, to choose by it. */
     options: <E>(asked: Parameters<typeof look>[0], who: Asking<E>) =>
       Effect.map(look(asked, who), (value) => ({ value, text: optionsText(value) })),

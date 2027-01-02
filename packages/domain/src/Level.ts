@@ -104,6 +104,8 @@ export interface Held extends Level {
   readonly asks?: ReadonlyArray<string>;
   /** Set for the level of another thread whose agent has a hand in it: which one, as far as that is known. */
   readonly ofThread?: ThreadId | null;
+  /** Set for that of an agent which the person has chosen, or which one of these has given the work to. */
+  readonly ofAgent?: string;
 }
 
 export const sayingOf = ({ name, lines, asks = [] }: Pick<Held, "name" | "lines" | "asks">): Saying => ({
@@ -129,14 +131,19 @@ const isToLook = (level: Level): boolean =>
  * Whether one goes nowhere further than the other. One that is there to look goes further than none. What only the first
  * allows may be asked by some policy on the second, so that is further.
  */
-export const isWithin = (one: Level, other: Level): boolean => {
+export const isWithin = (one: Level, other: Level): boolean => isToLook(one) || isWithinByWords(one, other);
+
+const isWithinByWords = (one: Level, other: Level): boolean => {
   const word = (level: Level, thing: Thing) => wordOf([thing], [[basicsOn(level)], [sayingOf(level)]])?.word ?? "ask";
   return (
-    isToLook(one) ||
-    ([...other.lines, ...BASICS.lines].every(({ thing }) => isAsStrict(word(one, thing), word(other, thing))) &&
-      one.lines.every((line) => line.word !== "allow" || ownWord(other, line.thing) === "allow"))
+    [...other.lines, ...BASICS.lines].every(({ thing }) => isAsStrict(word(one, thing), word(other, thing))) &&
+    one.lines.every((line) => line.word !== "allow" || ownWord(other, line.thing) === "allow")
   );
 };
+
+/** One of them whose words are as strict as those of all others, or else the least there is. */
+export const strictestLevel = (levels: ReadonlyArray<Level>): Level =>
+  levels.find((one) => levels.every((other) => one.id === other.id || isWithinByWords(one, other))) ?? builtIn("read");
 
 /** The level as it was shown, not instructions for replacing it. */
 export const LevelChoice = Schema.Struct({

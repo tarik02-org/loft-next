@@ -61,7 +61,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const { word, model, asker, ask } = yield* place((id) => ({ model: id("small"), effort: "high", speed: "fast" }));
       yield* projectSays(asker.projectId, ofOwn("projects", "allow"));
 
-      const asked = { model: `${word} large`, agent: "second", effort: "low", level: "Read only" };
+      const asked = { model: `${word} large`, harness: "second", effort: "low", level: "Read only" };
       const has = { model: model("large"), engine: SECOND, effort: "low", level: "read" };
       expect((yield* ask("start_thread", { title: "t", task: "hello", wait: false, ...asked })).isError).toBe(false);
       const started = yield* newest(asker.id);
@@ -144,7 +144,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
         return models.find(({ model }) => model.includes("${word}-large"));`;
       const { text } = yield* ask("codemode", { code });
       expect(text).toContain(model("large"));
-      expect(text).toContain('"agents"');
+      expect(text).toContain('"harnesses"');
     }),
   );
 

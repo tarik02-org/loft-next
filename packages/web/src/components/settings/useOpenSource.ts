@@ -15,7 +15,9 @@ export function useOpenSource(page: SettingsPageName = "general") {
   const openProject = useOpenProjectSettings();
   const openSettings = useOpenSettings();
   return ({ kind, id }: Source, row?: string) => {
-    if (kind === "preset" && id !== null) {
+    if (kind === "agent" && id !== null) {
+      openSettings("agents", id, EVERYWHERE);
+    } else if (kind === "preset" && id !== null) {
       openSettings(page, row, presetPlace(id));
     } else if (kind === "project" && id !== null) {
       unheard(openProject(ProjectId.make(id), sectionInProject(page, row), row));

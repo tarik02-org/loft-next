@@ -80,7 +80,7 @@ export const makeModelChoice = Effect.fn("makeModelChoice")(function* () {
       detail: isForOutside
         ? `${choice.model} may not be used like this there.`
         : profile === undefined
-          ? `“${rule}” is a rule of ${where}. Choose another model or agent.`
+          ? `“${rule}” is a rule of ${where}. Choose another model or harness.`
           : `The profile “${profile}” may not be used: “${rule}” is a rule of ${where}. Choose another profile or model.`,
     });
   });
@@ -126,11 +126,15 @@ export const makeModelChoice = Effect.fn("makeModelChoice")(function* () {
     { model, engine, effort }: AskedWork = {},
     starting = false,
   ) {
+    const plain = { starting, settings, engine, preferred: parent.engine };
+    const ofAgent = settings.model?.source.kind === "agent" ? settings.model.value : undefined;
+    const own =
+      model !== undefined || ofAgent === undefined
+        ? undefined
+        : yield* usableChoice(ofAgent, { ...plain, ...defaultChoice(settings, ofAgent, effort && { effort }) });
     const asked = model ?? settings.subagentModel?.value;
     // What the settings say may be gone or turned off since.
-    return asked === undefined
-      ? undefined
-      : yield* usableChoice(asked, { starting, settings, engine, preferred: parent.engine, effort: effort ?? null });
+    return own ?? (asked === undefined ? undefined : yield* usableChoice(asked, { ...plain, effort: effort ?? null }));
   });
 
   return { checkModel, checkThread, usableChoice, usableDefault, choiceBy, choiceForChild };

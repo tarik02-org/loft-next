@@ -183,7 +183,7 @@ const begun = Effect.gen(function* () {
           : Effect.fail(new NotFound({ entity: "Profile", id: chosen.profile }));
       },
     }),
-    Layer.mock(Catalog, { defaults: Effect.succeed({ settings: {}, presets: [] }) }),
+    Layer.mock(Catalog, { defaults: Effect.succeed({ settings: {}, presets: [], hasAgents: false }) }),
     Layer.effect(
       PluginRegistry,
       Effect.map(makePluginRegistry(), (registry) => ({

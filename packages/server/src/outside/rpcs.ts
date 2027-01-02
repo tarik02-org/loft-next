@@ -102,6 +102,12 @@ export const outsideRpcs = OutsideRpcs.middleware(Limited).toLayer(
             detail: "An access with limits starts threads in projects that there are. Name one of them.",
           });
         }
+        if (choice.agentId !== undefined) {
+          return yield* new Rejected({
+            reason: { _tag: "Invalid" },
+            detail: "Only the person chooses an agent for a thread.",
+          });
+        }
         return yield* outside.start(yield* Asking, { ...choice, projectId: place.projectId, text });
       }),
       "threads.stop": ({ threadId }) => Effect.flatMap(Asking, (who) => outside.stop(who, threadId)),

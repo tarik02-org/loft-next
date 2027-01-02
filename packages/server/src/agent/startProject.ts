@@ -17,7 +17,7 @@ import { ThreadStore } from "../history/ThreadStore.ts";
 import { Projects } from "../projects/Projects.ts";
 import { scriptOf } from "../scripts/scriptCalls.ts";
 import { makeHandingOver, NEW_PROJECT } from "../starting/newProject.ts";
-import { WORK } from "../starting/whoIsMeant.ts";
+import { WORK_AS } from "../starting/whoIsMeant.ts";
 import { alongOf } from "../threads/Forwards.ts";
 import type { HandedOn } from "../threads/Forwards.ts";
 import { makeReadable } from "../threads/readable.ts";
@@ -157,7 +157,7 @@ export const makeStartProject = Effect.fn("makeStartProject")(function* (options
           description: "Where its commands begin, one for each environment at most. It gets those environments too",
         }),
       ),
-      ...WORK,
+      ...WORK_AS,
       wait: Schema.optionalKey(
         Schema.Boolean.annotate({ description: "With `false` you are not told what comes of it" }),
       ),
@@ -185,8 +185,11 @@ export const makeStartProject = Effect.fn("makeStartProject")(function* (options
         // It may have been cut off before it was woken.
         return yield* startedAs(begun);
       }
-      const { settings } = yield* Effect.orDie(projects.equipped(projectId));
-      const { work, inWords } = yield* options.forThread(asked, settings, callId);
+      const { work, inWords } = yield* options.forThread(
+        asked,
+        yield* Effect.orDie(projects.equipped(projectId)),
+        callId,
+      );
       if ((yield* readable.project(projectId, { threadId, callId }, "act")) === undefined) {
         return yield* Tool.failed("Whoever wrote here from outside does not reach this project any more.");
       }

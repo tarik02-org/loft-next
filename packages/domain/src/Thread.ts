@@ -1,3 +1,5 @@
+import { AgentOfThread } from "./Agent.ts";
+import { AgentId } from "./AgentId.ts";
 import { EquipmentWord } from "./Equipment.ts";
 import { CallId } from "./CallId.ts";
 import * as Option from "effect/Option";
@@ -120,6 +122,8 @@ export const Thread = Schema.Struct({
   cache: Schema.optionalKey(Lifetime),
   /** What it got its model from, if that was a profile. One without an ID was deleted since, and the thread goes on with what it had. */
   profile: Schema.optionalKey(Schema.Struct({ id: Schema.NullOr(ProfileId), name: Schema.String })),
+  /** Who does its work, where the person or the agent that began it has chosen one. */
+  agent: Schema.optionalKey(AgentOfThread),
   insteadOf: Schema.optionalKey(InsteadOf),
   pendingFailover: Schema.optionalKey(PendingFailover),
   /** Of its turn, where a limit of its provider or of subagents counts. */
@@ -300,6 +304,7 @@ export const StartThread = Schema.Struct({
   cache: Schema.optionalKey(Schema.NullOr(Lifetime)),
   /** Without it, the one that settings say. */
   level: Schema.optionalKey(LevelId),
+  agentId: Schema.optionalKey(AgentId),
   message: SendMessage,
 });
 export type StartThread = typeof StartThread.Type;
@@ -323,6 +328,8 @@ export const UpdateThread = Schema.Struct({
   handover: Schema.optionalKey(Schema.NullOr(HandoverChoice)),
   /** `null` for what settings say. */
   level: Schema.optionalKey(Schema.NullOr(LevelId)),
+  /** With the model of that agent, if it has one and no other is said. `null` for none. */
+  agentId: Schema.optionalKey(Schema.NullOr(AgentId)),
   unread: Schema.optionalKey(Schema.Boolean),
   /** Whether a person is done with it. With `false` it also does not settle by itself until they write there. */
   settled: Schema.optionalKey(Schema.Boolean),

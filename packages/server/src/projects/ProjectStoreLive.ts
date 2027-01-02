@@ -354,6 +354,10 @@ export const makeProjectStore = Effect.fn("makeProjectStore")(function* () {
       UPDATE projects SET parent_id = NULL WHERE deleted_at IS NOT NULL
         AND parent_id = ANY(${uuids(ids)}::uuid[]) AND NOT id = ANY(${uuids(ids)}::uuid[])
     `;
+    // One of its threads may have been moved elsewhere, and goes on with the agent.
+    yield* sql`
+        UPDATE agents SET removed_at = coalesce(removed_at, ${yield* now}) WHERE project_id = ANY(${uuids(ids)}::uuid[])
+      `;
     return (yield* sql`DELETE FROM projects WHERE id = ANY(${uuids(ids)}::uuid[]) RETURNING id`).length > 0;
   });
 

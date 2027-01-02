@@ -102,7 +102,7 @@ const backup = <K extends Exclude<keyof Failover, "profiles">>(
   inWords: (value: Required<Failover>[K]) => string,
   proposable?: Proposable,
 ): KnownSetting => ({
-  page: "agents",
+  page: "harnesses",
   part: BACKUPS[key],
   value: ({ failover, failoverFrom }) => ({ words: inWords(failover[key]), source: failoverFrom[key]?.source }),
   ...(proposable === undefined ? {} : { proposable }),

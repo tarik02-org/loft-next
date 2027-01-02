@@ -1,4 +1,5 @@
 // @module-tag database
+import { AgentId } from "@loft/domain/AgentId";
 import { TokenId } from "@loft/domain/Auth";
 import { AttachmentId } from "@loft/domain/Attachment";
 import { MayAskId, Tag } from "@loft/domain/MayAsk";
@@ -529,6 +530,14 @@ it.live("sends text and nothing beside it, and starts threads only in projects t
       ),
     ]);
     expect(refused).toMatchObject([{ reason: { _tag: "Invalid" } }, { reason: { _tag: "Invalid" } }]);
+    const asAgent = rpcs["threads.start"]({
+      place: { projectId: harbour.id },
+      model: ModelId.make("demo/echo"),
+      effort: null,
+      agentId: AgentId.make(crypto.randomUUID()),
+      message: message("begin"),
+    });
+    expect(yield* Effect.flip(asAgent)).toMatchObject({ detail: "Only the person chooses an agent for a thread." });
     const { bearer } = yield* within(harbour.id);
     const send = (more: object) =>
       ask(bearer, "threads.send", { threadId: mine.id, message: { ...message("use it"), ...more } });

@@ -1,6 +1,7 @@
 import { ask as askStore } from "@loft/database/Store";
 import type { PluginId } from "@loft/domain/Plugin";
 import type { ProjectId } from "@loft/domain/Project";
+import type { ThreadId } from "@loft/domain/Thread";
 import { makeAdded } from "@loft/plugin/Opening";
 import { underOwnName } from "@loft/plugin/host/ownName";
 import type { Underway } from "@loft/plugin/host/underway";
@@ -50,7 +51,7 @@ export const makeOpenings = Effect.fn("makeOpenings")(function* ({
   readonly underway: Underway;
   readonly hooks: HooksHere;
   /** Which plugins are used in a project. */
-  readonly usedIn: (id: ProjectId) => Effect.Effect<ReadonlySet<PluginId>>;
+  readonly usedIn: (id: ProjectId, threadId?: ThreadId) => Effect.Effect<ReadonlySet<PluginId>>;
   /** Of one that did not come with Loft. */
   readonly versionOf: (id: PluginId) => string | undefined;
 }) {

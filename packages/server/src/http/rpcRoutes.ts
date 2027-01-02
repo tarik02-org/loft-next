@@ -17,6 +17,7 @@ import { handoverRpcs } from "../engines/rpcs.ts";
 import { secretRpcs } from "../keychain/rpcs.ts";
 import { machineRpcs } from "../machines/rpcs.ts";
 import { mcpRpcs } from "../mcp/rpcs.ts";
+import { agentRpcs } from "../agents/rpcs.ts";
 import { Limited, LimitedLive } from "../outside/Limited.ts";
 import { OutsideRpcs } from "../outside/openRequests.ts";
 import { notificationRpcs } from "../notifications/rpcs.ts";
@@ -50,6 +51,7 @@ import { licenseRpcs } from "./licenses.ts";
 /** What answers the app, and scripts with a token without limits. */
 const Everything = Layer.mergeAll(
   SignedInLive,
+  agentRpcs,
   changeRpcs,
   computerRpcs,
   connectionRpcs,

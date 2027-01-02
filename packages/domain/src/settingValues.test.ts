@@ -27,10 +27,10 @@ it("lets agents propose these changes, and nothing beside them", () => {
     "notifications/part:failed": [false, { notifications: { failed: false } }],
     "notifications/part:done": [false, { notifications: { done: false } }],
     "notifications/part:names": [false, { notifications: { names: false } }],
-    "agents/part:waitMinutes": [9, { failover: { waitMinutes: 9 } }],
-    "agents/part:switchAfterWait": [false, { failover: { switchAfterWait: false } }],
-    "agents/part:maxFailoversPerTurn": [7, { failover: { maxFailoversPerTurn: 7 } }],
-    "agents/part:delaySeconds": [7, { failover: { delaySeconds: 7 } }],
+    "harnesses/part:waitMinutes": [9, { failover: { waitMinutes: 9 } }],
+    "harnesses/part:switchAfterWait": [false, { failover: { switchAfterWait: false } }],
+    "harnesses/part:maxFailoversPerTurn": [7, { failover: { maxFailoversPerTurn: 7 } }],
+    "harnesses/part:delaySeconds": [7, { failover: { delaySeconds: 7 } }],
   };
   const proposable = KNOWN_SETTINGS.flatMap(({ page, part, proposable: known }) =>
     known === undefined ? [] : [[`${page}/${part.id}`, known.change] as const],

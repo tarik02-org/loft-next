@@ -30,6 +30,8 @@ export class Catalog extends Context.Service<
     readonly defaults: Effect.Effect<{
       readonly settings: Settings.GlobalSettings;
       readonly presets: ReadonlyArray<Preset.Preset>;
+      /** Whether anybody ever made an agent, so that it is worth asking for them. */
+      readonly hasAgents: boolean;
     }>;
     /** Only what the change speaks of. */
     readonly changeSettings: (change: GlobalSettingsChange) => Effect.Effect<void>;

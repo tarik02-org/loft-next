@@ -14,7 +14,7 @@ A row is a project that is stored, and not a group drawn around threads, because
 
 ## What is passed down
 
-Places are asked from wide to narrow: everywhere, the zone, each parent, the project, the thread.
+Places are asked from wide to narrow: everywhere, the zone, each parent, the project, [the agent](access.md#agents) if the thread has one, the thread.
 
 | What                              | How places combine                                         |
 | --------------------------------- | ---------------------------------------------------------- |
@@ -41,6 +41,18 @@ On the web, `place=preset:<id>` selects the preset on the same settings pages as
 `GlobalSettings` stores the defaults and two settings of the server itself, `files` and `updates`. `layersOf` leaves those two out. `PlaceSettings` and `SettingsChange` refuse them in writes to zones, projects and presets. Old rows are read with `Settings`, which drops them.
 
 **A new setting** is a field of `Settings` and its rule in `resolve`. The compiler then asks for the rest, except for the field in `SettingsFields.tsx` and the place that uses it.
+
+## Agents and presets
+
+Both are settings under a name, and both are layers of the same cascade. A **preset** belongs to places: one place can have several, they have an order, and a thread is told nothing of them. An **agent** belongs to a thread: it has one at most, which the person chooses by name or another agent gives work to. It can't say more than what makes up an agent (`AgentSettings`), and its level is a limit and no default.
+
+`agents` has no column for each setting: `settings` is JSON, as for places. So a server drops keys that it doesn't know when it writes an agent back. `AgentStore.configure` keeps those that were there.
+
+Its page edits it as settings of a place are edited, one field at a time (`AgentPlace` in `settings/place.tsx`). But it has no one place above it, so there are no layers, and what it leaves alone has no value to show: that would be wrong in the next project. Only an agent of one project has the layers of that. Its own level goes past them, as that is a limit and takes nobody's place.
+
+The model of an agent is chosen as it is: as the person picks the agent, or work is given to it, and is kept in the thread like any other choice. What the call names goes before it, and the model for subagents comes after it. Instructions, equipment, plugins and level are read each time. Its instructions come after those of all places, where they don't change the beginning of a request while the thread goes on.
+
+A thread that is moved keeps its agent, also where it couldn't be chosen: it narrows there as it did before. A copied or exported thread has it as a fork does.
 
 ## Zones
 

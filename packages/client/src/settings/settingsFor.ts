@@ -1,7 +1,7 @@
 import type { Preset } from "@loft/domain/Preset";
 import type * as Project from "@loft/domain/Project";
 import { byId, lineTo } from "@loft/domain/projectTree";
-import { layersOf, resolve } from "@loft/domain/Settings";
+import { layersOf, resolve, startingAs } from "@loft/domain/Settings";
 import type * as Settings from "@loft/domain/Settings";
 import type { Zone } from "@loft/domain/Zone";
 
@@ -19,10 +19,13 @@ export function settingsFor(
   { id, parentId, zoneId }: Pick<Project.Project, "parentId"> & Partial<Pick<Project.Project, "id" | "zoneId">>,
   /** What a thread there says itself. */
   narrower: ReadonlyArray<Settings.Layer> = [],
+  /** That the person chooses for a thread there. */
+  agent?: Settings.WorkingAgent,
 ): Settings.Resolved {
   const line = lineTo(byId(projects), id ?? parentId);
   const zone = zones.find((one) => one.id === (line.at(-1)?.zoneId ?? zoneId));
-  return resolve([...layersOf(settings, zone, line, presets), ...narrower]);
+  const layers = layersOf(settings, zone, line, presets);
+  return agent === undefined ? resolve([...layers, ...narrower]) : startingAs(layers, agent, true);
 }
 
 /** A place that is being changed: who it is, whoever shows it knows. */

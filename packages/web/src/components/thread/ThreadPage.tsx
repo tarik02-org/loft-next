@@ -1,7 +1,7 @@
 import { useStart } from "@loft/plugin/client/start";
 import { withWords, wordsOf } from "@loft/client/equipment/ofThread";
 import { useBringAround } from "@loft/client/queries/broughtThreads";
-import { useEnvironments, useOfThreads, useProjects, useThreadFamily } from "@loft/client/queries/lists";
+import { useAgents, useEnvironments, useOfThreads, useProjects, useThreadFamily } from "@loft/client/queries/lists";
 import { useChosen } from "#/appearance/appearance.ts";
 import { NotReadYet } from "#/components/frame/Away.tsx";
 import type { EquipmentWord } from "@loft/domain/Equipment";
@@ -163,7 +163,12 @@ function Page({ thread, project, words }: PageProps) {
   useBringAround(thread.id);
 
   const { parent, startedBy, forkedFrom, subagents } = useThreadFamily(thread);
-  const settings = useSettingsFor(project);
+  const agents = useAgents();
+  const settings = useSettingsFor(
+    project,
+    undefined,
+    agents.find(({ id }) => id === thread.agent?.id),
+  );
   const viewing = useViewing({
     project,
     resolved: settings.view,

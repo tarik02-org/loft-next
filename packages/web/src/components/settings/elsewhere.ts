@@ -1,4 +1,5 @@
 import { allServices } from "#/components/connections/services.ts";
+import { agentsPage } from "#/components/agents/AgentsPage.tsx";
 import { sandboxesPage } from "#/components/environments/Sandboxes.tsx";
 import { byItselfPage, projectsPage } from "#/components/projects/ProjectsPage.tsx";
 import { alone, connectionPages, environments, pageOf, pagesOfPlugins } from "#/components/settings/pages.ts";
@@ -11,6 +12,7 @@ export const elsewhere = (contributed: ReadonlyArray<Contributed>): ReadonlyArra
   byItselfPage(contributed),
   environments(contributed),
   pageOf(alone(sandboxesPage)),
+  pageOf(alone(agentsPage)),
   ...connectionPages(allServices(contributed)),
   ...pagesOfPlugins(contributed),
 ];

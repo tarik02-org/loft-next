@@ -1,3 +1,4 @@
+import type { AgentId } from "@loft/domain/AgentId";
 import { partsOf } from "@loft/domain/Model";
 import type * as Thread from "@loft/domain/Thread";
 import type { ZoneId } from "@loft/domain/Zone";
@@ -7,6 +8,8 @@ import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import { useState } from "react";
 
+import { useOfferedAgents } from "#/choosing/agentNow.ts";
+import type { AgentChoice } from "#/choosing/agentNow.ts";
 import type { StartPlace } from "#/choosing/environmentChoice.ts";
 import type { LevelChoice } from "#/choosing/levelNow.ts";
 import { useModelChoice } from "#/choosing/useModelChoice.ts";
@@ -21,7 +24,7 @@ import { changeMessage } from "#/message/messageDraft.ts";
 import type { Sent } from "#/message/sent.ts";
 import { useCredentials } from "#/queries/lists.ts";
 import { useStartThread } from "#/queries/threads.ts";
-import { knownNow, useEquipmentLists } from "#/queries/together.ts";
+import { knownNow, useEquipmentLists, useSettingsFor } from "#/queries/together.ts";
 
 interface NewThreadOptions {
   /** Of the draft. */
@@ -57,16 +60,34 @@ export function useNewThread({ id, place, at, name, gone, onEquip }: NewThreadOp
   const drafts = useDraftStore();
   const isStarting = useIsStarting(id);
   const [kept, keep] = useDraft(startOf(MESSAGE), StartDraft);
-  const { offered, choice, settings } = useModelChoice(at, zoneId, kept?.choice ?? undefined);
+  const { id: projectId, parentId } = at;
+  const agents = useOfferedAgents(
+    zoneId,
+    useSettingsFor({ ...(projectId === undefined ? {} : { id: projectId }), parentId, zoneId }),
+  );
+  const agent = agents.find((one) => one.id === kept?.agentId);
+  const { offered, choice, settings } = useModelChoice(at, zoneId, kept?.choice ?? undefined, undefined, agent);
   const level = kept?.level;
   const before = kept?.choice?.model;
   const isModelGone = before !== undefined && !Equal.equals(before, choice?.model);
   const levels: LevelChoice = {
     own: level,
     above: settings.level,
+    ofAgents: settings.agentLevels,
     onChange: (next) => {
       const { level: _before, ...rest } = kept ?? { choice: null, equipment: null };
       keep(next === null ? rest : { ...rest, level: next });
+    },
+  };
+  const chosenAgent: AgentChoice = {
+    offered: agents,
+    chosen: agent,
+    onChange: (next: AgentId | null) => {
+      const { agentId: _before, ...rest } = kept ?? { choice: null, equipment: null };
+      const hasModel = agents.some((one) => one.id === next && one.settings.model !== undefined);
+      // It begins with the model of the agent, which can be changed like any other.
+      const then = hasModel ? { ...rest, choice: null } : rest;
+      keep(next === null ? then : { ...then, agentId: next });
     },
   };
   const equipped: StartPlace = {
@@ -83,6 +104,7 @@ export function useNewThread({ id, place, at, name, gone, onEquip }: NewThreadOp
       keep({ equipment: null, ...kept, choice: next });
     },
     levels,
+    agent: chosenAgent,
     equipped,
     /** Has what the message has of another zone wait in the stash, as the new project will not be in that. */
     equip: (next: StartPlace) => {
@@ -107,7 +129,11 @@ export function useNewThread({ id, place, at, name, gone, onEquip }: NewThreadOp
               setApart(undefined);
             },
           },
-    missed: [...gone, ...(isModelGone ? [typeof before === "string" ? partsOf(before).name : "profile"] : [])],
+    missed: [
+      ...gone,
+      ...(kept?.agentId !== undefined && agent === undefined ? ["agent"] : []),
+      ...(isModelGone ? [typeof before === "string" ? partsOf(before).name : "profile"] : []),
+    ],
     isStarting,
     /** Why it was not started. */
     trouble: { error: start.error, reset: start.reset },
@@ -116,7 +142,13 @@ export function useNewThread({ id, place, at, name, gone, onEquip }: NewThreadOp
         ? Effect.void
         : startFromDraft(drafts, id, {
             left,
-            wanted: { place, ...choice, ...(level === undefined ? {} : { level }), message },
+            wanted: {
+              place,
+              ...choice,
+              ...(level === undefined ? {} : { level }),
+              ...(agent === undefined ? {} : { agentId: agent.id }),
+              message,
+            },
             start: start.run,
             onLeave,
             handOver,

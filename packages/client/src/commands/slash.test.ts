@@ -45,7 +45,7 @@ it("finds one by the word that it had before, and calls it by that", () => {
 it("lists those of the app as one is likely to want them, before those of plugins", () => {
   const all = [command("tides/when", { word: "when" }), ...APP_COMMANDS];
   const listed = slashFor(all, "").map(({ slash }) => slash.word);
-  expect(listed).toEqual(["model", "level", "compact", "fork", "add", "context", "handoff", "when"]);
+  expect(listed).toEqual(["model", "agent", "level", "compact", "fork", "add", "context", "handoff", "when"]);
 });
 
 const find = (name: string) =>

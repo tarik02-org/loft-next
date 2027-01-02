@@ -74,7 +74,7 @@ const [draft, setDraft] = useDraft(`comment ${id}`, Schema.String); // until it 
 
 ## Settings
 
-A setting says how Loft behaves. What one works with or looks at, such as projects, environments, memory and usage, has a page of the app instead. What is set once stays here, so the keychain, zones and permissions do.
+A setting says how Loft behaves. What one works with or looks at, such as projects, environments, agents, memory and usage, has a page of the app instead. What is set once stays here, so the keychain, zones and permissions do.
 
 **Project settings** use the same `SettingsWindow`, with the pages of `ProjectModal.tsx`. `projectSettings` names the project over the current page; `projectPage` and `row` choose what to show. An empty project opens at **Work** over its own tabs.
 

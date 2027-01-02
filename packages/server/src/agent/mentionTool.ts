@@ -179,7 +179,7 @@ export const makeMentionTool = Effect.fn("makeMentionTool")(function* (
         const found = (yield* equipment.of(projectId, threadId)).find(({ instance }) => instance.ref === id);
         // The person's own words brought it in. What they sent away since is as if it were not there.
         return found?.standing === "here" &&
-          (found.plugin === undefined || (yield* plugins.isUsedIn(found.plugin, projectId)))
+          (found.plugin === undefined || (yield* plugins.isUsedIn(found.plugin, projectId, threadId)))
           ? `# ${id}\n\n${found.instance.kindName}. It is here. \`equip\` it again to read how it is used.`
           : yield* gone;
       }

@@ -1,14 +1,14 @@
-import type { EntityScope } from "@loft/domain/EntityScope";
-import type { ProjectId } from "@loft/domain/Project";
-import type { ZoneId } from "@loft/domain/Zone";
-import { ALL_ZONES, areBothSomewhere, onlyIn } from "@loft/domain/Zones";
+import type { EntityScope } from "./EntityScope.ts";
+import type { ProjectId } from "./ProjectId.ts";
+import type { ZoneId } from "./ZoneId.ts";
+import { ALL_ZONES, areBothSomewhere, onlyIn } from "./Zones.ts";
 
 interface ProjectPlace {
   readonly zoneId: ZoneId;
   readonly line: ReadonlyArray<ProjectId>;
 }
 
-/** A name must mean just one profile wherever it can be chosen. */
+/** A name must mean just one thing wherever it can be chosen. */
 export function overlap(one: EntityScope, other: EntityScope, projects: ReadonlyMap<ProjectId, ProjectPlace>): boolean {
   if (one.projectId !== undefined && other.projectId !== undefined) {
     return (

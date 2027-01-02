@@ -1,4 +1,4 @@
-import { isWithin, levelNamed } from "@loft/domain/Level";
+import { isWithin, levelNamed, strictestLevel } from "@loft/domain/Level";
 import { visibleLevels } from "@loft/domain/LevelList";
 import { USUAL_LEVEL } from "@loft/domain/LevelId";
 import type { LevelId } from "@loft/domain/LevelId";
@@ -22,6 +22,7 @@ const AS: Readonly<Record<Settings.Source["kind"], string>> = {
   policy: "From the policy",
   preset: "From the preset",
   project: "From the project",
+  agent: "From the agent",
   thread: "From the thread",
 };
 
@@ -37,6 +38,8 @@ export interface LevelChoice {
   readonly own: LevelId | undefined;
   /** What the places above it say. */
   readonly above: Settings.Said<LevelId> | undefined;
+  /** What the agents say that work there: it goes no further than any of these. */
+  readonly ofAgents?: ReadonlyArray<Settings.Said<LevelId>> | undefined;
   readonly turn?: GoingTurn | undefined;
   /** `null` for what the places above say. */
   readonly onChange: (level: LevelId | null) => void;
@@ -67,12 +70,22 @@ const othersOf = (
   onLift,
 });
 
+const NOBODY: ReadonlyArray<Settings.Said<LevelId>> = [];
+
 /** What counts now. */
-export function useLevelNow({ own, above, turn }: Pick<LevelChoice, "own" | "above" | "turn">) {
+export function useLevelNow({
+  own,
+  above,
+  ofAgents = NOBODY,
+  turn,
+}: Pick<LevelChoice, "own" | "above" | "ofAgents" | "turn">) {
   const made = useLevels();
-  const visible = visibleLevels(made, useSettings());
+  const limits = ofAgents.map(({ value }) => levelNamed(made, value));
+  const visible = visibleLevels(made, useSettings()).filter((one) => limits.every((limit) => isWithin(one, limit)));
   const inherited = levelNamed(made, above?.value ?? USUAL_LEVEL);
-  const chosen = above?.source.enforced || own === undefined ? inherited : levelNamed(made, own);
+  const wanted = above?.source.enforced || own === undefined ? inherited : levelNamed(made, own);
+  const isHeld = !limits.every((limit) => isWithin(wanted, limit));
+  const chosen = isHeld ? strictestLevel([wanted, ...limits]) : wanted;
   const { askedBy = [], levels = [], heldBy = [] } = turn ?? {};
   // One that goes as far as this thread anyway limits nothing.
   const holding = heldBy.filter(({ level }) => !isWithin(chosen, levelNamed(made, level)));
@@ -102,9 +115,13 @@ export function useLevelNow({ own, above, turn }: Pick<LevelChoice, "own" | "abo
     chosen,
     /** Of the choice to say nothing in the thread itself. */
     asAbove: `${above === undefined ? "Default" : AS[above.source.kind]}: ${inherited.name}`,
+    /** Who keeps it from going further. */
+    heldBy: ofAgents
+      .map(({ source, value }) => `${source.name} goes no further than ${levelNamed(made, value).name}`)
+      .join(" · "),
     /** Where it is from, if the thread says nothing itself. */
     from:
-      (own === undefined || above?.source.enforced) && above !== undefined
+      !isHeld && (own === undefined || above?.source.enforced) && above !== undefined
         ? `${inherited.name} is from ${Settings.sourceName(above.source)}`
         : undefined,
     /** The level of the turn. */

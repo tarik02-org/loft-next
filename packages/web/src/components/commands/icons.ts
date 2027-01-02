@@ -8,6 +8,7 @@ import {
   Minimize2Icon,
   ShieldCheckIcon,
   SquareSlashIcon,
+  UserRoundIcon,
 } from "lucide-react";
 import type { ComponentType } from "react";
 
@@ -15,6 +16,7 @@ type Mark = ComponentType<{ readonly className?: string }>;
 
 const ICONS: Readonly<Partial<Record<CommandId, Mark>>> = {
   "model.choose": BotIcon,
+  "agent.choose": UserRoundIcon,
   "level.choose": ShieldCheckIcon,
   "thread.compact": Minimize2Icon,
   "thread.fork": GitForkIcon,

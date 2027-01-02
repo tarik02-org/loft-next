@@ -63,28 +63,31 @@ const encodeMark = Schema.encodeEffect(Schema.fromJsonString(Mark));
 export const jsonOfMark = (mark: Mark | null): Effect.Effect<string | null> =>
   mark === null ? Effect.succeed(null) : Effect.orDie(encodeMark(mark));
 
+const orNone = (mark: Mark): Mark | null => (mark.length === 0 ? null : mark);
+
 /** A place of a thread, as it is in a mark. */
 export const placeParty = (threadId: ThreadId, { plugin, key, name }: MessagePlace): Party => ({
   id: TokenId.make(`place:${threadId}:${plugin}:${key}`),
   name,
   place: { threadId, plugin, key, name },
 });
-/** The level that goes along with what the agent of a thread begins, where it is not the same there. */
-export const levelParty = (
-  from: LevelId,
+/** The levels that go along with what the agent of a thread begins, where it is not the same there. */
+export const levelParties = (
+  from: ReadonlyArray<LevelId>,
   there: LevelId,
   { threadId, at }: { readonly threadId: ThreadId; readonly at: number },
 ): Mark | null =>
-  from === there || from === "full"
-    ? null
-    : [{ id: TokenId.make(`level:${from}:${threadId}`), name: from, level: from, threadId, at }];
+  orNone(
+    Arr.dedupe(from)
+      .filter((level) => level !== there && level !== "full")
+      .map((level) => ({ id: TokenId.make(`level:${level}:${threadId}`), name: level, level, threadId, at })),
+  );
 /** What others have reported has this. */
 export const REPORTED: Mark = [{ id: TokenId.make("report"), name: "Report", isReport: true }];
 /** Whether it is of somebody else than the person and their agents. */
 const isOther = ({ place, level }: Party): boolean => place === undefined && level === undefined;
 /** Whether the word of others stands behind it, though their limit was taken off, or a report of theirs. */
 export const isOfOthers = (mark: Mark | null): boolean => mark?.some(isOther) === true;
-const orNone = (mark: Mark): Mark | null => (mark.length === 0 ? null : mark);
 /** All that limits it. */
 export const withoutPlaces = (mark: Mark | null): Mark | null =>
   mark === null || mark.every(({ place }) => place === undefined)

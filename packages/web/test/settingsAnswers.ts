@@ -121,6 +121,15 @@ export const known = [
       options: {},
     },
   ]),
+  answered("agents.list", KEYS.agents, [
+    {
+      id: "agent",
+      name: "Reviewer",
+      description: "Reads changes and says what is wrong",
+      uses: ["thread", "subagent"],
+      settings: { instructions: "Read all of it first.", level: "read", equipment: { "mcp/tracker": "off" } },
+    },
+  ]),
   answered("settings.get", KEYS.settings, {
     instructions: "Mira writes in Ukrainian. Never deploy on Fridays.",
     engines: { Claude: { engine: "claude" } },

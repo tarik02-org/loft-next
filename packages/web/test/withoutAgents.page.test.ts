@@ -21,7 +21,7 @@ it("shows a conversation, and lets one write, before anybody knows what agents a
   expect(app.count(MODEL.name)).toBeGreaterThan(0);
   expect(app.count(`on ${MODEL.engine}`)).toBe(0);
   // Nor is any said to be turned off.
-  window.history.pushState(null, "", "/?settings=agents");
+  window.history.pushState(null, "", "/?settings=harnesses");
   await app.sees("Which harness runs which models, and how.");
   await app.sees("What can't be used with certain models.");
   expect(document.body.textContent).not.toContain("is turned off");

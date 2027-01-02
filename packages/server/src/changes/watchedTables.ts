@@ -54,6 +54,7 @@ const WATCHED: Record<Topic, Readonly<Record<string, ReadonlyArray<string>>>> = 
   // Who is in an environment by SSH, in the memory of the process.
   visits: {},
   profiles: { profiles: [], profile_zones: [] },
+  agents: { agents: [], agent_zones: [] },
   // Each change to a theme counts up the revision there.
   themes: { appearance: [] },
   // Whether a sign-in is still good is in what is sealed.

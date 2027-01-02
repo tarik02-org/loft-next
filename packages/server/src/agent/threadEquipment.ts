@@ -46,7 +46,7 @@ const LONGEST_LIST = 8000;
 const MOST_IN_FILES = 20;
 
 /** What agents need leave for to take it. That of environments is older than the others. */
-const actionOf = ({ ref, title }: Pick<Instance, "ref" | "title">): Pick<Action, "kind" | "target" | "called"> =>
+export const actionOf = ({ ref, title }: Pick<Instance, "ref" | "title">): Pick<Action, "kind" | "target" | "called"> =>
   kindOf(ref) === ENV
     ? { kind: "environment.attach", target: nameOf(ref) }
     : {
@@ -70,7 +70,7 @@ const fileLine = ({ name, file, text, state }: FoundMcpServer) =>
   `- \`${refOf(MCP, name)}\` (always asks): MCP server, ${state === "changed" ? "changed in" : "named by"} \`${file}\` of the project: ${Excerpt.start(Excerpt.line(text), LONGEST_ABOUT)}`;
 
 /** Whether an agent that does not have it could take it, and whether the person is asked then. */
-const takeable = (placed: PlacedEquipment, sayings: Sayings): Takeable | undefined => {
+export const takeable = (placed: PlacedEquipment, sayings: Sayings): Takeable | undefined => {
   const { instance, standing } = placed;
   const isEnvironment = kindOf(instance.ref) === ENV;
   if (standing === "off" || standing === "away") {
@@ -157,7 +157,7 @@ export const makeThreadEquipment = Effect.fn("makeThreadEquipment")(function* ({
   );
 
   const placed = Effect.gen(function* () {
-    const used = yield* usedIn(projectId);
+    const used = yield* usedIn(projectId, threadId);
     return (yield* Effect.orDie(equipment.of(projectId, threadId))).filter(
       ({ plugin }) => plugin === undefined || used.has(plugin),
     );

@@ -7,7 +7,16 @@ import type { ThreadId } from "@loft/domain/Thread";
 import { cn } from "@loft/ui/utils";
 
 /** What runs a thread that an agent started: its model or profile, the harness and how it works. */
-export function WorksWith({ id, className }: { readonly id: ThreadId; readonly className?: string }) {
+export function WorksWith({
+  id,
+  isNamed = false,
+  className,
+}: {
+  readonly id: ThreadId;
+  /** Whether it also says which agent that is. */
+  readonly isNamed?: boolean;
+  readonly className?: string;
+}) {
   const thread = useOfThreads((threads) => threads.find((one) => one.id === id));
   const models = useModels();
   const engineName = useEngineNames();
@@ -18,6 +27,7 @@ export function WorksWith({ id, className }: { readonly id: ThreadId; readonly c
   const current = modelFor(models, model, engine ?? undefined);
   const speed = speedFor(current, thread.speed);
   const words = [
+    ...(isNamed && thread.agent !== undefined ? [thread.agent.name] : []),
     profile?.name ?? current?.name ?? partsOf(model).name,
     ...(engine === null ? [] : [engineName(engine)]),
     ...(profile !== undefined || effort === null ? [] : [EFFORTS[effort]]),

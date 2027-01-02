@@ -20,6 +20,7 @@ import { ElapsedTime, RowTimestamp } from "@loft/ui/parts";
 import * as Elapsed from "@loft/utils/Elapsed";
 import { Spinner } from "@loft/ui/spinner";
 import { cn } from "@loft/ui/utils";
+import { AgentName } from "#/components/agents/AgentName.tsx";
 import { WorksWith } from "#/components/models/WorksWith.tsx";
 import { TimelineContext } from "#/components/timeline/context.ts";
 import { MARKED, useMark } from "#/components/view/viewHere.ts";
@@ -68,12 +69,14 @@ export function Subagents({ row }: { readonly row: RowOf<"subagents"> }) {
 
 interface SubagentLabelProps {
   readonly title: string;
+  /** Who does it, where that is somebody in particular. */
+  readonly as?: ReactNode;
   /** Its latest answer. */
   readonly text: string | undefined;
   readonly failed: boolean;
 }
 
-function SubagentLabel({ title, text, failed }: SubagentLabelProps) {
+function SubagentLabel({ title, as, text, failed }: SubagentLabelProps) {
   const { body } = citedBelow(text ?? "");
   const line = plainLine(wordsSaid(body));
   return (
@@ -81,6 +84,7 @@ function SubagentLabel({ title, text, failed }: SubagentLabelProps) {
       <span className="min-w-0 truncate font-medium text-foreground" data-find="">
         {title}
       </span>
+      {as}
       {line !== "" && (
         <>
           <span aria-hidden>·</span>
@@ -105,7 +109,14 @@ function SubagentRow({ subagent }: { readonly subagent: Subagent }) {
         openThread(subagent.threadId);
       }}
       icon={<BotIcon className="size-4 text-icon-muted" />}
-      label={<SubagentLabel title={title} text={subagent.text} failed={failed} />}
+      label={
+        <SubagentLabel
+          title={title}
+          as={<AgentName id={subagent.threadId} className="max-w-40 shrink-0 before:me-2 before:content-['·']" />}
+          text={subagent.text}
+          failed={failed}
+        />
+      }
       trailing={
         <span
           data-now={state === "running" ? "" : undefined}

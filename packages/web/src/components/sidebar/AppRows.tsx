@@ -11,7 +11,7 @@ import * as Schema from "effect/Schema";
 import { useState } from "react";
 import type { RefObject } from "react";
 
-import { isThere, useAppRows } from "#/components/frame/appRows.ts";
+import { isPage, isThere, useAppRows } from "#/components/frame/appRows.ts";
 import type { AppRow, RowToCome } from "#/components/frame/appRows.ts";
 import { useRowMenu } from "#/components/frame/rowMenu.ts";
 import { Indicators } from "#/components/frame/PageIndicators.tsx";
@@ -48,7 +48,9 @@ export function AppRows({ within }: AppRowsProps) {
   const here = useRouterState({
     select: ({ location: { pathname, search } }) => {
       const at = search.settings === undefined ? pathname : `/settings/${search.settings}`;
-      return behind.find(({ id }) => id === at)?.id;
+      return behind.find(
+        (row) => row.id === at || (isPage(row) && row.hasPagesBelow === true && at.startsWith(`${row.id}/`)),
+      )?.id;
     },
   });
   const items: ReadonlyArray<Shown> = [

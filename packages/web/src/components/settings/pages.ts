@@ -35,7 +35,7 @@ import { PluginPage } from "#/components/settings/plugins/PluginPage.tsx";
 import { ADDRESSES, addressesOf, addressPart, iconOf } from "#/components/settings/plugins/ofPlugin.ts";
 import { securityPage } from "#/components/settings/Security.tsx";
 import { shortcutsPage } from "#/components/settings/Shortcuts.tsx";
-import { agentsPage } from "#/components/settings/agents/ModelRules.tsx";
+import { harnessesPage } from "#/components/settings/agents/ModelRules.tsx";
 import { tasksPage } from "#/components/settings/agents/TaskModels.tsx";
 import { appearancePage, glancePage } from "#/components/settings/appearance/Appearance.tsx";
 import { keychainPage } from "#/components/settings/keychain/Keychain.tsx";
@@ -117,7 +117,7 @@ const GROUPS: ReadonlyArray<Group<OwnPages> & { readonly of?: SettingsGroup }> =
       {
         ...PAGES.models,
         icon: BotIcon,
-        own: [providersPage, agentsPage, tasksPage, profilesPage],
+        own: [providersPage, harnessesPage, tasksPage, profilesPage],
         about: "models",
       },
       alone(skillsPage),

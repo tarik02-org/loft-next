@@ -17,6 +17,7 @@ export const Topic = Schema.Literals([
   "providers",
   "models",
   "profiles",
+  "agents",
   "themes",
   "credentials",
   "credentialUses",

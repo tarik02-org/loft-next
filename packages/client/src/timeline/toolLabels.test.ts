@@ -59,9 +59,9 @@ it("says of a command that was refused that it was, and of one that failed only 
 it("says with what something was started, as far as the agent said it", () => {
   const started = { title: "Tides", task: "Look" };
   expect(workLabel(call("start_thread", started))).toBe("Started the thread Tides");
-  expect(workLabel(call("start_thread", { ...started, model: "opus", agent: "Pi", effort: "high" }))).toBe(
-    "Started the thread Tides with opus, Pi, high",
-  );
+  expect(
+    workLabel(call("start_thread", { ...started, model: "opus", harness: "Pi", effort: "high", agent: "Scout" })),
+  ).toBe("Started the thread Tides with Scout, opus, Pi, high");
   expect(workLabel(call("start_project", { name: "Tides", task: "Look", profile: "Careful" }))).toBe(
     "Started the thread Tides with Careful",
   );

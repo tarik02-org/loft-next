@@ -31,6 +31,7 @@ import { makeRunEnds } from "../../../src/agent/runEnds.ts";
 import { makeStartQueue } from "../../../src/agent/startQueue.ts";
 import { Subagents } from "../../../src/agent/Subagents.ts";
 import { makeSubagents } from "../../../src/agent/SubagentsLive.ts";
+import { Catalog } from "../../../src/catalog/Catalog.ts";
 import { Changes } from "../../../src/changes/Changes.ts";
 import { GivenCredentials } from "../../../src/credentials/GivenCredentials.ts";
 import { Engines } from "../../../src/engines/Engines.ts";
@@ -73,6 +74,7 @@ import { Forwards } from "../../../src/threads/Forwards.ts";
 import { ThreadWakes } from "../../../src/threads/ThreadWakes.ts";
 import { Waiting } from "../../../src/threads/Waiting.ts";
 import { PLAIN } from "../plainThread.ts";
+import { NoAgents } from "./noAgents.ts";
 
 type Stores = HappeningStore | SqlClient.SqlClient | SpokenStore | ThreadInbox | ThreadStore;
 
@@ -113,6 +115,8 @@ export const makeThreadsOver = (stores: Context.Context<Stores>, project: Effect
     ProviderHealthMemory,
     Layer.mock(Harnesses, { behind: () => Effect.succeed(null) }),
     Layer.succeedContext(stores),
+    NoAgents,
+    Layer.mock(Catalog, { levels: Effect.succeed([]) }),
     GoingCallsLive,
     Layer.mock(Attachments, { claim: () => Effect.succeed([]) }),
     Layer.mock(Changes, { threads: Stream.never, topics: Stream.fromPubSub(news), server: "here" }),

@@ -40,7 +40,7 @@ export function OtherThread({ content, wraps }: { readonly content: Call; readon
             <MessagesSquareIcon />
             <span className="truncate">Open {thread.title}</span>
           </Button>
-          {isNew && <WorksWith id={thread.id} />}
+          {isNew && <WorksWith id={thread.id} isNamed />}
         </div>
       )}
     </div>

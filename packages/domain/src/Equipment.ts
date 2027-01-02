@@ -9,6 +9,9 @@ import type { ZoneId } from "./ZoneId.ts";
 /** How usual something is in a place: `docs/internals/equipment.md` says what each means for agents and people. */
 export const Level = Schema.Literals(["on", "demand", "off"]);
 export type Level = typeof Level.Type;
+/** Whether something is less usual on the one than on the other. */
+export const isLess = (one: Level, other: Level): boolean =>
+  Level.literals.indexOf(one) > Level.literals.indexOf(other);
 
 /** Kinds of Loft's own. Others are the IDs of plugins. */
 export const MCP = "mcp";

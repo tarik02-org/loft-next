@@ -5,6 +5,7 @@ import { isPhoneNow } from "@loft/ui/useIsPhone";
 import { createBrowserHistory } from "@tanstack/react-router";
 import type { RouterHistory } from "@tanstack/react-router";
 
+import { listOf, openedIn } from "#/components/frame/listed.ts";
 import { numberOf, stepsOn } from "#/components/frame/steps.ts";
 
 declare module "@tanstack/react-router" {
@@ -26,6 +27,8 @@ interface Stop {
   /** The page of the settings that lies over it. */
   readonly section: string | null;
   readonly projectSettings: string | null;
+  /** The one thing of a list that lies over it. */
+  readonly opened: string | undefined;
   /** What covers the conversation there. */
   readonly tab: string | undefined;
   readonly isAgain: boolean;
@@ -43,6 +46,7 @@ const stopOf = ({ pathname, search, state }: RouterHistory["location"]): Stop =>
     path: pathname,
     section: query.get("settings") ?? query.get("projectPage") ?? query.get("projectSettings"),
     projectSettings: query.get("projectSettings"),
+    opened: openedIn(pathname, query),
     tab: state.tab,
     isAgain: state.isAgain === true,
   };
@@ -225,8 +229,21 @@ export const isOpenedOver = (): boolean => {
   );
 };
 
+/** Whether one thing of a list was opened over the page that is behind it: that list, or any other. */
+export const isListedOver = (): boolean => {
+  const [before, now] = [stops[at - 1], stops[at]];
+  return (
+    before !== undefined &&
+    now !== undefined &&
+    !isOfSettings(before) &&
+    before.opened === undefined &&
+    before.path === (listOf(now.path) ?? now.path)
+  );
+};
+
 /** What has others behind it. A thread, and where one is begun, have none. */
-const isList = ({ path }: Stop) => /^\/(?:threads|projects|environments|pages\/[^/]+|tabs\/[^/]+\/[^/]+)$/.test(path);
+const isList = ({ path }: Stop) =>
+  /^\/(?:threads|projects|environments|agents|pages\/[^/]+|tabs\/[^/]+\/[^/]+)$/.test(path);
 
 const stepsTo = (isWanted: (stop: Stop) => boolean): number | undefined => {
   const found = stops.slice(0, at).findLastIndex(isWanted);
@@ -239,13 +256,16 @@ export const stepsOutOfConnections = () => stepsTo((stop) => !isConnections(stop
 
 /**
  * How many steps back the list is that this page was opened from; nothing where none is known. Threads that one went
- * through since are left out, and so is the page on which this one was begun. Settings lead back to whatever they were
- * opened over.
+ * through since are left out, and so is the page on which this one was begun. Settings, and one thing of a list, lead back
+ * to whatever they were opened from.
  */
 export function stepsBack(): number | undefined {
   const now = stops[at];
-  return now !== undefined && isOfSettings(now)
-    ? stepsTo(() => true)
+  if (now !== undefined && isOfSettings(now)) {
+    return stepsTo(() => true);
+  }
+  return now !== undefined && listOf(now.path) !== undefined
+    ? stepsTo((stop) => stop.path !== now.path)
     : stepsTo((stop) => (isOfSettings(stop) ? stop.path !== now?.path : isList(stop)));
 }
 

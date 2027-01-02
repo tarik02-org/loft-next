@@ -8,7 +8,7 @@ Everything about a project opens in tabs around its threads. Each project rememb
 
 The **Back** and **Forward** arrows follow the history of this window. In the desktop app you can also swipe sideways with two fingers on a trackpad. An arrow fills as you swipe. Stop before it fills to stay where you are. Over a wide table or long lines of code, the same gesture scrolls the text instead.
 
-At the top are the pages of Loft. **Projects**, **Pull requests**, **Issues**, **Environments** and **Connections** are always there, and **Sandboxes**, **Contacts**, **Memory**, **Usage** and **Problems** are behind **Show more**. A number says how many things wait for you, such as a contact suggestion or a memory change to approve. A yellow dot asks for your attention, and a red one means something isn't working. **Show more** shows the signs of the pages folded away.
+At the top are the pages of Loft. **Projects**, **Pull requests**, **Issues**, **Environments** and **Connections** are always there, and **Sandboxes**, **Agents**, **Contacts**, **Memory**, **Usage** and **Problems** are behind **Show more**. A number says how many things wait for you, such as a contact suggestion or a memory change to approve. A yellow dot asks for your attention, and a red one means something isn't working. **Show more** shows the signs of the pages folded away.
 
 In **Connections → Add**, search by name or category. For example, type `ssh` to add one host or import several from `~/.ssh/config`.
 

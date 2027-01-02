@@ -2,7 +2,7 @@ import type { Noted } from "@loft/domain/Licenses";
 import type { PluginData, PluginId, PluginInfo } from "@loft/domain/Plugin";
 import type { FoundPlugin, PluginSource } from "@loft/domain/PluginBuild";
 import type { ProjectId } from "@loft/domain/Project";
-import type { Thread } from "@loft/domain/Thread";
+import type { Thread, ThreadId } from "@loft/domain/Thread";
 import type { SessionNeeded } from "@loft/domain/Secret";
 import type { NotFound, Rejected } from "@loft/domain/error";
 import type { CredentialUser, PluginPrompt, PluginSealed } from "@loft/plugin/server/Keychain";
@@ -101,13 +101,13 @@ export class Plugins extends Context.Service<
     readonly data: (id: PluginId) => Effect.Effect<PluginData, NotFound>;
     /** Deletes that for good. It has to be turned off. */
     readonly erase: (id: PluginId) => Effect.Effect<void, NotFound | Rejected>;
-    /** Plugins that agents of the project have, by the settings of each and of all that it needs. */
-    readonly usedIn: (projectId: ProjectId) => Effect.Effect<ReadonlySet<PluginId>>;
-    readonly isUsedIn: (id: PluginId, projectId: ProjectId) => Effect.Effect<boolean>;
+    /** Plugins that agents of the project have, or that of one thread, by the settings of each and of all that it needs. */
+    readonly usedIn: (projectId: ProjectId, threadId?: ThreadId) => Effect.Effect<ReadonlySet<PluginId>>;
+    readonly isUsedIn: (id: PluginId, projectId: ProjectId, threadId?: ThreadId) => Effect.Effect<boolean>;
     /** Those that the agent of a thread can have, by the settings and the equipment that is there. */
     readonly offers: (thread: Pick<Thread, "id" | "projectId">) => Effect.Effect<ReadonlyArray<PluginOffer>>;
     /** What plugins tell agents of the project, in an order that stays the same. */
-    readonly contexts: (id: ProjectId) => Effect.Effect<ReadonlyArray<ContextOfPlugin>>;
+    readonly contexts: (id: ProjectId, threadId?: ThreadId) => Effect.Effect<ReadonlyArray<ContextOfPlugin>>;
     /** What reads such things of the plugin; nothing if it does not run, or knows none. */
     readonly mentioned: (id: PluginId, kind: string) => Effect.Effect<PluginMentions | undefined>;
     /** What of the plugins that run uses credentials. */

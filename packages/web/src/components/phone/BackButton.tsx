@@ -7,6 +7,7 @@ import { useNavigate, useParams, useRouter, useRouterState, useSearch } from "@t
 import { ChevronLeftIcon } from "lucide-react";
 
 import { useRowsOfPhone } from "#/components/frame/appRows.ts";
+import { listOf } from "#/components/frame/listed.ts";
 import { ALL_SETTINGS, toSettings } from "#/components/frame/SettingsLink.tsx";
 import { stepsBack, THREADS_PAGE, wentWithin } from "#/components/phone/wayBack.ts";
 
@@ -33,6 +34,11 @@ export function BackButton() {
   // Whoever looks at the thread sees the question itself.
   const isAsked = useOfWork((lists) => waitingIn(lists).some(({ thread }) => thread.id !== threadId));
   const goBack = useGoBack(() => {
+    const list = listOf(pathname);
+    if (list !== undefined) {
+      void navigate({ to: list, search: toSettings(undefined), replace: true });
+      return;
+    }
     // It was opened by a link. The browser's own way back leaves the app then, and not to here again.
     const isInSettings = others.some(({ id }) => id === pathname);
     void navigate({ to: THREADS_PAGE, search: toSettings(isInSettings ? ALL_SETTINGS : undefined), replace: true });

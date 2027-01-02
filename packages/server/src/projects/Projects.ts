@@ -17,7 +17,7 @@ export interface Equipped {
   /** What it is inside of, from the top. */
   readonly parents: ReadonlyArray<Project.Project>;
   readonly environments: ReadonlyArray<Environment.Environment>;
-  /** What everywhere, its zone what it is inside of and itself say together. */
+  /** What everywhere, its zone what it is inside of and itself say together; for a thread, with its agents. */
   readonly settings: Settings.Resolved;
   /** The same, place by place. */
   readonly layers: ReadonlyArray<Settings.Layer>;
@@ -159,7 +159,7 @@ export class Projects extends Context.Service<
     readonly saidIn: (id: Project.ProjectId) => Effect.Effect<Sayings, NotFound>;
     /** What holds for one thread: what its project has, and behind that what it says itself. */
     readonly settingsOf: (
-      thread: Pick<Thread.Thread, "id" | "title" | "projectId" | "settings" | "level">,
+      thread: Pick<Thread.Thread, "id" | "title" | "projectId" | "settings" | "level" | "agent" | "parent">,
     ) => Effect.Effect<Settings.Resolved, NotFound>;
     readonly layout: (id: Project.ProjectId) => Effect.Effect<Project.Layout, NotFound>;
     readonly saveLayout: (id: Project.ProjectId, layout: Project.Arranged) => Effect.Effect<void, NotFound>;

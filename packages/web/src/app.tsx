@@ -1,6 +1,7 @@
 import { useFork } from "@loft/plugin/client/effects";
 import { SignInEnd } from "@loft/domain/Connection";
 import { CredentialRef } from "@loft/domain/Credential";
+import { AgentId } from "@loft/domain/AgentId";
 import { EnvironmentId } from "@loft/domain/Environment";
 import { McpSignInEnd } from "@loft/domain/McpServer";
 import { ThreadId } from "@loft/domain/Thread";
@@ -54,10 +55,13 @@ import { isProgramPage, ProgramPage } from "#/components/programs/ProgramPage.ts
 import { KeptTabs } from "#/components/plugins/KeptTabs.tsx";
 import { AppCompanions } from "#/components/plugins/PluginCompanions.tsx";
 import { PluginsRunning } from "#/components/plugins/PluginsRunning.tsx";
+import { AgentToCome } from "#/components/agents/AgentToCome.tsx";
 import { SettingsToCome } from "#/components/settings/SettingsToCome.tsx";
 import { Frame } from "#/components/frame/Frame.tsx";
 import { Onboarding } from "#/components/onboarding/Onboarding.tsx";
 import { PageOutline } from "#/components/frame/PageOutline.tsx";
+import { OPENED } from "#/components/frame/listed.ts";
+import { ListOrOne, OpenedOver } from "#/components/frame/overList.tsx";
 import { toSettings } from "#/components/frame/SettingsLink.tsx";
 import { followSteps } from "#/components/frame/steps.ts";
 import { SwipeArrows } from "#/components/frame/SwipeArrows.tsx";
@@ -132,6 +136,10 @@ const SandboxesPage = later(() => import("#/components/settings/pagesOfApp.tsx")
 const SandboxTerminalPage = later(() =>
   import("#/components/environments/SandboxTerminalPage.tsx").then((part) => part.SandboxTerminalPage),
 );
+const AgentsPage = later(() => import("#/components/settings/pagesOfApp.tsx").then((part) => part.AgentsPage));
+const loadAgent = () => import("#/components/agents/AgentView.tsx").then((part) => part.AgentView);
+const AgentView = later(loadAgent);
+const AgentDialog = dialogLater(loadAgent, <AgentToCome />);
 const EnvironmentsPage = later(() =>
   import("#/components/settings/pagesOfApp.tsx").then((part) => part.EnvironmentsPage),
 );
@@ -154,7 +162,9 @@ const RootSearch = Schema.Struct({
   /** How signing in to a service went, and which connection it was for. */
   signedIn: Schema.optional(SignInEnd),
   connection: Schema.optional(CredentialRef),
+  ...OPENED,
 });
+const isAgentId = Schema.is(AgentId);
 const decodeRootSearch = Schema.decodeUnknownSync(RootSearch);
 
 const root = createRootRouteWithContext<{ readonly makeReady: MakeReady }>()({
@@ -174,6 +184,9 @@ const root = createRootRouteWithContext<{ readonly makeReady: MakeReady }>()({
                 </Frame>
                 <KeptTabs />
               </ProjectDialogs>
+              <OpenedOver kind="agent">
+                {({ id, onClose }) => (isAgentId(id) ? <AgentDialog key={id} id={id} onClose={onClose} /> : undefined)}
+              </OpenedOver>
               <SettingsOverPage />
               <Onboarding />
               <WaysHeld />
@@ -389,6 +402,16 @@ const sandboxes = createRoute({
   path: "/sandboxes",
   component: SandboxesPage,
 });
+const agents = createRoute({
+  getParentRoute: () => root,
+  path: "/agents",
+  component: () => (
+    <ListOrOne kind="agent" list={<AgentsPage />}>
+      {({ id, ...opened }) => (isAgentId(id) ? <AgentView key={id} id={id} {...opened} /> : undefined)}
+    </ListOrOne>
+  ),
+});
+const agent = createRoute({ getParentRoute: () => agents, path: "/$agent" });
 const decodeEnvironmentParams = Schema.decodeUnknownSync(Schema.Struct({ environmentId: EnvironmentId }));
 const sandboxTerminal = createRoute({
   getParentRoute: () => root,
@@ -564,6 +587,7 @@ const router = createRouter({
     connections,
     sandboxes,
     sandboxTerminal,
+    agents.addChildren([agent]),
     pluginPage,
     tabPage,
     dock.addChildren([project, thread]),

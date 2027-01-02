@@ -4,7 +4,7 @@ import type { PluginId, PluginSetup } from "@loft/domain/Plugin";
 import type { ProjectId } from "@loft/domain/Project";
 import { usesPlugin } from "@loft/domain/Settings";
 import { NotFound, Rejected } from "@loft/domain/error";
-import type { Thread } from "@loft/domain/Thread";
+import type { Thread, ThreadId } from "@loft/domain/Thread";
 import { neededBy } from "@loft/plugin/host/needed";
 import { runPlugins } from "@loft/plugin/host/runPlugins";
 import type { ServerPlugin } from "@loft/plugin/server/ServerPlugin";
@@ -73,9 +73,9 @@ export const makePlugins = Effect.fn("makePlugins")(function* (
   const store = yield* PluginStore;
   const settingsAt = yield* makeSettingsAt();
   const fs = yield* FileSystem.FileSystem;
-  /** Which plugins are used in a project. */
-  const usedIn = Effect.fn("Plugins.usedIn")((id: ProjectId | null) =>
-    Effect.map(Effect.orDie(settingsAt(id)), (settings) => {
+  /** Which plugins are used in a project, or in one thread there. */
+  const usedIn = Effect.fn("Plugins.usedIn")((id: ProjectId | null, threadId?: ThreadId) =>
+    Effect.map(Effect.orDie(settingsAt(id, threadId)), (settings) => {
       const needs = new Map(installed.all().map((plugin) => [plugin.id, neededBy(plugin)]));
       // Two that need each other never run, and so are not used either.
       const isUsed = (one: PluginId, before: ReadonlyArray<PluginId> = []): boolean =>
@@ -321,12 +321,12 @@ export const makePlugins = Effect.fn("makePlugins")(function* (
     Semaphore.withPermits(inTurn, 1),
   );
 
-  const isUsedIn = Effect.fn("Plugins.isUsedIn")((id: PluginId, projectId: ProjectId) =>
-    Effect.map(usedIn(projectId), (used) => used.has(id)),
+  const isUsedIn = Effect.fn("Plugins.isUsedIn")((id: PluginId, projectId: ProjectId, threadId?: ThreadId) =>
+    Effect.map(usedIn(projectId, threadId), (used) => used.has(id)),
   );
 
   const offersInPlugins = Effect.fn("Plugins.offers")(function* (thread: Pick<Thread, "id" | "projectId">) {
-    const used = yield* usedIn(thread.projectId);
+    const used = yield* usedIn(thread.projectId, thread.id);
     return yield* Effect.filter(
       offers().filter(({ plugin }) => used.has(plugin)),
       ({ plugin }) => equipment.hasTools(plugin, thread),
@@ -334,8 +334,8 @@ export const makePlugins = Effect.fn("makePlugins")(function* (
   });
 
   // Plugins start in any order, and one that is turned off and on again is the last.
-  const contextsInPlugins = Effect.fn("Plugins.contexts")((id: ProjectId) =>
-    Effect.map(usedIn(id), (used) =>
+  const contextsInPlugins = Effect.fn("Plugins.contexts")((id: ProjectId, threadId?: ThreadId) =>
+    Effect.map(usedIn(id, threadId), (used) =>
       [...contexts]
         .toSorted(([one], [other]) => (one < other ? -1 : 1))
         .flatMap(([, one]) => (used.has(one.plugin) ? [one] : [])),

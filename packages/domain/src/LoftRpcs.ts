@@ -1,5 +1,6 @@
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 
+import { AgentRpcs } from "./AgentRpcs.ts";
 import { ChangeRpcs } from "./ChangeRpcs.ts";
 import { ComputerRpcs } from "./ComputerRpcs.ts";
 import { ConnectionRpcs } from "./ConnectionRpcs.ts";
@@ -64,6 +65,7 @@ const groups = [
   NotificationRpcs,
   PluginRpcs,
   ProfileRpcs,
+  AgentRpcs,
   ProjectCommandRpcs,
   ProviderRpcs,
   HarnessRpcs,

@@ -17,6 +17,7 @@ import * as Queue from "effect/Queue";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Schema from "effect/Schema";
 
+import { AgentStoreLive } from "../agents/AgentStoreLive.ts";
 import { Catalog } from "../catalog/Catalog.ts";
 import { changeSettings } from "../catalog/changeSettings.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
@@ -163,7 +164,7 @@ export const makeProjects = Effect.fn("makeProjects")(function* () {
     return yield* get(id);
   });
 
-  const { configured, equipped, saidIn, settingsIn, settingsOfMany } = yield* makeEquipped();
+  const { configured, configuredFor, equipped, saidIn, settingsIn, settingsOfMany } = yield* makeEquipped();
 
   const nextSettlement = Queue.take(settlements);
   const settledThread: Projects["Service"]["settledThread"] = Effect.fn("Projects.settledThread")(({ id, projectId }) =>
@@ -381,8 +382,11 @@ export const makeProjects = Effect.fn("makeProjects")(function* () {
   });
 
   const settingsOf: Projects["Service"]["settingsOf"] = Effect.fn("Projects.settingsOf")(function* (thread) {
-    const { layers, settings } = yield* configured(thread.projectId);
     const own = Settings.layerOfThread(thread, yield* Clock.currentTimeMillis);
+    if (thread.agent !== undefined || thread.parent !== null) {
+      return (yield* configuredFor(thread.projectId, thread.id, own)).settings;
+    }
+    const { layers, settings } = yield* configured(thread.projectId);
     return own.length === 0 ? settings : Settings.resolve([...layers, ...own]);
   });
 
@@ -442,5 +446,5 @@ export const makeProjects = Effect.fn("makeProjects")(function* () {
 });
 
 export const ProjectsLive = Layer.effect(Projects, makeProjects()).pipe(
-  Layer.provide(Layer.merge(ProjectStoreLive, ThreadStoreLive)),
+  Layer.provide(Layer.mergeAll(AgentStoreLive, ProjectStoreLive, ThreadStoreLive)),
 );

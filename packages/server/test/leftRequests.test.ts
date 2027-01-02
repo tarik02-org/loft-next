@@ -12,7 +12,7 @@ import * as Fiber from "effect/Fiber";
 
 import type { Intended } from "../src/access/Access.ts";
 import { CallMark } from "../src/access/callMark.ts";
-import { levelParty } from "../src/history/Mark.ts";
+import { levelParties } from "../src/history/Mark.ts";
 import { comesTo, makeAccessHere, MARK, outcome } from "./support/kits/accessHere.ts";
 import type { AccessHere } from "./support/kits/accessHere.ts";
 import { ofOwn, ofTool } from "./support/policies.ts";
@@ -329,7 +329,7 @@ it.effect("gives no late yes to who came since, though what they wrote is not re
     yield* here.isWrittenTo(id);
 
     const other = yield* here.thread(projectId, { isAtWork: true });
-    const level = levelParty("ask", USUAL_LEVEL, { threadId: other, at: 0 }) ?? [];
+    const level = levelParties(["ask"], USUAL_LEVEL, { threadId: other, at: 0 }) ?? [];
     expect(level).toHaveLength(1);
     yield* here.isWritingTo(id, ...level);
     yield* here.check(id, MERGE);

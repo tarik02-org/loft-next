@@ -165,6 +165,10 @@ const cases: Readonly<Record<Once, Case | "elsewhere">> = {
       Effect.succeed({ name: "Quiet", mode: "default", priority: 1, settings: { isQuiet: true }, holds: [] }),
     count: listed("presets.list"),
   },
+  "agents.create": {
+    payload: () => Effect.succeed({ name: "Reader", uses: ["thread"], settings: { level: "read" } }),
+    count: listed("agents.list"),
+  },
   "profiles.create": {
     payload: () =>
       Effect.sync(() => ({

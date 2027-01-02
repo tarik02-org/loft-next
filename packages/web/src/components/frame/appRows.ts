@@ -10,7 +10,7 @@ import { Pages } from "@loft/plugin/web/Pages";
 import { TabKinds } from "@loft/plugin/web/Tab";
 import type { Icon, WaitingCount } from "@loft/plugin/web/Tab";
 import * as UrlPath from "@loft/utils/UrlPath";
-import { BoxesIcon, CableIcon, FolderKanbanIcon, KeyRoundIcon, ServerIcon } from "lucide-react";
+import { BoxesIcon, CableIcon, FolderKanbanIcon, KeyRoundIcon, ServerIcon, UserRoundIcon } from "lucide-react";
 import type { ComponentType } from "react";
 
 import { EnvironmentMark, SandboxMark } from "#/components/frame/PageIndicators.tsx";
@@ -30,7 +30,7 @@ const pageOfTab = (address: Parameters<typeof pageOf>[0]) => {
 };
 type PageLink =
   | {
-      readonly to: "/projects" | "/environments" | "/connections" | "/sandboxes";
+      readonly to: "/projects" | "/environments" | "/connections" | "/sandboxes" | "/agents";
       readonly search: ReturnType<typeof toSettings>;
     }
   | ReturnType<typeof pageOfPlugin>
@@ -50,6 +50,8 @@ export interface PageRow extends Known {
   readonly link: PageLink;
   /** Whether it has a title that moves with it, and so can be one of the first pages of a phone. */
   readonly isTab: boolean;
+  /** Whether one is on it, too, on a page of one of its things. */
+  readonly hasPagesBelow?: true;
 }
 interface SettingsRow extends Known {
   readonly _tag: "Settings";
@@ -104,6 +106,17 @@ const ownRows = (zoneId?: string): ReadonlyArray<AppRow> => [
     place: "more",
     isTab: false,
     link: { to: "/sandboxes", search: toSettings(undefined) },
+  },
+  {
+    _tag: "Page",
+    id: "/agents",
+    title: "Agents",
+    icon: UserRoundIcon,
+    order: 475,
+    place: "more",
+    isTab: false,
+    hasPagesBelow: true,
+    link: { to: "/agents", search: toSettings(undefined) },
   },
   {
     _tag: "Settings",
@@ -188,7 +201,7 @@ function rowsToCome(
 }
 
 export const isThere = (row: AppRow | RowToCome): row is AppRow => row._tag !== "ToCome";
-const isPage = (row: AppRow | RowToCome): row is PageRow => row._tag === "Page";
+export const isPage = (row: AppRow | RowToCome): row is PageRow => row._tag === "Page";
 
 /** The rows as the person has arranged them, and what changes that. */
 export function useAppRows() {

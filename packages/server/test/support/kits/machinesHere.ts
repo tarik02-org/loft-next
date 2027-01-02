@@ -110,7 +110,7 @@ const setUpHere = (
           return changed;
         }),
       settings: Effect.sync(() => settings),
-      defaults: Effect.sync(() => ({ settings, presets: [] })),
+      defaults: Effect.sync(() => ({ settings, presets: [], hasAgents: false })),
       changeSettings: (change) =>
         Effect.sync(() => {
           settings = changedBy(settings, change);

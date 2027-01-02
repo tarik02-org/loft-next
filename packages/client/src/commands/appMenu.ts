@@ -149,6 +149,7 @@ const STRUCTURE: Readonly<Record<AppMenu["name"], ReadonlyArray<Part>>> = {
     "request.decline",
     "-",
     "model.choose",
+    "agent.choose",
     "level.choose",
     added(THREADS, MESSAGES),
     { _tag: "AddedApart" },

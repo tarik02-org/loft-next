@@ -21,7 +21,12 @@ export const RowLink = ({ row, ...props }: RowLinkProps) =>
     <SettingsLink section={row.section} draggable={false} {...props} />
   ) : (
     // As a link the browser would drag it itself.
-    <Link {...row.link} activeOptions={{ exact: true, includeSearch: false }} draggable={false} {...props} />
+    <Link
+      {...row.link}
+      activeOptions={{ exact: row.hasPagesBelow !== true, includeSearch: false }}
+      draggable={false}
+      {...props}
+    />
   );
 
 interface WaitingInProps {

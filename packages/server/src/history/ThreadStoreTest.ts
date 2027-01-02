@@ -30,6 +30,7 @@ const NEW = {
   settingsUntil: null,
   level: null,
   levelChosenAt: null,
+  agent: null,
   insteadOf: null,
   pendingFailover: null,
   slot: null,
@@ -240,7 +241,9 @@ export const ThreadStoreTest = Layer.unwrap(
           return row === undefined ? undefined : row.lastPosition - count + 1;
         }),
 
-      add: ({ projectId, title, startedBy, newId, ...choice }) =>
+      // Here nobody has an agent.
+      heldBy: () => Effect.succeed([]),
+      add: ({ projectId, title, startedBy, agent: _agent, newId, ...choice }) =>
         insert({ ...NEW, ...choiceIn(choice), projectId, title, startedBy }, newId),
       addChild: ({ parentId, callId, title, choice }) =>
         Effect.suspend(() => {

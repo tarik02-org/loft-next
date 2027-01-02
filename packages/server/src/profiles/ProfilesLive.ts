@@ -1,10 +1,7 @@
 import { atomically, inserted, query, rejectable } from "@loft/database/statements";
-import { makeFitting, rows, uuid, uuids } from "@loft/database/Store";
-import { setZones, zonesOf } from "@loft/database/zones";
-import { ProjectId } from "@loft/domain/Project";
+import { makeScopes, Scope, scopeColumns, scopeOf } from "@loft/database/scopes";
+import { makeFitting, rows, uuid } from "@loft/database/Store";
 import { profileIn } from "@loft/domain/whoRuns";
-import { ZoneId } from "@loft/domain/Zone";
-import { ALL_ZONES, NO_ZONE, Zones } from "@loft/domain/Zones";
 import { NotFound, Rejected } from "@loft/domain/error";
 import * as Profile from "@loft/domain/Profile";
 import type { Chosen, ProfileId, SaveProfile } from "@loft/domain/Profile";
@@ -19,7 +16,6 @@ import { StoredSpeed } from "../history/StoredSpeed.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
 import { ThreadStoreLive } from "../history/ThreadStoreLive.ts";
 import { makeBalancing } from "./balancing.ts";
-import { overlap } from "./places.ts";
 import { Profiles } from "./Profiles.ts";
 import type { PlainChoice } from "./Profiles.ts";
 import { makeEligibility, poolOf, primary, setupOf } from "./targets.ts";
@@ -29,12 +25,6 @@ const encodeOptions = Schema.encodeEffect(Schema.fromJsonString(Profile.Setup.fi
 const encodeTargets = Schema.encodeEffect(Schema.fromJsonString(Schema.NullOr(Profile.Targets)));
 
 const PLACES = { table: "profiles", id: "id", named: "profile_zones", whose: "profile_id" };
-const Scope = Schema.Struct({ projectId: Schema.NullOr(ProjectId), zones: Zones });
-const asScopes = rows(Scope);
-const asProjects = rows(Schema.Struct({ id: ProjectId, zoneId: ZoneId, line: Schema.Array(ProjectId) }));
-
-const scopeOf = ({ projectId, zones }: typeof Scope.Type) =>
-  projectId !== null ? { projectId } : zones._tag === "All" && zones.except.length === 0 ? {} : { zones };
 
 const Row = Schema.Struct({
   ...Profile.Profile.fields,
@@ -76,12 +66,9 @@ const columns = Effect.fnUntraced(function* (input: Profile.SaveProfile) {
   };
 }, Effect.orDie);
 
-const scopeOfRow = (sql: SqlClient.SqlClient) =>
-  sql`project_id::text AS "projectId", ${zonesOf(sql, PLACES, "profiles")} AS zones`;
-
 const profileRows = (sql: SqlClient.SqlClient, condition: Statement.Fragment) => sql`
   SELECT id::text, name, purpose, engine, model, effort, speed, compact_at AS "compactAt", max_steps AS "maxSteps",
-    handover, options, targets, ${scopeOfRow(sql)},
+    handover, options, targets, ${scopeColumns(sql, PLACES)},
     CASE WHEN strategy = 'balance' AND by_what_is_left THEN 'mostLeft' ELSE strategy END AS strategy
   FROM profiles WHERE ${condition} ORDER BY lower(name), id
 `;
@@ -94,44 +81,9 @@ export const storedProfiles = Effect.flatMap(SqlClient.SqlClient, (sql) =>
 export const makeProfileQueries = Effect.fn("makeProfileQueries")(function* () {
   const sql = yield* SqlClient.SqlClient;
   const fitting = (yield* makeFitting())("profiles", Row);
-
-  const checkName = Effect.fnUntraced(function* (input: Profile.SaveProfile, id?: string) {
-    // Overlap includes zone exceptions and project ancestry, which a unique index cannot compare.
-    yield* sql`LOCK TABLE profiles IN SHARE ROW EXCLUSIVE MODE`;
-    const others = yield* sql`
-      SELECT ${scopeOfRow(sql)} FROM profiles WHERE lower(name) = lower(${input.name}) AND id IS DISTINCT FROM ${uuid(id ?? null)}
-    `.pipe(asScopes);
-    if (others.length === 0) {
-      return;
-    }
-
-    const ids = [input, ...others].flatMap((one) => (one.projectId ? [one.projectId] : []));
-    const projects =
-      ids.length === 0
-        ? []
-        : yield* sql`
-              WITH RECURSIVE line AS (
-                SELECT id AS root, id, parent_id, zone_id FROM projects WHERE id = ANY(${uuids(ids)}::uuid[])
-                UNION ALL SELECT l.root, p.id, p.parent_id, p.zone_id FROM projects p JOIN line l ON p.id = l.parent_id
-              ) SELECT root::text AS id, zone_id::text AS "zoneId", array_agg(id::text) AS line FROM line GROUP BY root, zone_id
-            `.pipe(asProjects);
-
-    const places = new Map(projects.map((one) => [one.id, one]));
-    if (others.some((other) => overlap(input, scopeOf(other), places))) {
-      return yield* new Rejected({
-        reason: { _tag: "NameTaken" },
-        detail: "A profile with this name is already available there.",
-      });
-    }
+  const { checkName, saveZones } = yield* makeScopes(PLACES, {
+    taken: "A profile with this name is already available there.",
   });
-
-  const saveZones = (id: string, input: Profile.SaveProfile) =>
-    setZones(PLACES, id, input.projectId === undefined ? (input.zones ?? ALL_ZONES) : NO_ZONE).pipe(
-      Effect.provideService(SqlClient.SqlClient, sql),
-      Effect.catchTag("NotFound", () =>
-        Effect.fail(new Rejected({ reason: { _tag: "Invalid" }, detail: "Choose a zone that still exists." })),
-      ),
-    );
 
   const write = <A, E>(effect: Effect.Effect<A, E>) => effect.pipe(sql.withTransaction, rejectable);
 

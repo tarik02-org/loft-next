@@ -1,3 +1,4 @@
+import type { AgentId } from "@loft/domain/AgentId";
 import type { ChangedRows } from "@loft/domain/Change";
 import type { Reason } from "@loft/utils/Reason";
 import type { Arrangement } from "@loft/domain/Glance";
@@ -38,7 +39,8 @@ export type Holder =
   | { readonly kind: "global"; readonly id: null }
   | { readonly kind: "zone"; readonly id: ZoneId }
   | { readonly kind: "preset"; readonly id: PresetId }
-  | { readonly kind: "project"; readonly id: Project.ProjectId };
+  | { readonly kind: "project"; readonly id: Project.ProjectId }
+  | { readonly kind: "agent"; readonly id: AgentId };
 const EVERYWHERE: Holder = { kind: "global", id: null };
 
 interface EditedOf extends Edited<Settings.GlobalSettings> {
@@ -57,6 +59,8 @@ const saved = ({ of, shown, wanted }: EditedOf): Effect.Effect<Key | ChangedRows
         loft["projects.configure"]({ projectId: of.id, settings: changeOf(shown, wanted) }),
         projectRow(of.id),
       );
+    case "agent":
+      return Effect.as(loft["agents.configure"]({ agentId: of.id, settings: changeOf(shown, wanted) }), KEYS.agents);
     case "zone":
       return Effect.as(loft["zones.update"]({ zoneId: of.id, settings: changeOf(shown, wanted) }), KEYS.zones);
   }
@@ -68,7 +72,7 @@ export function useSettingsOf(of: Holder, says: Settings.GlobalSettings, layers:
   const { kept, editable } = place;
   const save = useChange(saved, {
     reads: (key) => [key],
-    scope: of.kind === "project" || of.kind === "preset" ? `${of.kind} ${of.id}` : "settings",
+    scope: of.kind === "global" || of.kind === "zone" ? "settings" : `${of.kind} ${of.id}`,
   });
   const isOfThis = save.variables?.of.kind === of.kind && save.variables.of.id === of.id;
   const shown = save.isPending && isOfThis ? editable(save.variables.wanted) : kept;

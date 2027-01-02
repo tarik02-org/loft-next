@@ -90,7 +90,7 @@ function Installed() {
 /** What links to the switch of a plugin have. */
 const pluginKey = (id: PluginId) => `plugin ${id}`;
 /** The plugins that a place has a switch for. */
-const switchedPlugins = (
+export const switchedPlugins = (
   infos: ReadonlyArray<PluginInfo>,
   { plugins = {} }: Settings.Settings,
   inherited: Pick<Settings.Resolved, "plugins">,

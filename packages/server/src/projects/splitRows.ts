@@ -23,6 +23,8 @@ import { wordsOfProject } from "./wordsWithin.ts";
  * - `stays`: the new project begins with none.
  */
 export const WHAT_BECOMES = {
+  // The new project is inside the old one, and its threads have them wherever they are.
+  agents: "stays",
   allow_offers_answered: "stays",
   answered_mcp_servers: "copied",
   attachments: "shared",

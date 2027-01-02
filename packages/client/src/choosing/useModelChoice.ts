@@ -54,10 +54,12 @@ export function useModelChoice(
   zoneId: Zone.ZoneId,
   chosen: ModelChoice | undefined,
   also?: string,
+  /** Whose model and limits count there. */
+  agent?: Settings.WorkingAgent,
 ) {
   const models = useModels();
   const last = useOfThreads(lastOf);
-  const settings = useSettingsFor({ ...(id === undefined ? {} : { id }), parentId, zoneId });
+  const settings = useSettingsFor({ ...(id === undefined ? {} : { id }), parentId, zoneId }, undefined, agent);
   const offered = useOffered(settings);
   const configured = [also === undefined ? undefined : modelOption(settings, also), settings.model].map((said) =>
     said === undefined ? undefined : defaultChoice(settings, said.value),

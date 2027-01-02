@@ -24,6 +24,7 @@ const TOLD = {
   threadUsage: ["thread-usage"],
   threadCard: ["thread-card"],
   profiles: ["profiles"],
+  agents: ["agents"],
   appearance: ["appearance"],
   keychain: ["keychain"],
   givenSecrets: ["given-secrets"],
@@ -133,6 +134,8 @@ export const READ_WITH: Readonly<Record<Topic, ReadonlyArray<ToldKey>>> = {
   models: [TOLD.models, TOLD.threadUsage],
   // They say when a conversation is summed up.
   profiles: [TOLD.profiles, TOLD.threadUsage],
+  // Threads say the name and the level of theirs, and have what it gives them.
+  agents: [TOLD.agents, TOLD.threads, TOLD.equipment, TOLD.threadCard, TOLD.pendingInstructions],
   themes: [TOLD.appearance],
   // An account of a plugin is in the zones of its credential.
   // A server may let in who signed in again.

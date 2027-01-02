@@ -1,3 +1,4 @@
+import { AgentId } from "@loft/domain/AgentId";
 import { LevelId } from "@loft/domain/LevelId";
 import { Attachment } from "@loft/domain/Attachment";
 import { Capture } from "@loft/domain/Capture";
@@ -134,6 +135,8 @@ export const StartDraft = Schema.Struct({
   equipment: Schema.NullOr(NewPlace),
   /** How far its agent goes; without one, as settings say there. */
   level: Schema.optionalKey(LevelId),
+  /** Who does its work; nobody in particular without one. */
+  agentId: Schema.optionalKey(AgentId),
   /** What its project is to be called; it has the thread itself then, and none inside of it. */
   name: Schema.optionalKey(Schema.String),
   /** The main folders in environments. Those of one that is not attached any more do not count. */

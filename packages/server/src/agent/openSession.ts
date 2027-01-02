@@ -198,7 +198,7 @@ export const makeOpenSession = Effect.fn("makeOpenSession")(function* ({
       ownChanges: [yield* Effect.provideService(startedSince(id), Threads, threads)],
       ownContextChanges: [
         yield* Effect.provideContext(
-          instructionsSince(thread.projectId, () => promptInstructions),
+          instructionsSince(id, () => promptInstructions),
           services,
         ),
       ],

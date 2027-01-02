@@ -41,7 +41,9 @@ const asZones = rows(Zone.Zone);
 const asPolicies = rows(Policy);
 const PresetRow = Schema.Struct({ ...Preset.fields, description: Schema.NullOr(Schema.String) });
 const asPresets = rows(PresetRow);
-const asDefaults = rows(Schema.Struct({ settings: Settings.GlobalSettings, presets: Schema.Array(PresetRow) }));
+const asDefaults = rows(
+  Schema.Struct({ settings: Settings.GlobalSettings, presets: Schema.Array(PresetRow), hasAgents: Schema.Boolean }),
+);
 const asLevels = rows(Level);
 const Shells = Schema.Array(CommandShell);
 const EnvironmentRow = Schema.Struct({
@@ -236,12 +238,13 @@ export const makeCatalog = Effect.fn("makeCatalog")(function* () {
   const defaults = oncePerMoment(() =>
     sql`
       SELECT coalesce((SELECT settings FROM global_settings), '{}') AS settings,
-        (SELECT coalesce(jsonb_agg(p), '[]') FROM (${presets(sql`true`)}) p) AS presets
+        (SELECT coalesce(jsonb_agg(p), '[]') FROM (${presets(sql`true`)}) p) AS presets,
+        EXISTS (SELECT 1 FROM agents) AS "hasAgents"
     `.pipe(
       asDefaults,
       inserted,
       query,
-      Effect.map(({ settings, presets: all }) => ({ settings, presets: all.map(presetOf) })),
+      Effect.map(({ presets: all, ...found }) => ({ ...found, presets: all.map(presetOf) })),
     ),
   )(undefined);
 

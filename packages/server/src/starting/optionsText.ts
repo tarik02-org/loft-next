@@ -14,10 +14,10 @@ const cost = (price: Pick<Price, "input" | "output"> | null): ReadonlyArray<stri
 const thinks = (efforts: ReadonlyArray<Effort>): ReadonlyArray<string> =>
   efforts.length < 2 ? [] : [efforts.join(" ")];
 
-const worksText = ({ profile, model, agent, effort, speed }: Works): string =>
+const worksText = ({ profile, model, harness, effort, speed }: Works): string =>
   [
     profile === undefined ? model : `profile ${profile} (${model})`,
-    ...(agent === null ? [] : [agent]),
+    ...(harness === null ? [] : [harness]),
     ...(effort === undefined ? [] : [effort]),
     ...(speed === undefined ? [] : [speed]),
   ].join(", ");
@@ -62,9 +62,9 @@ export function optionsText(options: StartOptions): string {
               ...cost(price).map((dollars) => `${dollars} in/out for 1M tokens`),
               ...(price?.tiers ?? []).map((tier) => `${cost(tier).join("")} above ${compact.format(tier.above)}`),
             ].join("; "),
-            ...ways.map(({ model, agent, efforts, limitedUntil }) =>
+            ...ways.map(({ model, harness, efforts, limitedUntil }) =>
               [
-                `- ${model}: ${agent}`,
+                `- ${model}: ${harness}`,
                 ...thinks(efforts),
                 ...(limitedUntil === undefined ? [] : [`at its limit until ${Iso.minute(limitedUntil)} UTC`]),
               ].join("; "),
@@ -79,7 +79,7 @@ export function optionsText(options: StartOptions): string {
         ),
       ].join("\n\n");
     case "Choices": {
-      const { own, project, usual, profiles, models, imageModels = [], levels, room } = options;
+      const { own, project, usual, agents = [], profiles, models, imageModels = [], levels, room } = options;
       return [
         ...(project === undefined
           ? []
@@ -101,6 +101,10 @@ export function optionsText(options: StartOptions): string {
           ...(usual.image === undefined ? [] : [`Usual for images: ${usual.image}`]),
         ].join("\n"),
         ...section(
+          "Agents:",
+          agents.map(({ agent, purpose }) => `- ${agent}${purpose === undefined ? "" : `: ${purpose}`}`),
+        ),
+        ...section(
           "Profiles:",
           profiles.map(({ profile, purpose, ...choice }) => {
             const works = worksText(choice);
@@ -108,10 +112,10 @@ export function optionsText(options: StartOptions): string {
           }),
         ),
         ...section(
-          "Models: agents, the usual one first; efforts; window; $ in/out for 1M tokens",
+          "Models: harnesses, the usual one first; efforts; window; $ in/out for 1M tokens",
           lines(
-            models.map(({ model, agents, efforts, window, price }) =>
-              [`${model}: ${agents.join(", ")}`, ...thinks(efforts), ...size(window), ...cost(price)].join("; "),
+            models.map(({ model, harnesses, efforts, window, price }) =>
+              [`${model}: ${harnesses.join(", ")}`, ...thinks(efforts), ...size(window), ...cost(price)].join("; "),
             ),
             "find them with `model`",
           ),

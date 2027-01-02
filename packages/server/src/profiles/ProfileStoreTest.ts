@@ -1,3 +1,4 @@
+import { overlap } from "@loft/domain/scopesOverlap";
 import { Rejected } from "@loft/domain/error";
 import { Profile, ProfileId } from "@loft/domain/Profile";
 import type { SaveProfile } from "@loft/domain/Profile";
@@ -5,7 +6,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import { StoredSpeed } from "../history/StoredSpeed.ts";
-import { overlap } from "./places.ts";
 import type { ProfileQueries } from "./ProfilesLive.ts";
 
 const ProfileJson = Schema.fromJsonString(Schema.Struct({ ...Profile.fields, speed: StoredSpeed }));

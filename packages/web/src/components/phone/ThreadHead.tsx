@@ -55,7 +55,11 @@ export function ThreadHead({ thread, project, isOpen, onOpen }: ThreadHeadProps)
     .filter(({ id, isTurnedOff }) => isTurnedOff !== true && project.environmentIds.includes(id))
     .map(({ name }) => name);
   // A project speaks for its only thread, and says what one of several is in.
-  const place = [...(project.name === thread.title ? [] : [project.name]), ...names].join(" · ");
+  const place = [
+    ...(thread.agent === undefined ? [] : [thread.agent.name]),
+    ...(project.name === thread.title ? [] : [project.name]),
+    ...names,
+  ].join(" · ");
   return (
     <>
       <div

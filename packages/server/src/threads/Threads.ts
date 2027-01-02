@@ -22,7 +22,7 @@ import type { SeenFolder } from "../folders/Folders.ts";
 import type { Mark, Party } from "../history/Mark.ts";
 import type { MarkedPlace } from "../history/MarkStore.ts";
 import type { SpokenState } from "../history/SpokenStore.ts";
-import type { QueuedThread, ThreadMeta } from "../history/ThreadStore.ts";
+import type { ChosenAgent, HeldThreads, QueuedThread, ThreadMeta } from "../history/ThreadStore.ts";
 import type { Reservation } from "../providers/ProviderHealth.ts";
 import type { BegunWork } from "./begunWork.ts";
 import type { HandedOn } from "./Forwards.ts";
@@ -137,6 +137,7 @@ export interface AskedWork {
   readonly engine?: EngineId;
   readonly effort?: Effort;
   readonly level?: LevelId;
+  readonly agent?: Omit<ChosenAgent, "isByPerson">;
 }
 
 export interface CreateChild extends HandingOn {
@@ -201,6 +202,8 @@ export type LimitedResult = Effect.Effect<Thread.Thread | "tooOften", NotFound |
 export class Threads extends Context.Service<
   Threads,
   {
+    /** Writes down for servers that know no agents how far these go. It has to follow all that decides of their levels. */
+    readonly holdLevels: (held: HeldThreads) => Effect.Effect<void>;
     /** Gives the message with this key other words, or without any takes it away, if its agent has not had it. Answers whether it was so. */
     readonly change: (id: Thread.ThreadId, key: string, text: string | undefined) => Effect.Effect<boolean>;
     readonly get: (id: Thread.ThreadId) => Effect.Effect<Thread.Thread, NotFound>;
@@ -286,7 +289,7 @@ export class Threads extends Context.Service<
     readonly goOnFromWhole: (id: Thread.ThreadId) => Effect.Effect<void, NotFound | Rejected>;
     readonly versions: (id: Thread.ThreadId) => Effect.Effect<Thread.ThreadVersions, NotFound>;
     /** Starts a subagent's thread with its task, in the parent's project. */
-    readonly createChild: (input: CreateChild) => Effect.Effect<Thread.Thread, NotFound>;
+    readonly createChild: (input: CreateChild) => Effect.Effect<Thread.Thread, NotFound | Rejected>;
     /** The work its agent began, with what became of it, also if that was deleted. Nothing of what is in another zone by now. */
     readonly begunWork: (id: Thread.ThreadId) => Effect.Effect<ReadonlyArray<BegunWork>>;
     /** How many of these are at work, how many wait for their turn, and how many may be at work at once. */

@@ -47,6 +47,7 @@ import { Skills } from "../../../src/skills/Skills.ts";
 import { Ceilings } from "../../../src/threads/Ceilings.ts";
 import type { ThreadGiven } from "../contracts/projectStore.ts";
 import { makeAccessHere } from "./accessHere.ts";
+import { NoAgents } from "./noAgents.ts";
 
 /** A plugin whose accounts threads can work with. */
 export const RADIO = PluginId.make("radio");
@@ -75,6 +76,7 @@ export const makeProjectsHere = Effect.gen(function* () {
   const outside = Layer.mergeAll(
     WithoutDatabase,
     projectStoreTest(around),
+    NoAgents,
     PluginRegistryLive,
     Layer.mock(Plugins, {
       ofHost: () => undefined,
@@ -85,7 +87,7 @@ export const makeProjectsHere = Effect.gen(function* () {
       zones: Effect.sync(zonesNow),
       usualZone: Effect.suspend(() => Effect.orDie(Effect.fromNullishOr(zonesNow()[0]))),
       settings: Effect.sync(() => around.settings),
-      defaults: Effect.sync(() => ({ settings: around.settings, presets: [] })),
+      defaults: Effect.sync(() => ({ settings: around.settings, presets: [], hasAgents: false })),
       policies: Effect.sync(() => policies),
       environments: Effect.sync(environments),
       environmentsAmong: ({ ids, names }) =>

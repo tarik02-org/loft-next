@@ -151,6 +151,7 @@ export function useAttached(ids: ReadonlyArray<EnvironmentId>) {
 export function useSettingsFor(
   place: Parameters<typeof settingsFor>[1],
   narrower?: ReadonlyArray<Settings.Layer>,
+  agent?: Settings.WorkingAgent,
 ): Settings.Resolved {
   const [steady] = useState(makeSteady<Settings.Resolved>);
   return useSuspenseQueries({
@@ -161,6 +162,7 @@ export function useSettingsFor(
           { settings: settings.data, presets: presets.data, zones: zones.data, projects: projects.data },
           place,
           narrower,
+          agent,
         ),
       ),
   });

@@ -40,6 +40,7 @@ import { PlacePickers } from "#/components/equipment/pickers.tsx";
 import { useMainFolders } from "@loft/client/folders/mainFolders";
 import type { MainFolders } from "@loft/client/folders/mainFolders";
 import { useOpenSettings } from "#/components/frame/SettingsLink.tsx";
+import { AgentPicker } from "#/components/agents/AgentPicker.tsx";
 import { handOverTo } from "#/components/home/handOverTo.ts";
 import { Leaving, carryAll } from "#/components/home/Leaving.tsx";
 import { ModelPicker } from "#/components/models/ModelPicker.tsx";
@@ -293,11 +294,13 @@ function StartPage({
           disabled={choice === undefined || isClosed}
           model={
             <div className="contents" inert={isClosed}>
+              <AgentPicker {...thread.agent} {...(isPhone ? { part: "command" } : {})} />
               <ModelPicker isOfMessage {...offered} value={choice} level={thread.levels} onChange={thread.choose} />
             </div>
           }
           context={
             <div className="contents" inert={isClosed}>
+              {isPhone && <AgentPicker {...thread.agent} part="control" />}
               {project === undefined && isWithoutTabs && naming === undefined && (
                 <PlacePickers
                   value={equipped}

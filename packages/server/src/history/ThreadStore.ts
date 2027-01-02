@@ -1,3 +1,4 @@
+import type { AgentId } from "@loft/domain/AgentId";
 import { CallId } from "@loft/domain/CallId";
 import type { Stored } from "@loft/database/Store";
 import { ModelId, Effort } from "@loft/domain/Model";
@@ -52,10 +53,26 @@ export const WorkOfThread = Schema.Struct({
 });
 export type WorkOfThread = typeof WorkOfThread.Type;
 
+/** The agent that does the work of a thread, and whether the person has chosen it for that. */
+export interface ChosenAgent {
+  readonly id: AgentId;
+  readonly isByPerson: boolean;
+  /** Refs of what it has On there beside what whoever gave it the work has: see `AgentsOver`. */
+  readonly takes?: ReadonlyArray<string> | undefined;
+}
+
+/** Of one agent, in these projects and those inside, or one thread; each with its subagents. */
+export type HeldThreads =
+  | { readonly _tag: "All" }
+  | { readonly _tag: "Agent"; readonly id: AgentId }
+  | { readonly _tag: "Projects"; readonly ids: ReadonlyArray<ProjectId> }
+  | { readonly _tag: "Thread"; readonly id: ThreadId };
+
 export interface AddThread extends ThreadChoice {
   readonly projectId: ProjectId;
   readonly title: string;
   readonly startedBy: Thread["startedBy"];
+  readonly agent?: ChosenAgent | undefined;
   readonly newId?: string | undefined;
 }
 
@@ -65,6 +82,7 @@ export interface AddChild {
   readonly title: string;
   /** As its parent works without it. */
   readonly choice: ThreadChoice | undefined;
+  readonly agent?: ChosenAgent | undefined;
 }
 
 /** What an agent does as it starts one, and what a policy says of that. */
@@ -188,9 +206,19 @@ export class ThreadStore extends Context.Service<
     readonly forgetWakesAt: (but: ReadonlyArray<ThreadId>) => Stored<void>;
     /** What it says itself of how it works. A fork and a subagent begin without. */
     readonly setSettings: (id: ThreadId, settings: Lasting | null) => Stored<void>;
-    /** The one that a person has chosen; a fork and a subagent have it too. */
-    /** `isChosen` is for what the person says by hand. */
+    /**
+     * The one that a person has chosen; a fork and a subagent have it too. `isChosen` is for what the person says by hand.
+     * `holdLevel` has to follow where an agent holds the thread.
+     */
     readonly setLevel: (id: ThreadId, level: LevelId | null, isChosen?: boolean) => Stored<void>;
+    /**
+     * What servers go by that know no agents, in place of the thread's own level, which stays what it is. Nothing where no
+     * agent holds it to less than that.
+     */
+    readonly holdLevel: (id: ThreadId, level: LevelId | null) => Stored<void>;
+    readonly setAgent: (id: ThreadId, agent: ChosenAgent | null) => Stored<void>;
+    /** Threads that agents hold, each after the one that it was begun from, and those that were and have not been let go yet. */
+    readonly heldBy: (held: HeldThreads) => Stored<ReadonlyArray<ThreadId>>;
     /**
      * It is at work with what it has, and what waited for it to be at rest comes with that. Open again if it was closed,
      * unless it was only woken.

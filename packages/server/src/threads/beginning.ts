@@ -3,6 +3,7 @@ import { ask, makeAtomically, orDieAway } from "@loft/database/Store";
 import { storable } from "@loft/database/storable";
 import type * as Attachment from "@loft/domain/Attachment";
 import type * as Project from "@loft/domain/Project";
+import { startingAs } from "@loft/domain/Settings";
 import type * as Thread from "@loft/domain/Thread";
 import * as Effect from "effect/Effect";
 import { flow } from "effect/Function";
@@ -15,6 +16,8 @@ import type { Starting } from "../history/ThreadStore.ts";
 import { Profiles } from "../profiles/Profiles.ts";
 import { Projects } from "../projects/Projects.ts";
 import { instancesOf } from "./instancesOf.ts";
+import { makeChosenAgent } from "./chosenAgent.ts";
+import { makeHoldingLevels } from "./holdingLevels.ts";
 import { makeModelChoice } from "./modelChoice.ts";
 import { saidIn } from "./newMessage.ts";
 import { makeOneThread } from "./oneThread.ts";
@@ -33,6 +36,8 @@ export const makeBeginning = Effect.fn("makeBeginning")(function* () {
   const instances = yield* Instances;
   const transaction = flow(yield* makeAtomically(), orDieAway);
   const { get, meta } = yield* makeOneThread();
+  const chosenAgent = yield* makeChosenAgent();
+  const holdLevels = yield* makeHoldingLevels();
   const { checkModel, choiceBy, choiceForChild } = yield* makeModelChoice();
   const { claim, postWith, post, isForOutside } = yield* makePosting();
   const { queueIfFull } = yield* makeQueueing();
@@ -56,18 +61,28 @@ export const makeBeginning = Effect.fn("makeBeginning")(function* () {
       context,
       cache,
       level,
+      agentId,
       newId,
     }: Omit<Thread.StartThread, "message"> & { readonly newId?: string | undefined },
     message: NewMessage,
     titled: (files: ReadonlyArray<Attachment.Attachment>) => string,
     /** The agent that starts it, and what that is to access. */
-    started?: { readonly by: NonNullable<Thread.Thread["startedBy"]>; readonly as: Starting },
+    started?: {
+      readonly by: NonNullable<Thread.Thread["startedBy"]>;
+      readonly as: Starting;
+      readonly takes: ReadonlyArray<string> | undefined;
+    },
     prepare?: Prepare,
   ) {
     return yield* transaction(
       Effect.gen(function* () {
         const project = "projectId" in place ? yield* projects.get(place.projectId) : yield* beginWith(place);
-        const { settings } = yield* projects.equipped(project.id);
+        const equipped = yield* projects.equipped(project.id);
+        const agent =
+          agentId === undefined
+            ? undefined
+            : yield* chosenAgent(agentId, started === undefined ? "thread" : "subagent", equipped);
+        const settings = agent === undefined ? equipped.settings : startingAs(equipped.layers, agent);
         const choice = yield* profiles.choose(chosen, {
           starting: true,
           settings,
@@ -80,11 +95,21 @@ export const makeBeginning = Effect.fn("makeBeginning")(function* () {
         yield* checkModel(settings, choice, choice.setup?.profile, yield* isForOutside(message));
         const files = yield* claim(message, project.id);
         const id = yield* ask(
-          store.add({ ...choice, projectId: project.id, title: titled(files), startedBy: started?.by ?? null, newId }),
+          store.add({
+            ...choice,
+            projectId: project.id,
+            title: titled(files),
+            startedBy: started?.by ?? null,
+            agent: agent && { id: agent.id, isByPerson: started === undefined, takes: started?.takes },
+            newId,
+          }),
         );
         if (level !== undefined && !settings.level?.source.enforced) {
           // What an agent or a program begins has it from them.
           yield* ask(store.setLevel(id, level, message.source === "user" && message.through === undefined));
+        }
+        if (agent !== undefined) {
+          yield* holdLevels({ _tag: "Thread", id });
         }
         yield* projects.followTitle(project.id);
         yield* history.begin(id);
@@ -133,19 +158,34 @@ export const makeBeginning = Effect.fn("makeBeginning")(function* () {
     const { threadId, callId, isAwaited } = by;
     const from = yield* meta(threadId);
     const projectId = origin === "project" ? from.projectId : input.projectId;
-    const { settings } = yield* projects.equipped(projectId);
-    const choice = yield* choiceBy(from, settings, work);
+    const { agent, ...asked } = work ?? {};
+    const equipped = yield* projects.equipped(projectId);
+    const settings =
+      agent === undefined
+        ? equipped.settings
+        : startingAs(equipped.layers, yield* chosenAgent(agent.id, "subagent", equipped));
+    const choice = {
+      ...(yield* choiceBy(from, settings, asked)),
+      ...(agent === undefined ? {} : { agentId: agent.id }),
+    };
+    const takes = agent?.takes;
     const message = { source: "agent", text: task, handed, sender: by, script } as const;
     if (origin === "project") {
       const place = { parentId: projectId, environmentIds: input.environmentIds, name: title };
-      return yield* begin({ place, ...choice }, message, () => title, { by, as: "project.start" }, input.prepare);
+      return yield* begin(
+        { place, ...choice },
+        message,
+        () => title,
+        { by, as: "project.start", takes },
+        input.prepare,
+      );
     }
     // Who asked is told by the message, as with any other that it writes.
     return yield* begin(
       { place: { projectId }, ...choice },
       { ...message, by: { threadId, title: from.title, isAwaited } },
       () => title,
-      { by: { threadId, callId, isAwaited: false }, as: "thread.start" },
+      { by: { threadId, callId, isAwaited: false }, as: "thread.start", takes },
     );
   });
 
@@ -168,15 +208,28 @@ export const makeBeginning = Effect.fn("makeBeginning")(function* () {
       script,
     }) {
       const parent = yield* meta(parentId);
-      const { settings } = yield* projects.equipped(parent.projectId);
+      const begun = yield* ask(store.childOf(parentId, callId));
+      if (begun !== undefined) {
+        return begun;
+      }
+      const equipped = yield* projects.equipped(parent.projectId);
+      const agent = work?.agent && (yield* chosenAgent(work.agent.id, "subagent", equipped));
+      const settings = agent === undefined ? equipped.settings : startingAs(equipped.layers, agent);
       const chosen = yield* choiceForChild(parent, settings, work, true);
       yield* transaction(
         Effect.gen(function* () {
-          const id = yield* store.addChild({ parentId, callId, title: storable(title), choice: chosen });
+          const id = yield* store.addChild({
+            parentId,
+            callId,
+            title: storable(title),
+            choice: chosen,
+            agent: agent && { id: agent.id, isByPerson: false, takes: work.agent.takes },
+          });
           if (id !== undefined) {
             if (work?.level !== undefined && !settings.level?.source.enforced) {
               yield* store.setLevel(id, work.level);
             }
+            yield* holdLevels({ _tag: "Thread", id });
             const calledAt = knowsConversation ? yield* history.callAt(parentId, callId) : undefined;
             const before = calledAt === undefined ? 0 : ((yield* history.spokenAt(parentId, calledAt))?.before ?? 0);
             yield* history.begin(

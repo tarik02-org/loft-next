@@ -1,12 +1,13 @@
 import { PluginId } from "./Plugin.ts";
 import { expect, it } from "vite-plus/test";
 
+import { AgentId } from "./AgentId.ts";
 import { groupOf, InstanceRef, Levels as LevelsSchema } from "./Equipment.ts";
 import type { EquipmentWord, Level, Levels } from "./Equipment.ts";
-import { levelIn, standingIn } from "./Instance.ts";
+import { isWithoutEnvironment, levelIn, standingIn } from "./Instance.ts";
 import type { Instance } from "./Instance.ts";
 import { mentionHref, mentionsIn, parseMentionHref } from "./Mention.ts";
-import { layersOf, resolve } from "./Settings.ts";
+import { layersOf, resolve, startingAs } from "./Settings.ts";
 import { ZoneId } from "./Zone.ts";
 import * as Schema from "effect/Schema";
 import { ALL_ZONES, NO_ZONE, onlyIn } from "./Zones.ts";
@@ -71,6 +72,18 @@ it("goes by the group of an instance after its ref and before its kind, within e
   expect(of({ general: { "skill/github.com/tides/other/*": "off" } })).toEqual(["demand", "everything"]);
   // Nothing is in a group of another one, whatever it is called.
   expect(level({ general: all }, InstanceRef.make("skill/forms"))).toBe("demand");
+});
+
+it("takes an attached environment away where an agent has it Off, also where an enforced preset says so too", () => {
+  const source = { kind: "preset", id: "strict", name: "Strict", enforced: true } as const;
+  const equipment = { [NIMBUS]: "off" } as const;
+  const settings = startingAs([{ source, settings: { equipment } }], {
+    id: AgentId.make("00000000-0000-4000-8000-000000000001"),
+    name: "Reviewer",
+    settings: { equipment },
+  });
+  const view = { zoneId: A, words: [], settings, attached: new Set([NIMBUS]) };
+  expect(isWithoutEnvironment(view, NIMBUS)).toBe(true);
 });
 
 const readLevels = Schema.decodeUnknownSync(LevelsSchema);

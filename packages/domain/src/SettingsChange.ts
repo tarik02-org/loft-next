@@ -1,6 +1,8 @@
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 
+import { SAID_BY_AGENTS } from "./Agent.ts";
 import { CommitSettings } from "./CommitSettings.ts";
 import { FileSettings } from "./FileSettings.ts";
 import { ModelSettings } from "./ModelSettings.ts";
@@ -132,6 +134,10 @@ const changes = Schema.Struct({
 
 export const SettingsChange = Schema.Struct({ ...changes.fields, ...onlyGlobal }).pipe(Schema.decodeTo(changes));
 export type SettingsChange = typeof SettingsChange.Type;
+
+/** The same of an agent. */
+export const AgentSettingsChange = Schema.Struct(Struct.pick(changes.fields, SAID_BY_AGENTS));
+export type AgentSettingsChange = typeof AgentSettingsChange.Type;
 
 export const GlobalSettingsChange = Schema.Struct({
   ...changes.fields,

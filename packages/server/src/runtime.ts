@@ -107,6 +107,7 @@ import { AtWorkLive } from "./threads/AtWorkLive.ts";
 import { CeilingsLive } from "./threads/CeilingsLive.ts";
 import { PutAwayLive } from "./threads/PutAwayLive.ts";
 import { WaitingLive } from "./threads/WaitingLive.ts";
+import { HeldLevelsLive } from "./threads/HeldLevelsLive.ts";
 import { ThreadEventsLive } from "./threads/ThreadEventsLive.ts";
 import { ResumesLive } from "./threads/ResumesLive.ts";
 import { ResumeWorkLive } from "./threads/ResumeWorkLive.ts";
@@ -252,6 +253,7 @@ export const ServicesLive = (options: ServicesOptions = {}) =>
         Layer.mergeAll(
           AllUpdatesLive,
           CeilingsLive,
+          HeldLevelsLive,
           EndedThreadsLive,
           ResumesLive,
           ThreadEventsLive,

@@ -15,8 +15,9 @@ import { Button } from "@loft/ui/button";
 import { closeTop } from "@loft/ui/closing";
 import { Tip } from "@loft/ui/Tip";
 import { cn } from "@loft/ui/utils";
-import { ChevronLeftIcon, ListFilterIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, XIcon } from "lucide-react";
 
+import { ChangedButton } from "#/components/settings/onlyChanged.tsx";
 import { PresetPlace, presetPlace } from "#/components/settings/place.tsx";
 import { useGoBack } from "#/components/phone/BackButton.tsx";
 import { PlacePicker } from "#/components/settings/PlacePicker.tsx";
@@ -59,19 +60,7 @@ function PlaceControls({
 }: Controls & { readonly compact?: boolean }) {
   return (
     <>
-      {onChanged !== undefined && (
-        <Button
-          size="sm"
-          variant={onlyChanged ? "default" : "ghost-muted"}
-          aria-label="Changed"
-          className={compact ? "max-md:size-9 max-md:px-0" : undefined}
-          aria-pressed={onlyChanged}
-          onClick={onChanged}
-        >
-          <ListFilterIcon aria-hidden className={compact ? undefined : "max-md:hidden"} />
-          <span className={compact ? "max-md:sr-only" : undefined}>Changed</span>
-        </Button>
-      )}
+      {onChanged !== undefined && <ChangedButton isOn={onlyChanged} compact={compact} onToggle={onChanged} />}
       {hasPicker && <PlacePicker of={place} presets />}
     </>
   );

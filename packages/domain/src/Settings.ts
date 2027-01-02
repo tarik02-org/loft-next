@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import type { AgentId } from "./AgentId.ts";
 import { ProjectId } from "./ProjectId.ts";
 import type { Preset } from "./Preset.ts";
 import type { PluginId } from "./Plugin.ts";
@@ -197,7 +198,7 @@ export type Lasting = typeof Lasting.Type;
 
 /** The place that says something. */
 export const Source = Schema.Struct({
-  kind: Schema.Literals(["global", "zone", "project", "policy", "thread", "preset"]),
+  kind: Schema.Literals(["global", "zone", "project", "policy", "thread", "preset", "agent"]),
   enforced: Schema.optionalKey(Schema.Boolean),
   /** Projects may be called alike. There is none for everywhere. */
   id: Schema.NullOr(Schema.String),
@@ -279,6 +280,96 @@ export function layersOf(
   return places.flatMap((place, index) => (defaults.get(index) ?? []).concat(place)).concat(enforced);
 }
 
+/** An agent as its threads work by it. */
+export interface WorkingAgent {
+  readonly id: AgentId;
+  readonly name: string;
+  readonly settings: Pick<Settings, "instructions" | "model" | "effort" | "speed" | "level" | "equipment" | "plugins">;
+}
+
+/** The agents of a thread and of those that it was begun from. */
+export interface AgentsOver {
+  /** The nearest first. */
+  readonly line: ReadonlyArray<WorkingAgent>;
+  /** Whether the nearest is that of the thread itself. Only then it says how to work, and not just what there is. */
+  readonly isOwn: boolean;
+  /** Whether somebody without an agent began the work, so that no agent has more in it than its project gives. */
+  readonly isWithinPlaces: boolean;
+  /**
+   * Refs that the nearest has On, and that whoever gave it the work could have added without a question. They are On
+   * there, though those above it have them only on demand.
+   */
+  readonly takes: ReadonlyArray<string>;
+  /** The one that the person talks with, where that is an agent. What they bring in by hand there, they do in spite of it. */
+  readonly first: AgentId | undefined;
+}
+
+interface Bound {
+  readonly layers: ReadonlyArray<Layer>;
+  /** Whether only what is turned off there counts. */
+  readonly isForOff: boolean;
+}
+
+/** What holds a thread beside its layers. */
+export interface Within {
+  /** Nothing is more usual there than by each of these. */
+  readonly bounds: ReadonlyArray<Bound>;
+  /** But what is on demand by them may be On if it is among these refs. */
+  readonly takes: ReadonlySet<string>;
+  /** It goes no further than any of these. */
+  readonly levels: ReadonlyArray<Said<LevelId>>;
+}
+const NOT_HELD: Within = { bounds: [], takes: new Set(), levels: [] };
+
+/** An agent goes behind the places, and before what is enforced. Its level is in no layer: it must not stand in for a stricter one. */
+export function withAgents(
+  layers: ReadonlyArray<Layer>,
+  { line, isOwn, isWithinPlaces, takes }: AgentsOver,
+): { readonly layers: ReadonlyArray<Layer>; readonly within: Within } {
+  const enforcedAt = layers.findIndex(({ source }) => source.enforced);
+  const end = enforcedAt === -1 ? layers.length : enforcedAt;
+  const all = line.map(({ id, name, settings: { level, equipment, plugins, ...work } }, index) => {
+    const source = { kind: "agent", id, name } as const;
+    const settings = {
+      ...(isOwn && index === 0 ? work : {}),
+      ...(equipment === undefined ? {} : { equipment }),
+      ...(plugins === undefined ? {} : { plugins }),
+    };
+    return {
+      layers: [...layers.slice(0, end), { source, settings }, ...layers.slice(end)],
+      levels: level === undefined ? [] : [{ source, value: level }],
+    };
+  });
+  const [nearest, ...others] = all;
+  if (nearest === undefined) {
+    return { layers, within: NOT_HELD };
+  }
+  return {
+    layers: nearest.layers,
+    within: {
+      bounds: [
+        ...others.map((one) => ({ layers: one.layers, isForOff: false })),
+        // The person settles what would be asked about by choosing the agent, and not what they have turned off.
+        { layers, isForOff: !isWithinPlaces },
+      ],
+      takes: new Set(takes),
+      levels: all.flatMap((one) => one.levels),
+    },
+  };
+}
+
+/** What holds as an agent begins something in a place, with what it brings there by itself not yet counted. */
+export const startingAs = (layers: ReadonlyArray<Layer>, agent: WorkingAgent, isByPerson = false): Resolved => {
+  const held = withAgents(layers, {
+    line: [agent],
+    isOwn: true,
+    isWithinPlaces: !isByPerson,
+    takes: [],
+    first: isByPerson ? agent.id : undefined,
+  });
+  return resolve(held.layers, held.within);
+};
+
 /** What a thread says itself, behind all of `layersOf`: it is the narrowest place. All but its level is only for a while. */
 export const layerOfThread = (
   {
@@ -341,6 +432,7 @@ function picker<K extends keyof Settings>(layers: ReadonlyArray<Layer>, keys: re
     const complete =
       primary !== undefined &&
       (source.kind === "preset" ||
+        source.kind === "agent" ||
         typeof primary === "object" ||
         primary === false ||
         others.some((key) => settings[key] !== undefined));
@@ -380,8 +472,21 @@ const awakeSharesIn = (layers: ReadonlyArray<Layer>): ReadonlyArray<AwakeShare> 
   return [...shares.values()];
 };
 
+/** A plugin is used where nobody says otherwise, so one that says it isn't is enough. */
+const pluginsWithin = (layers: ReadonlyArray<Layer>, bounds: Within["bounds"]): ReadonlyMap<string, Said<boolean>> => {
+  const pluginsIn = (some: ReadonlyArray<Layer>) =>
+    byName(some.flatMap(({ source, settings: { plugins } }) => (plugins ? [{ source, value: plugins }] : [])));
+  const own = new Map(pluginsIn(layers));
+  for (const [id, said] of bounds.flatMap((bound) => [...pluginsIn(bound.layers)])) {
+    if (!said.value && own.get(id)?.value !== false) {
+      own.set(id, said);
+    }
+  }
+  return own;
+};
+
 /** What the layers say together. A new setting is a field above and its rule here. */
-export function resolve(layers: ReadonlyArray<Layer>) {
+export function resolve(layers: ReadonlyArray<Layer>, { bounds, takes, levels }: Within = NOT_HELD) {
   const said = <Key extends keyof Settings>(key: Key): ReadonlyArray<Said<NonNullable<Settings[Key]>>> =>
     layers.flatMap(({ source, settings }) => {
       const value = settings[key];
@@ -434,7 +539,7 @@ export function resolve(layers: ReadonlyArray<Layer>) {
     restrictions: adding(said("restrictions")),
     modelSettings: adding(said("modelSettings")),
     limits: adding(said("limits")),
-    plugins: byName(said("plugins")),
+    plugins: pluginsWithin(layers, bounds),
     pluginOptions: byName(said("pluginOptions")),
     settleAfterDays: replacing(said("settleAfterDays")),
     settleWhenDone: settle.at("settleWhenDone"),
@@ -462,6 +567,15 @@ export function resolve(layers: ReadonlyArray<Layer>) {
   } satisfies Record<keyof Settings, unknown>;
   return {
     ...values,
+    /** The same of `equipment`, for each that bounds it: see `levelIn` of `Instance.ts`. */
+    equipmentWithin: bounds.map(({ layers: bound, isForOff }) => ({
+      said: bound.flatMap(({ source, settings: { equipment } }) => (equipment ? [{ source, value: equipment }] : [])),
+      isForOff,
+    })),
+    /** `takes` of `Within`. */
+    takenAlong: takes,
+    /** Those of agents, each of which holds the thread beside `level`. */
+    agentLevels: levels,
     failoverFrom,
     awakeShares: awakeSharesIn(layers),
     pickerFrom: { model: model.source, handover: handover.source, settle: settle.source },

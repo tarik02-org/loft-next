@@ -12,7 +12,7 @@ import * as Fiber from "effect/Fiber";
 
 import type { Intended } from "../src/access/Access.ts";
 import { wentOn } from "../src/access/unanswered.ts";
-import { levelParty, REPORTED, withLimitOf } from "../src/history/Mark.ts";
+import { levelParties, REPORTED, withLimitOf } from "../src/history/Mark.ts";
 import type { Party } from "../src/history/Mark.ts";
 import { asking, comesTo, makeAccessHere, outcome } from "./support/kits/accessHere.ts";
 import type { AccessHere } from "./support/kits/accessHere.ts";
@@ -112,7 +112,7 @@ it.effect("asks on Full access before it looks beyond the family, as soon as any
     yield* here.setLevel(levelNamed([], "full"), id);
     const who = yield* here.outsider([everywhere("full")]);
     const unlimited = yield* here.outsider(null);
-    const lower = levelParty("work", "full", { threadId: id, at: 1 }) ?? [];
+    const lower = levelParties(["work"], "full", { threadId: id, at: 1 }) ?? [];
     for (const mark of [[who], [unlimited], withLimitOf([who], who.id, true) ?? [], REPORTED, lower]) {
       yield* here.isWrittenTo(id, ...mark);
       for (const kind of ["thread.search", "thread.read"] as const) {
@@ -256,7 +256,7 @@ it.effect(
     Effect.gen(function* () {
       const { here, id } = yield* harbour;
       yield* here.setLevel(levelNamed([], "full"), id);
-      yield* here.isWrittenTo(id, ...(levelParty("read", "full", { threadId: id, at: 1 }) ?? []));
+      yield* here.isWrittenTo(id, ...(levelParties(["read"], "full", { threadId: id, at: 1 }) ?? []));
       expect(yield* levelsOf(here, id)).toEqual(["Full access", "Read only"]);
       expect(yield* comesTo(here, id, START)).toContain("(Read only) does not allow this");
       // Nobody outside has a hand in that.
@@ -264,7 +264,7 @@ it.effect(
       yield* here.isWrittenTo(id);
       expect(yield* comesTo(here, id, START)).toBe("may");
       const of = { threadId: id, at: 1 };
-      expect([levelParty("full", "work", of), levelParty("work", "work", of)]).toEqual([null, null]);
+      expect([levelParties(["full"], "work", of), levelParties(["work"], "work", of)]).toEqual([null, null]);
     }),
 );
 
@@ -442,7 +442,7 @@ it.effect("asks for more of a sandbox where it asks for a new one, and where a r
     }
     yield* here.setLevel(levelNamed([], "work"), id);
     const from = yield* here.thread(projectId);
-    yield* here.isWrittenTo(id, ...(levelParty("ask", "work", { threadId: from, at: 5 }) ?? []));
+    yield* here.isWrittenTo(id, ...(levelParties(["ask"], "work", { threadId: from, at: 5 }) ?? []));
     expect(yield* asking(here, id, GROW)).toMatchObject({
       request: {
         ask: {
@@ -462,7 +462,7 @@ const written = Effect.fnUntraced(function* (level: LevelId = "work", at = 5) {
   const all = yield* harbour;
   const { here, projectId, id } = all;
   const from = yield* here.thread(projectId);
-  const party = levelParty(level, "full", { threadId: from, at }) ?? [];
+  const party = levelParties([level], "full", { threadId: from, at }) ?? [];
   yield* here.isWrittenTo(id, ...party);
   yield* here.setLevel(levelNamed([], "full"), id);
   return { ...all, from, party, choose: (when?: number) => here.setLevel(levelNamed([], "full"), id, when) };

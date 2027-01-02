@@ -91,7 +91,14 @@ const End = Schema.Struct({ at: Text, path: Text });
 const files = Schema.optionalKey(Schema.Array(End));
 
 /** With what something is started, as an agent says it. */
-const work = { model: optional, agent: optional, effort: optional, profile: optional, level: optional };
+const work = {
+  agent: optional,
+  model: optional,
+  harness: optional,
+  effort: optional,
+  profile: optional,
+  level: optional,
+};
 
 /**
  * The arguments that others read. A call may still have more wrong than these, and so may its tool have taken it: what

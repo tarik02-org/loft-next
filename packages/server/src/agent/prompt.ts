@@ -1,3 +1,4 @@
+import type { Agent } from "@loft/domain/Agent";
 import type { Environment } from "@loft/domain/Environment";
 import { ENV, refOf, SKILL } from "@loft/domain/Equipment";
 import { MANIFEST, MAX_DESCRIPTION } from "@loft/domain/Skill";
@@ -86,7 +87,7 @@ const tellRole = ({ isSubagent, canStart, isAwaited }: Role, knowsServers: boole
     ...(isSubagent
       ? []
       : [
-          "What you start knows nothing of this conversation: say everything it needs, and what to answer with. What comes of it comes as a message: go on with other work, or end your turn, and do not poll. Give a `model`, `agent`, `effort` or `level` (how far it goes without asking, at most as far as you), or a `profile` in place of the first three, only if the person or the task asks for another than usual. `start_options` says what there is.",
+          "What you start knows nothing of this conversation: say everything it needs, and what to answer with. What comes of it comes as a message: go on with other work, or end your turn, and do not poll. Give a `model`, `harness`, `effort` or `level` (how far it goes without asking, at most as far as you), or a `profile` in place of the first three, only if the person or the task asks for another than usual. `start_options` says what there is.",
         ]),
     ...(!isSubagent && knowsServers
       ? ["To wait for something to happen on an MCP server, `subscribe_to_event` and end your turn: never poll for it."]
@@ -141,11 +142,27 @@ export const instructionSettingParts = (instructions: ReadonlyArray<Said<string>
   ),
   ...instructions.map(({ source: { kind, id, name }, value }): Part => ({
     id: `${INSTRUCTIONS_PREFIX}${kind}${id === null ? "" : `/${id}`}`,
-    source: { kind, name },
+    // Older servers read these too, and know no agents.
+    source: { kind: kind === "agent" ? "thread" : kind, name },
     title: "Instructions",
     text: [`# Instructions: ${kind === "global" ? "for everything" : `${kind} ${name}`}`, "", value].join("\n"),
   })),
 ];
+
+/** So many are told with what each is for. Of more, only that they are there. */
+const MOST_AGENTS = 12;
+const agentList = (agents: ReadonlyArray<Pick<Agent, "name" | "description">>): string =>
+  agents.length === 0
+    ? ""
+    : [
+        "# Agents",
+        "",
+        "The person has set up agents for some kinds of work, each with instructions, a model and limits of its own. Where what you start is one of those, give the name as `agent`. Without it, nobody of these does it.",
+        "",
+        ...(agents.length > MOST_AGENTS
+          ? [`There are ${agents.length}: \`start_options\` lists them.`]
+          : agents.map(({ name, description }) => `- ${name}${description === undefined ? "" : `: ${description}`}`)),
+      ].join("\n");
 
 /** What the agent is told about where it works, in the order it reads that. */
 export function instructionParts(
@@ -156,6 +173,7 @@ export function instructionParts(
     made = "",
     computers = "",
     unlisted = "",
+    agents = [],
     contributed = [],
     instructions: frozenInstructions,
     ...role
@@ -168,6 +186,8 @@ export function instructionParts(
     readonly computers?: string;
     /** Of Loft's own tools that are in no request. */
     readonly unlisted?: string;
+    /** Those of the person that it can give work to. */
+    readonly agents?: ReadonlyArray<Pick<Agent, "name" | "description">>;
     /** What is told by place and by plugins. */
     readonly contributed?: ReadonlyArray<Part>;
     /** Frozen custom instructions from the start of the session, so edits go in `<context>` instead. */
@@ -189,6 +209,7 @@ export function instructionParts(
       goesOn: true,
       text: tellRole(role, hasServers || servers !== ""),
     },
+    ...section("agents", "Agents that it can give work to", agentList(agents)),
     ...plugins.map(({ plugin, name, instructions }, index): Part => ({
       // The tools of one may come in several parts.
       id: `${plugin}/tools${plugins.slice(0, index).some((one) => one.plugin === plugin) ? `-${index + 1}` : ""}`,

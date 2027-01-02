@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import { MadeLevelId } from "./LevelId.ts";
 import { visibleLevels } from "./LevelList.ts";
-import { isWithin, levelNamed, problemWithLevel } from "./Level.ts";
+import { isWithin, levelNamed, problemWithLevel, strictestLevel } from "./Level.ts";
 import type { Level } from "./Level.ts";
 import type { LevelId } from "./LevelId.ts";
 import { chainOf } from "./Permission.ts";
@@ -34,6 +34,25 @@ it("knows which go no further than one of them", () => {
   // Full access alone looks beyond the family unasked, which none of its rules says.
   const copy = made(...levelNamed([], "full").lines);
   expect([isWithin(copy, levelNamed([], "full")), isWithin(levelNamed([], "full"), copy)]).toEqual([true, false]);
+});
+
+const looking = (id: string, thing: Line["thing"]): Level => ({
+  ...made({ thing: { _tag: "Own", what: "files.change" }, word: "never" }, { thing, word: "never" }),
+  id: id as LevelId,
+});
+it("finds the strictest of several, also of two that are there to look", () => {
+  const read = levelNamed([], "read");
+  const still: Level = {
+    ...read,
+    id: "00000000-0000-4000-8000-000000000001" as LevelId,
+    lines: read.lines.map(({ thing }) => ({ thing, word: "never" })),
+  };
+  expect(strictestLevel([read, still])).toBe(still);
+  // Neither of these goes no further than the other.
+  const noThreads = looking("00000000-0000-4000-8000-000000000002", { _tag: "Own", what: "threads" });
+  const noWriting = looking("00000000-0000-4000-8000-000000000003", { _tag: "Tools", category: "write" });
+  expect(strictestLevel([noThreads, noWriting])).toEqual(read);
+  expect(strictestLevel([levelNamed([], "full"), read, levelNamed([], "ask")])).toEqual(read);
 });
 
 it("does not offer an Allow that loses to a final or more exact rule", () => {

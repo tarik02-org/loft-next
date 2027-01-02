@@ -92,6 +92,12 @@ const OWN = {
     keys: ["Mod+Shift+M"],
     slash: { word: "model", takes: "name", isChoice: true },
   },
+  "agent.choose": {
+    title: "Choose the agent",
+    group: MESSAGES,
+    keys: [],
+    slash: { word: "agent", takes: "name", isChoice: true },
+  },
   "level.choose": {
     title: "Choose the permission level",
     group: MESSAGES,
@@ -257,6 +263,7 @@ export type CommandId =
 /** How those stand that a message can begin with, before those of plugins: what one is likely to want first. */
 export const IN_MESSAGES: ReadonlyArray<string> = [
   "model.choose",
+  "agent.choose",
   "level.choose",
   "thread.compact",
   "thread.fork",

@@ -8,7 +8,7 @@ import * as Schema from "effect/Schema";
 const isPage = Schema.is(SettingsPageId);
 
 /** The parts of the app that have an address. Others at the same host, such as files, are of the server. */
-const PAGES = /^\/(?:$|(?:threads|projects)\/[^/]|(?:projects|environments)\/?$)/;
+const PAGES = /^\/(?:$|(?:threads|projects|agents)\/[^/]|(?:projects|environments|agents)\/?$)/;
 
 /** The path within the app that an address leads to, if it is one of this Loft. */
 export function ownPath(address: string, origin: string): string | undefined {

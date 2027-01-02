@@ -3,7 +3,7 @@ import { isInMoment, oncePerMoment } from "@loft/database/Moment";
 import { ENV, inheritedIn, kindOf, nameOf, refOf } from "@loft/domain/Equipment";
 import type { EquipmentWord, InstanceRef, WordsOfThread } from "@loft/domain/Equipment";
 import { NotFound } from "@loft/domain/error";
-import { withThreadWords } from "@loft/domain/Instance";
+import { isWithoutEnvironment, withThreadWords } from "@loft/domain/Instance";
 import { sayingsIn } from "@loft/domain/Policy";
 import type * as Project from "@loft/domain/Project";
 import { byId, lineTo } from "@loft/domain/projectTree";
@@ -13,6 +13,7 @@ import { isIn } from "@loft/domain/Zones";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
+import { AgentStore } from "../agents/AgentStore.ts";
 import { Catalog } from "../catalog/Catalog.ts";
 import type { Equipped, Projects } from "./Projects.ts";
 import { ProjectStore } from "./ProjectStore.ts";
@@ -32,10 +33,19 @@ const inWork = (
   return [...words, ...inheritedIn({ ...its, ofProject }, above)];
 };
 
+const NO_AGENTS: Settings.AgentsOver = {
+  line: [],
+  isOwn: false,
+  isWithinPlaces: true,
+  takes: [],
+  first: undefined,
+};
+
 /** A project with all that holds for it by those above it and its zone, and what policies say there. */
 export const makeEquipped = Effect.fn("makeEquipped")(function* () {
   const store = yield* ProjectStore;
   const catalog = yield* Catalog;
+  const agents = yield* AgentStore;
 
   const around = Effect.all({ zones: catalog.zones, defaults: catalog.defaults });
   const layersIn = (line: ReadonlyArray<Project.Project>, { zones, defaults }: Effect.Success<typeof around>) => {
@@ -49,10 +59,28 @@ export const makeEquipped = Effect.fn("makeEquipped")(function* () {
       const line = lineTo(byId(yield* ask(store.upFrom(id))), id);
       const parents = line.slice(0, -1);
       const own = line.at(-1) ?? (yield* new NotFound({ entity: "Project", id }));
-      const layers = layersIn(line, yield* around);
-      return { own, parents, settings: Settings.resolve(layers), layers };
+      const read = yield* around;
+      const layers = layersIn(line, read);
+      return { own, parents, settings: Settings.resolve(layers), layers, hasAgents: read.defaults.hasAgents };
     }),
   );
+  const askedOver = oncePerMoment((id: ThreadId) => ask(agents.over(id)));
+  const agentsOver = ({ hasAgents }: { readonly hasAgents: boolean }, id: ThreadId) =>
+    hasAgents ? askedOver(id) : Effect.succeed(NO_AGENTS);
+  /** The same with the agents that hold a thread, and with what it says itself. */
+  const configuredFor = Effect.fnUntraced(function* (
+    id: Project.ProjectId,
+    threadId: ThreadId,
+    own: ReadonlyArray<Settings.Layer> = [],
+  ) {
+    const project = yield* configured(id);
+    const over = yield* agentsOver(project, threadId);
+    if (over.line.length === 0 && own.length === 0) {
+      return project;
+    }
+    const { layers, within } = Settings.withAgents(project.layers, over);
+    return { ...project, layers, settings: Settings.resolve([...layers, ...own], within) };
+  });
   const settingsIn: Projects["Service"]["settingsIn"] = Effect.fn("Projects.settingsIn")((id) =>
     Effect.map(configured(id), ({ settings }) => settings),
   );
@@ -97,7 +125,8 @@ export const makeEquipped = Effect.fn("makeEquipped")(function* () {
   const ofAll = oncePerMoment((id: Project.ProjectId) => ask(store.wordsWithin(id)));
 
   const equipped: Projects["Service"]["equipped"] = Effect.fn("Projects.equipped")(function* (id, whose) {
-    const project = yield* configured(id);
+    const threadId = whose === "any" ? undefined : whose;
+    const project = threadId === undefined ? yield* configured(id) : yield* configuredFor(id, threadId);
     const { own, settings } = project;
     const all = whose === "any" ? yield* ofAll(id) : NONE;
     const line = whose === undefined || whose === "any" ? [] : yield* ofThread(whose);
@@ -118,15 +147,23 @@ export const makeEquipped = Effect.fn("makeEquipped")(function* () {
       { zoneId: own.zoneId, words: own.equipment, settings, attached: new Set(attached) },
       said,
     );
-    const here = environments.filter(
-      ({ name, zones }) => view.attached.has(refOf(ENV, name)) && isIn(zones, own.zoneId),
-    );
+    const byHand = threadId === undefined ? [] : ((yield* ofThread(threadId))[0]?.words ?? []);
+    const broughtByHand = {
+      agentId: threadId === undefined ? undefined : (yield* agentsOver(project, threadId)).first,
+      refs: new Set(byHand.filter(({ isHere, by }) => isHere && by === "person").map(({ ref }) => ref)),
+    };
+    const here = environments.filter(({ name, zones }) => {
+      const ref = refOf(ENV, name);
+      return (
+        view.attached.has(ref) && isIn(zones, own.zoneId) && !isWithoutEnvironment({ ...view, broughtByHand }, ref)
+      );
+    });
     const answer: Equipped = {
       ...project,
       environments: here,
-      view: { ...view, attached: new Set(here.map(({ name }) => refOf(ENV, name))) },
+      view: { ...view, broughtByHand, attached: new Set(here.map(({ name }) => refOf(ENV, name))) },
     };
     return answer;
   });
-  return { equipped, saidIn, configured, settingsIn, settingsOfMany };
+  return { equipped, saidIn, configured, configuredFor, settingsIn, settingsOfMany };
 });

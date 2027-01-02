@@ -10,6 +10,7 @@ export const SettingsPageName = Schema.Literals([
   "models",
   "apis",
   "agents",
+  "harnesses",
   "tasks",
   "profiles",
   "skills",

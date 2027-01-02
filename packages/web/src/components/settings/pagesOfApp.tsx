@@ -2,6 +2,7 @@ import { isSandbox } from "@loft/client/equipment/sandboxes";
 import { useEnvironments } from "@loft/client/queries/lists";
 import type { PluginId } from "@loft/domain/Plugin";
 
+import { agentsPage } from "#/components/agents/AgentsPage.tsx";
 import { sandboxesPage } from "#/components/environments/Sandboxes.tsx";
 import { PageOutline } from "#/components/frame/PageOutline.tsx";
 import { PartsPage } from "#/components/frame/PartsPage.tsx";
@@ -23,6 +24,9 @@ export function EnvironmentsPage() {
 
 const SANDBOXES = pageOf(alone(sandboxesPage));
 export const SandboxesPage = () => <PartsPage page={SANDBOXES} />;
+
+const AGENTS = pageOf(alone(agentsPage));
+export const AgentsPage = () => <PartsPage page={AGENTS} />;
 
 /** What a plugin has as a page of the app. */
 export function PluginPage({ plugin }: { readonly plugin: PluginId }) {

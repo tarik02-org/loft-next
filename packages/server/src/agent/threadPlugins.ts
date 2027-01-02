@@ -48,7 +48,7 @@ export const makeThreadPlugins = Effect.fn("makeThreadPlugins")(function* (
   const calling = Caller.of({ threadId, projectId, isSubagent, refreshTools });
 
   const mustBeUsed = Effect.fnUntraced(function* (plugin: PluginId, name: string) {
-    if (!(yield* plugins.isUsedIn(plugin, projectId))) {
+    if (!(yield* plugins.isUsedIn(plugin, projectId, threadId))) {
       return yield* Tool.failed(`The person turned ${name} off here. Go on without it.`);
     }
     return undefined;

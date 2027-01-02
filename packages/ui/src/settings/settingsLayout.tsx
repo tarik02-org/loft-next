@@ -473,6 +473,12 @@ export const ListFilter = ({ label, value, onChange, children }: ListFilterProps
       onChange={({ currentTarget }) => {
         onChange(currentTarget.value);
       }}
+      // What is looked for is no answer to a form that the list is in.
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+        }
+      }}
     />
     {children}
   </search>

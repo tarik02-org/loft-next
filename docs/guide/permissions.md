@@ -4,7 +4,7 @@ Permissions decide what agents do by themselves, what they ask you about, and wh
 
 ## Levels
 
-Every thread has a level. Choose it beside the model, or with `/level`.
+Every thread has a level. Choose it beside the model, or with `/level`. If the thread has an [agent of your own](agents.md#agents-of-your-own) with a limit, you can choose only levels within that.
 
 | Level           | What agents do                                                                    |
 | --------------- | --------------------------------------------------------------------------------- |

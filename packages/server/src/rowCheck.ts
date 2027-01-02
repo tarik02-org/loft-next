@@ -5,6 +5,7 @@ import * as Stream from "effect/Stream";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import { makeLeftCallStore } from "./agent/LeftCallStoreLive.ts";
+import { storedAgents } from "./agents/AgentStoreLive.ts";
 import { storedContextParts } from "./context/ContextsLive.ts";
 import { storedCredentials } from "./credentials/CredentialStoreLive.ts";
 import { makeComputerStore } from "./environments/ComputerStoreLive.ts";
@@ -43,6 +44,7 @@ import { makeHappeningStore } from "./threads/HappeningStoreLive.ts";
 
 /** `all` of each store, by the first of its tables. */
 const STORES: Readonly<Record<string, Effect.Effect<unknown, unknown, SqlClient.SqlClient>>> = {
+  agents: storedAgents,
   answered_mcp_servers: storedAnsweredServers,
   attachments: Effect.flatMap(makeAttachmentStore(), ({ all }) => all),
   branches: Effect.flatMap(makeBranchStore(), ({ all }) => all),

@@ -129,7 +129,7 @@ export const makeThreadContext = Effect.fn("makeThreadContext")(function* ({
     };
   });
   const askAll = (when: "message" | "session") =>
-    Effect.flatMap(plugins.contexts(projectId), (all) =>
+    Effect.flatMap(plugins.contexts(projectId, threadId), (all) =>
       Effect.forEach(
         all.flatMap((one) => (one.when === when ? [one] : [])),
         (one) =>
@@ -144,7 +144,7 @@ export const makeThreadContext = Effect.fn("makeThreadContext")(function* ({
   const askOf = (spoken: Spoken) =>
     spoken.writers.length + spoken.mentions.length === 0
       ? Effect.succeed([])
-      : Effect.flatMap(plugins.contexts(projectId), (all) =>
+      : Effect.flatMap(plugins.contexts(projectId, threadId), (all) =>
           Effect.forEach(
             all.flatMap((one) => (one.when === "spoken" ? [one] : [])),
             (one) =>
@@ -167,7 +167,10 @@ export const makeThreadContext = Effect.fn("makeThreadContext")(function* ({
         ).pipe(Effect.map((all) => all.flat()));
   /** What has changed since the agent was told last. Without a text it only knows something else. */
   const askChanges = Effect.fnUntraced(function* (changes: Known["changes"]) {
-    const all = [...ownChanges, ...(yield* plugins.contexts(projectId)).filter((one) => one.when === "changes")];
+    const all = [
+      ...ownChanges,
+      ...(yield* plugins.contexts(projectId, threadId)).filter((one) => one.when === "changes"),
+    ];
     const isOutside = yield* isForOutside;
     const asked = yield* Effect.forEach(
       all,
@@ -193,7 +196,7 @@ export const makeThreadContext = Effect.fn("makeThreadContext")(function* ({
   });
   /** What is told by place now. */
   const askPlaced = Effect.gen(function* () {
-    const ofPlugins = (yield* plugins.contexts(projectId)).flatMap((one) =>
+    const ofPlugins = (yield* plugins.contexts(projectId, threadId)).flatMap((one) =>
       one.when === "place"
         ? [
             {

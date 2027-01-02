@@ -1,5 +1,4 @@
 import type { NotFound } from "@loft/domain/error";
-import type { ProjectId } from "@loft/domain/Project";
 import { Source } from "@loft/domain/Settings";
 import type { Said } from "@loft/domain/Settings";
 import type { ThreadId } from "@loft/domain/Thread";
@@ -94,13 +93,13 @@ export function instructionsNews(
   return { text: renderChangedInstructions(current), known: now };
 }
 
-/** Tracks effective instructions for a thread's project and delivers updates in `<context>` on change. */
-export const instructionsSince = (projectId: ProjectId, promptParts: () => ReadonlyArray<Part> | undefined) =>
-  Effect.map(Projects, ({ settingsIn }) => ({
+/** Tracks effective instructions for a thread and delivers updates in `<context>` on change. */
+export const instructionsSince = (id: ThreadId, promptParts: () => ReadonlyArray<Part> | undefined) =>
+  Effect.map(Effect.all([Projects, Threads]), ([{ settingsOf }, { meta }]) => ({
     id: INSTRUCTIONS_CONTEXT_ID,
     title: "Instructions",
     tellSince: (last: Pick<ToldLast, "known" | "isForgotten">) =>
-      Effect.map(Effect.orDie(settingsIn(projectId)), ({ instructions }) => {
+      Effect.map(Effect.orDie(Effect.flatMap(meta(id), settingsOf)), ({ instructions }) => {
         const frozen = promptParts();
         const prompt = frozen === undefined ? knownInstructionsOf(instructions) : knownInstructionsFromParts(frozen);
         return instructionsNews(instructions, { ...last, prompt });
@@ -120,7 +119,7 @@ export const pendingInstructionsOf: (
   }
 
   const thread = yield* (yield* Threads).get(threadId);
-  const { instructions } = yield* Effect.orDie((yield* Projects).settingsIn(thread.projectId));
+  const { instructions } = yield* Effect.orDie((yield* Projects).settingsOf(thread));
   const { text } = instructionsNews(instructions, {
     known: known.known,
     isForgotten: known.isForgotten,

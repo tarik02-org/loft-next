@@ -22,7 +22,7 @@ import { Subagents } from "./Subagents.ts";
 const LOOK_AGAIN = Duration.minutes(1);
 
 /** What may let one begin, or never: how many may be at work, what is allowed, and whether who asked is still there. */
-const DECIDES: ReadonlySet<Change> = new Set(["settings", "presets", "zones", "policies", "projects"]);
+const DECIDES: ReadonlySet<Change> = new Set(["agents", "settings", "presets", "zones", "policies", "projects"]);
 
 /** Why one does not begin, for the agent that started it, and for the person who looks at it. */
 interface Refusal {
@@ -58,6 +58,13 @@ export const makeStartQueue = Effect.fn("makeStartQueue")(function* (
     const asker = askedBy === null ? undefined : Option.getOrUndefined(yield* Effect.option(threads.meta(askedBy)));
     if (asker === undefined) {
       return DELETED;
+    }
+    const agent = (yield* Effect.orDie(threads.meta(id))).agent;
+    if (agent?.isRemoved) {
+      return {
+        toAgent: `The agent ${agent.name} was removed.`,
+        toPerson: `Not started: the agent ${agent.name} was removed.`,
+      };
     }
     const call = { threadId: asker.id, callId };
     const from = by === "project.start" ? asker.projectId : projectId;

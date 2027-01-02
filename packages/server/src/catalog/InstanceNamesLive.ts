@@ -16,7 +16,7 @@ const encodeThing = Schema.encodeSync(Schema.fromJsonString(Thing));
 const thing = (ref: InstanceRef): string => encodeThing({ _tag: "Equipment", ref });
 
 /** Whatever has settings. */
-export const PLACES = ["global_settings", "zones", "projects", "settings_presets"] as const;
+export const PLACES = ["global_settings", "zones", "projects", "settings_presets", "agents"] as const;
 
 export const makeInstanceNames = Effect.fn("makeInstanceNames")(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -100,6 +100,9 @@ export const makeInstanceNames = Effect.fn("makeInstanceNames")(function* () {
     }
     yield* sql`UPDATE project_equipment SET ref = ${to} WHERE ref = ${from}`;
     yield* sql`UPDATE thread_equipment SET ref = ${to} WHERE ref = ${from}`;
+    yield* sql`
+        UPDATE threads SET agent_takes = array_replace(agent_takes, ${from}, ${to}) WHERE ${from}::text = ANY(agent_takes)
+      `;
     yield* sql`UPDATE equipment_declined SET ref = ${to} WHERE ref = ${from}`;
     yield* sql`UPDATE said_by_hand SET thing = ${thing(to)}::text::jsonb WHERE thing @> ${thing(from)}::text::jsonb`;
     yield* sql`

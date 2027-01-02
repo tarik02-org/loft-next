@@ -10,7 +10,7 @@ import {
   goingOnFrom,
   isOfSame,
   joined,
-  levelParty,
+  levelParties,
   limitingIn,
   placeParty,
   placesIn,
@@ -57,7 +57,7 @@ it("has nobody limit it whose limit was taken off, until something new of theirs
   expect(isOfSame(lifted, [anna, ben])).toBe(true);
 });
 
-const sentAt = (time: number) => levelParty("work", "full", { threadId: thread, at: time }) ?? [];
+const sentAt = (time: number) => levelParties(["work"], "full", { threadId: thread, at: time }) ?? [];
 
 it("keeps new limits out of a turn, including those brought back by a new word", () => {
   const lifted = withLimitOf([anna], anna.id, true);

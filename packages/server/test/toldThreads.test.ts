@@ -130,7 +130,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
         const { asker, other } = yield* inProject();
         const { apis, model } = yield* provide({ next: { protocol: "openai-completions" } });
         const { id } = yield* askedFor(other.id, question);
-        const change = { thread: linkTo(other.id), model: model("next"), agent: "Pi", when, continue: true };
+        const change = { thread: linkTo(other.id), model: model("next"), harness: "Pi", when, continue: true };
         expect(resultOf(yield* say(asker.id, call("tell_thread", change)))).toMatchObject({ isError: false });
         expect(apis.asked).toHaveLength(0);
         yield* (yield* Requests).answer(id, { _tag: "Said", said: [{ chosen: [], words: "North" }] });
@@ -173,7 +173,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const { apis, model } = yield* provide({ next: { protocol: "openai-completions" } });
       yield* askedFor(other.id, question);
       const to = { thread: linkTo(other.id), message: "Check the pier", when: "now", wait: false };
-      const change = { ...to, model: model("next"), agent: "Pi" };
+      const change = { ...to, model: model("next"), harness: "Pi" };
       for (const input of [to, { ...change, wake: false }]) {
         expect(resultOf(yield* say(asker.id, call("tell_thread", input)))).toMatchObject({
           isError: true,
@@ -203,7 +203,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
         call("tell_thread", {
           thread: linkTo(other.id),
           model: model("second"),
-          agent: "Pi",
+          harness: "Pi",
           when: "now",
           message: "Check the pier",
           wait: false,

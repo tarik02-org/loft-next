@@ -12,6 +12,7 @@ import { History } from "../history/History.ts";
 import { ThreadInbox } from "../history/ThreadInbox.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
 import { Projects } from "../projects/Projects.ts";
+import { makeHoldingLevels } from "./holdingLevels.ts";
 import { makeMissed } from "./missed.ts";
 import { makeModelChoice } from "./modelChoice.ts";
 import { makeOneThread } from "./oneThread.ts";
@@ -29,6 +30,7 @@ export const makeBranching = Effect.fn("makeBranching")(function* () {
   const engines = yield* Engines;
   const transaction = flow(yield* makeAtomically(), orDieAway);
   const { get, meta, turn } = yield* makeOneThread();
+  const holdLevels = yield* makeHoldingLevels();
   const { checkThread } = yield* makeModelChoice();
   const { post, hasCome } = yield* makePosting();
   const { giveUpStrays } = yield* makeMissed();
@@ -87,6 +89,7 @@ export const makeBranching = Effect.fn("makeBranching")(function* () {
       if (created === undefined) {
         return yield* new NotFound({ entity: "Thread", id });
       }
+      yield* holdLevels({ _tag: "Thread", id: created });
       yield* history.begin(created, { branchId: yield* history.branch(id), at });
       yield* projects.copyEquipment(id, created);
       yield* ask(tickets.copy(id, created));

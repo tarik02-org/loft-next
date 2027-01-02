@@ -121,7 +121,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
           allowed: [(yield* begin(claude)).engine, (yield* begin(gpt)).engine],
         };
         const said = `“All Claude models only on Second” is a rule of the project ${seen.name}`;
-        expect(seen.person).toBe(`${said}. Choose another model or agent.`);
+        expect(seen.person).toBe(`${said}. Choose another model or harness.`);
         expect(seen.profile).toBe(
           `The profile “On Pi ${seen.name}” may not be used: ${said}. Choose another profile or model.`,
         );

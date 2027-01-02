@@ -40,7 +40,7 @@ interface AgentsProps {
 }
 
 /** Which agent runs which models where nobody chooses. */
-export function Agents({ part, models, providers }: AgentsProps) {
+export function Harnesses({ part, models, providers }: AgentsProps) {
   const {
     local,
     modelSources: aboveWork,

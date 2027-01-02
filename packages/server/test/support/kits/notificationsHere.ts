@@ -102,7 +102,7 @@ export const makeNotificationsHere = Effect.gen(function* () {
       heardInLastTurn: (id) => of(id, ({ heard }) => heard),
       isForPerson: (id) => of(id, ({ isForPerson }) => isForPerson),
     }),
-    Layer.mock(Catalog, { defaults: Effect.sync(() => ({ settings, presets: [] })) }),
+    Layer.mock(Catalog, { defaults: Effect.sync(() => ({ settings, presets: [], hasAgents: false })) }),
     Layer.mock(Projects, {
       settingsOf: (thread) =>
         Effect.map(Clock.currentTimeMillis, (now) => {

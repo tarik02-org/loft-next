@@ -87,6 +87,9 @@ export const makeCeilings = Effect.fn("makeCeilings")(function* () {
     );
     const own = levelNamed(made, levelIn(settings));
     const others: Array<Held> = [
+      ...settings.agentLevels.map(({ source, value }): Held =>
+        Object.assign({}, levelNamed(made, value), { ofAgent: source.name }),
+      ),
       ...levelsIn(countingIn(mark, thread.levelChosenAt))
         .map(({ level, threadId = null }): Held => Object.assign({}, levelNamed(made, level), { ofThread: threadId }))
         .filter(({ id }) => id !== own.id),

@@ -13,7 +13,7 @@ import { usePlaceSettings } from "#/components/settings/place.tsx";
 import { thingsOf } from "#/components/frame/page.ts";
 import type { OwnPage } from "#/components/frame/page.ts";
 import { Failover } from "#/components/settings/agents/Failover.tsx";
-import { Agents } from "#/components/settings/agents/Agents.tsx";
+import { Harnesses } from "#/components/settings/agents/Harnesses.tsx";
 import { Restrictions, limitKey, restrictionKey } from "#/components/settings/agents/Restrictions.tsx";
 import { useOpenSource } from "#/components/settings/useOpenSource.ts";
 import { limitInWords } from "@loft/client/models/settingsWords";
@@ -25,12 +25,12 @@ export function ModelRules() {
   const models = useModels();
   const names = useProviderNames();
   const { profiles } = offeredBy({ models, profiles: useProfiles() }, settings);
-  const openSource = useOpenSource(agentsPage.name);
+  const openSource = useOpenSource(harnessesPage.name);
   return (
     <OpenSource value={openSource}>
       {kind !== "project" && <Problem error={problem} />}
       <Failover profiles={profiles} />
-      <Agents part={PARTS.agents} models={models} providers={names} />
+      <Harnesses part={PARTS.agents} models={models} providers={names} />
       <Restrictions
         part={PARTS.restrictions}
         models={models}
@@ -69,8 +69,8 @@ function useListed(): ReadonlyArray<SettingsThing> {
     );
 }
 
-export const agentsPage: OwnPage = {
-  ...PAGES.agents,
+export const harnessesPage: OwnPage = {
+  ...PAGES.harnesses,
   icon: WaypointsIcon,
   Things: thingsOf(useListed, (listed) => listed),
   body: ModelRules,

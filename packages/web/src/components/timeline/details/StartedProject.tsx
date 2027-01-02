@@ -40,7 +40,7 @@ export function StartedProject({ content, wraps }: { readonly content: Call; rea
             <FolderKanbanIcon />
             <span className="truncate">Open {project.name}</span>
           </Button>
-          {thread !== undefined && <WorksWith id={thread.id} />}
+          {thread !== undefined && <WorksWith id={thread.id} isNamed />}
         </div>
       )}
       {project === undefined && answer !== undefined && <p className="text-muted-foreground">{answer}</p>}

@@ -12,7 +12,7 @@ import { scriptOf } from "../scripts/scriptCalls.ts";
 import { alongOf } from "../threads/Forwards.ts";
 import type { HandedOn } from "../threads/Forwards.ts";
 import { Threads } from "../threads/Threads.ts";
-import { WORK } from "../starting/whoIsMeant.ts";
+import { WORK_AS } from "../starting/whoIsMeant.ts";
 import { makeReadable } from "../threads/readable.ts";
 import { makeSendingWork } from "./sendingWork.ts";
 import { Files, Forward, makeHandingOn, shownWith } from "./handingOn.ts";
@@ -55,7 +55,7 @@ export const makeStartThread = Effect.fn("makeStartThread")(function* (
       forward: Forward,
       files: Files,
       project: Schema.optionalKey(Schema.String.annotate({ description: "Its link; this one without it" })),
-      ...WORK,
+      ...WORK_AS,
       wait: Schema.optionalKey(
         Schema.Boolean.annotate({ description: "With `false` you are not told what comes of it" }),
       ),
@@ -86,8 +86,7 @@ export const makeStartThread = Effect.fn("makeStartThread")(function* (
         return project ?? (yield* Tool.failed("There is no such project, or it is in a zone you cannot reach."));
       });
       const project = yield* reached;
-      const { settings } = yield* Effect.orDie(projects.equipped(project.id));
-      const { work, inWords } = yield* forThread(asked, settings, callId);
+      const { work, inWords } = yield* forThread(asked, yield* Effect.orDie(projects.equipped(project.id)), callId);
       const looked = yield* handing.look({ forward, files }, asker);
       const detail = [title, ...(inWords === undefined ? [] : [`With: ${inWords}`]), shownWith(task, looked)].join(
         "\n\n",

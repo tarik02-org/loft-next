@@ -1,4 +1,7 @@
 import { ask, makeAtomically, orDieAway } from "@loft/database/Store";
+import type { AgentId } from "@loft/domain/AgentId";
+import { Rejected } from "@loft/domain/error";
+import { startingAs } from "@loft/domain/Settings";
 import type { Lasting } from "@loft/domain/Settings";
 import * as Thread from "@loft/domain/Thread";
 import * as Clock from "effect/Clock";
@@ -6,8 +9,11 @@ import * as Effect from "effect/Effect";
 import { flow } from "effect/Function";
 
 import { ThreadStore } from "../history/ThreadStore.ts";
+import type { ThreadMeta } from "../history/ThreadStore.ts";
 import { Profiles } from "../profiles/Profiles.ts";
 import { Projects } from "../projects/Projects.ts";
+import { makeChosenAgent } from "./chosenAgent.ts";
+import { makeHoldingLevels } from "./holdingLevels.ts";
 import { makeModelChoice } from "./modelChoice.ts";
 import { makeOneThread } from "./oneThread.ts";
 import type { Threads } from "./Threads.ts";
@@ -44,7 +50,9 @@ export const makeUpdate = Effect.fn("makeUpdate")(function* () {
   const profiles = yield* Profiles;
   const transaction = flow(yield* makeAtomically(), orDieAway);
   const { get, meta, turn } = yield* makeOneThread();
-  const { checkModel } = yield* makeModelChoice();
+  const chosenAgent = yield* makeChosenAgent();
+  const holdLevels = yield* makeHoldingLevels();
+  const { checkModel, usableDefault } = yield* makeModelChoice();
 
   const setTitle = Effect.fnUntraced(function* (
     { id, projectId }: Pick<Thread.Thread, "id" | "projectId">,
@@ -62,6 +70,28 @@ export const makeUpdate = Effect.fn("makeUpdate")(function* () {
     }
   }, transaction);
 
+  const chooseAgent = Effect.fnUntraced(function* (
+    { id, projectId, parent }: ThreadMeta,
+    agentId: AgentId | null,
+    withModel: boolean,
+  ) {
+    if (parent !== null) {
+      return yield* new Rejected({
+        reason: { _tag: "Invalid" },
+        detail: "A subagent keeps the agent that it was started with.",
+      });
+    }
+    const equipped = yield* projects.equipped(projectId);
+    const agent = agentId === null ? undefined : yield* chosenAgent(agentId, "thread", equipped);
+    yield* ask(store.setAgent(id, agent === undefined ? null : { id: agent.id, isByPerson: true }));
+    const model = agent?.settings.model;
+    if (agent !== undefined && model !== undefined && withModel) {
+      const choice = yield* usableDefault(startingAs(equipped.layers, agent), model);
+      yield* choice === undefined ? Effect.void : ask(store.choose(id, choice));
+    }
+    return undefined;
+  });
+
   const update = Effect.fn("Threads.update")(function* (
     id: Thread.ThreadId,
     change: Thread.UpdateThread,
@@ -71,6 +101,10 @@ export const makeUpdate = Effect.fn("makeUpdate")(function* () {
     yield* turn(id);
     const before = yield* meta(id);
     const { title, unread } = change;
+    const agentId = change.agentId === (before.agent?.id ?? null) ? undefined : change.agentId;
+    if (agentId !== undefined) {
+      yield* chooseAgent(before, agentId, change.model === undefined);
+    }
     if (
       [change.model, change.engine, change.effort, change.speed, change.context, change.cache].some(
         (said) => said !== undefined,
@@ -115,6 +149,9 @@ export const makeUpdate = Effect.fn("makeUpdate")(function* () {
       if (!level?.source.enforced) {
         yield* ask(store.setLevel(id, change.level, by === "person"));
       }
+    }
+    if (change.level !== undefined || agentId !== undefined) {
+      yield* holdLevels({ _tag: "Thread", id });
     }
     if (change.settings !== undefined || (change.isQuiet === false && before.settings?.settings.isQuiet)) {
       const settings = temporarySettings(before, change, yield* Clock.currentTimeMillis);

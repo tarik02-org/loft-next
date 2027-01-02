@@ -165,7 +165,7 @@ const PULLS = "Pull requests. 2 waiting for you";
 it("shows a few and unfolds the others in place, with the page that one is on in any case", async () => {
   await shows("Projects", PULLS, "Issues", "Environments", "Connections", "Show more");
   click("Show more");
-  await shows("Projects", PULLS, "Issues", "Environments", "Connections", "Show less", "Sandboxes", "Usage");
+  await shows("Projects", PULLS, "Issues", "Environments", "Connections", "Show less", "Sandboxes", "Agents", "Usage");
   expect(rowOf("Show less")?.getAttribute("aria-expanded")).toBe("true");
   click("Usage");
   await app.until("the page", () => document.querySelector("main h1")?.textContent === "Usage");
@@ -180,7 +180,7 @@ it("says behind “Show more” what waits there", async () => {
   await choose("Pull requests", "Behind “Show more”");
   await shows("Projects", "Issues", "Environments", "Connections", "Show more. 2 waiting for you");
   click("Show more");
-  await shows("Projects", "Issues", "Environments", "Connections", "Show less", PULLS, "Sandboxes", "Usage");
+  await shows("Projects", "Issues", "Environments", "Connections", "Show less", PULLS, "Sandboxes", "Agents", "Usage");
   // The row says it itself now.
   expect(rows().filter((name) => name.includes("waiting for you"))).toEqual([PULLS]);
   click("Show less");
@@ -222,7 +222,7 @@ it("has a menu that does all of it with the keyboard, and says where the row is 
     "Reset the pages",
   ]);
   await choose("Issues", "Behind “Show more”");
-  expect(heard()).toBe("Issues: Behind “Show more”, 1 of 3");
+  expect(heard()).toBe("Issues: Behind “Show more”, 1 of 4");
   await choose("Projects", "Reset the pages");
   await shows("Projects", PULLS, "Issues", "Environments", "Connections", "Show more");
 });
@@ -320,9 +320,9 @@ it("puts a page behind “Show more”, which unfolds only for as long as it is 
   expect(rows()).not.toContain("Usage");
   await app.until("what is behind it", () => rows().includes("Usage"));
   expect(rows()).toContain("Show less");
-  moveTo(60, middleAt(7));
+  moveTo(60, middleAt(8));
   await app.until("it to give way", () => givesWay("Usage"));
-  await drop(middleAt(7));
+  await drop(middleAt(8));
   await shows("Pull requests. 1 waiting for you", "Issues", "Projects", "Connections", "Show more");
   click("Show more");
   await shows(
@@ -332,6 +332,7 @@ it("puts a page behind “Show more”, which unfolds only for as long as it is 
     "Connections",
     "Show less",
     "Sandboxes",
+    "Agents",
     "Usage",
     "Environments",
   );
@@ -351,6 +352,7 @@ it("brings a page out from behind “Show more”, which stays as the person has
     "Connections",
     "Show less",
     "Sandboxes",
+    "Agents",
     "Usage",
   );
 });

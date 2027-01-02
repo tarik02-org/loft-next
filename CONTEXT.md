@@ -4,13 +4,13 @@ One name for each thing, in the app, its messages, the command line and the docs
 
 ## Who does the work
 
-- **Agent**: who you talk to, and who does the work. _Avoid_: engine, bot, assistant
+- **Agent**: who you talk to, and who does the work. You can set some up by a name, such as "Reviewer", with instructions, a **model** and limits of their own. A **thread** that has none of those says "No agent". _Avoid_: engine, bot, assistant, role, persona
 - **Subagent**: an **agent** that another one has started for a part of its work. _Avoid_: child, worker
 - **Harness**: the software that runs a **model** as an **agent**: Claude Agent, Pi, OpenCode, Antigravity. _Avoid_: engine, agent, runner
 - **Model**: what a **harness** asks, such as Claude Opus. _Avoid_: agent
 - **Provider**: where **models** come from, added with an API key or with your own account. _Avoid_: program, service
 - **Vendor**: who made a **model**, such as Anthropic. _Avoid_: maker, provider
-- **Profile**: a **model** and how it works, saved under a name. _Avoid_: preset
+- **Profile**: a **model** and how it works, saved under a name. An **agent** can use one. _Avoid_: preset
 - **App**: software outside of Loft that you let in. Loft's own is "the Loft app", and what Loft is registered as at a service is an "OAuth app". _Avoid_: program, access, client
 
 ## Where work is kept

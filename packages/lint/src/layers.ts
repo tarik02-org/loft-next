@@ -10,7 +10,7 @@ type Layers = ReadonlyArray<ReadonlyArray<string>>;
 
 const SERVER: Layers = [
   ["cluster", "registry", "site"],
-  ["catalog", "changes", "history", "secrets", "themes"],
+  ["agents", "catalog", "changes", "history", "secrets", "themes"],
   ["auth", "database", "drafts", "projections", "projects", "scripts", "search", "telemetry", "views"],
   ["credentials", "equipment", "references", "rpc"],
   ["blobs", "environments", "git", "providers"],

@@ -94,7 +94,7 @@ interface ComposerPickerProps {
   readonly tip: Pick<ComponentProps<typeof Tip>, "whenCut" | "says">;
   readonly popup: Pick<
     ComponentProps<typeof PopoverPopup>,
-    "side" | "width" | "className" | "finalFocus" | "onKeyDown"
+    "side" | "align" | "width" | "className" | "finalFocus" | "onKeyDown"
   >;
   readonly sheet: false | Pick<ComponentProps<typeof Sheet>, "label" | "isWhole">;
   readonly children: ReactNode;

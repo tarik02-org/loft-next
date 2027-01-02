@@ -11,7 +11,7 @@ import { Ceilings } from "../threads/Ceilings.ts";
 import { Threads } from "../threads/Threads.ts";
 import type { ThreadStore } from "../history/ThreadStore.ts";
 import { familyOf, makeReadable } from "../threads/readable.ts";
-import { countingIn, joined, levelParty } from "../history/Mark.ts";
+import { countingIn, joined, levelParties } from "../history/Mark.ts";
 import { markOf, standingOf } from "./standing.ts";
 
 export const makePluginReach = Effect.fn("makePluginReach")(function* () {
@@ -38,7 +38,7 @@ export const makePluginReach = Effect.fn("makePluginReach")(function* () {
         standing: yield* standingOf(
           joined([
             countingIn(yield* ask(marks.of(call)), caller.levelChosenAt),
-            levelParty(levelIn(own), levelIn(ofProject), {
+            levelParties([levelIn(own), ...own.agentLevels.map(({ value }) => value)], levelIn(ofProject), {
               threadId: call.threadId,
               at: yield* Clock.currentTimeMillis,
             }),

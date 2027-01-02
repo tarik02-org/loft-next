@@ -15,6 +15,7 @@
     "./Moment": "./src/Moment.ts",
     "./once": "./src/once.ts",
     "./oneAtATime": "./src/oneAtATime.ts",
+    "./scopes": "./src/scopes.ts",
     "./statements": "./src/statements.ts",
     "./Store": "./src/Store.ts",
     "./storable": "./src/storable.ts",

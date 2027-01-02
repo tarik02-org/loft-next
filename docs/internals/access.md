@@ -208,7 +208,7 @@ If an access is removed or expires while an agent works for it, the ceiling reac
 
 **An incompatible message waits.** `canJoin` compares what holds the turn with what would hold it with the message. The waker gives it a turn under its own mark. A note (`wake: false`) waits for a turn it can join instead. A running script can't read an answer that would change the limits on its turn.
 
-An agent can also ask `tell_thread` to switch an existing thread's `model`, `agent` (harness) and `effort`, or use a `profile`. It uses the choices of `start_thread` in the target project and `Threads.update`, as in the app. Give a `message` or, instead, `continue: true` for `Threads.goOn`. The latter resumes the original work without a message or a new request for an answer. If the other thread can go further, this needs the same approval as a message.
+An agent can also ask `tell_thread` to switch an existing thread's `model`, `harness` and `effort`, or use a `profile`. It uses the choices of `start_thread` in the target project and `Threads.update`, as in the app. Give a `message` or, instead, `continue: true` for `Threads.goOn`. The latter resumes the original work without a message or a new request for an answer. If the other thread can go further, this needs the same approval as a message.
 
 By default (`when: "next_turn"`), the switch does not interrupt the current turn. A harness that can reconfigure between steps may use the new model before that turn ends. With `when: "now"` the agent asks to stop a running turn as with `stop_thread`, including its calls and subagents. Loft checks permission and the levels first, waits for the run to end, then saves the switch and the message or continuation together. As with a separate stop, the caller no longer waits for the old answer. Give a message to ask for a new one. An immediate switch needs a model choice and a wake. Subagents cannot stop a turn.
 
@@ -217,6 +217,17 @@ Apps outside and agents acting for them can send messages but cannot switch mode
 **None of it is for others.** If somebody outside has a hand in the mark, also one whose limit was taken off, the levels in it count whatever the person chose. What others have reported has a sign for that in its mark (`isReport`), which limits nothing by itself. Else a report could get from the project's agent to a thread on Full access.
 
 **Which thread it is** is told by its ID alone, in `heldBy` of a turn and `because` of a question. The app looks up the title, so whoever may not see that thread is told none. A question in a chat has the title only in the owner's direct chat (`titlesFor` in `plugins/chat/src/server/asking.ts`): anywhere else others may read it, so it says "another thread".
+
+## Agents
+
+An agent that the person set up is one more layer, between the project and the thread (`withAgents` in `domain/src/Settings.ts`). It is asked for anew each time, and never copied, so a change counts at once for its level and with the next message for the rest. **It only narrows**: nobody gets more by an agent than without one.
+
+- **Its level is a limit.** `CeilingsLive` adds the level of the agent of the thread, and those of the agents of all threads above, to what holds a turn. The strictest word of them all counts for each action, as with other limits. `never` in a policy, hard rules and enforced presets are above all of it.
+- **Plain subagents are held too.** Work given without `agent` has none, so it gets no instructions of one, but what holds the thread above holds it as well: the level, and what is Off.
+- **Off stays off** for whoever it gives work to, whatever their agent says. "On" counts in full where the thread that gives the work has the equipment, or could add it without a question. Else it is asked about as usual. In another project, the level there counts too. Where the person chooses the agent, that settles what would be asked about, and what they have turned off there stays off. What was taken so is in `threads.agent_takes`, written as the work is given.
+- **Only the person makes, changes and chooses them.** `agents.*` are requests of the app. No tool and no access from outside has them. The tools that start work can name one that is for subagents, or for threads, and available there. They can't change the one of a thread: `tell_thread` has no such field.
+- **A removed one goes on** for the threads that have it, with the limits it had, and nobody can choose it anew. A fork of such a thread goes on with it too, as the fork is the same conversation: it has the same limits, and not more. The fork of a subagent has nobody above it any more, so what held it becomes its own level. What waits in the queue to be started as a removed one is refused.
+- **Older servers on the same database** know no agents, and go by `threads.level` alone. So that column has the strictest level that holds the thread, `own_level` what the person chose, and `held_level` what was written there. Where `level` and `held_level` differ, an older server has changed it since, and that is the choice of the person. `HeldLevelsLive` writes them again as agents, settings or projects change. If no single level is as strict as all of them together, it is Read only. Until the update is over, an older server still doesn't know of equipment that an agent has Off.
 
 ## Limited access
 

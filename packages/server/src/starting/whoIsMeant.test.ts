@@ -68,16 +68,16 @@ it.effect.each<readonly [Asked, unknown]>([
     { model: "openai/gpt-6-sol", effort: "high" },
   ],
   [
-    { model: "opus", agent: "pi" },
+    { model: "opus", harness: "pi" },
     { model: NEWEST, engine: PI },
   ],
   [
-    { model: "router/anthropic/claude-opus-5.6", agent: "Pi" },
+    { model: "router/anthropic/claude-opus-5.6", harness: "Pi" },
     { model: "router/anthropic/claude-opus-5.6", engine: PI },
   ],
   // Of what is usual there, all else stays.
   [{ effort: "low" }, { model: NEWEST, engine: AGENT, effort: "low" }],
-  [{ agent: "Pi" }, { model: NEWEST, engine: PI }],
+  [{ harness: "Pi" }, { model: NEWEST, engine: PI }],
   [{ profile: "careful" }, { model: { profile: "p" } }],
   [{ level: "read" }, { level: "read" }],
 ])("takes %j for what it means", ([asked, work]) =>
@@ -89,8 +89,8 @@ it.effect.each<readonly [Asked, unknown]>([
 it.effect.each<readonly [Asked, ReadonlyArray<string>]>([
   [{ model: "gpt" }, ["openai/gpt-6-sol", "openai/gpt-6-luna"]],
   [{ model: "gemini" }, ["anthropic/claude-opus-5-6", "openai/gpt-6-sol"]],
-  [{ model: "gpt sol", agent: "claude" }, ["GPT-6 Sol", "Pi"]],
-  [{ model: "opus", agent: "Pi", effort: "high" }, ["Pi", "low"]],
+  [{ model: "gpt sol", harness: "claude" }, ["GPT-6 Sol", "Pi"]],
+  [{ model: "opus", harness: "Pi", effort: "high" }, ["Pi", "low"]],
   [{ model: "opus", effort: "max" }, ["Claude Agent", "low, medium, high"]],
   [{ profile: "Quick" }, ["Careful work"]],
   [{ profile: "careful", effort: "low" }, ["a profile", "effort"]],

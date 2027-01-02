@@ -466,6 +466,11 @@ export const PAGES = {
   },
   agents: {
     name: "agents",
+    title: "Agents",
+    words: "agent subagent role persona instructions reviewer delegate custom",
+  },
+  harnesses: {
+    name: "harnesses",
     title: "Harnesses",
     isByPlace: true,
     words: "agents harness engine default restrictions which model runs",
@@ -527,7 +532,8 @@ export const PARTS_ON: Readonly<Record<KnownPageName, ReadonlyArray<SettingsPart
   notifications: Object.values(NOTIFICATIONS),
   models: [],
   apis: Object.values(HEALTH),
-  agents: [...Object.values(BACKUPS), ...Object.values(HARNESSES)],
+  agents: [],
+  harnesses: [...Object.values(BACKUPS), ...Object.values(HARNESSES)],
   tasks: Object.values(TASKS),
   profiles: [],
   skills: [],

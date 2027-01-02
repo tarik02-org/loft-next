@@ -1,3 +1,5 @@
+import { useAgentOfThread, useOfferedAgents } from "@loft/client/choosing/agentNow";
+import type { AgentChoice } from "@loft/client/choosing/agentNow";
 import { useThreadEquipping } from "@loft/client/queries/equipping";
 import { useShells } from "@loft/client/queries/terminals";
 import { useLift, useUpdateThread } from "@loft/client/queries/threads";
@@ -30,6 +32,7 @@ import { useArriving } from "#/components/home/useArriving.ts";
 import type { LevelChoice } from "@loft/client/choosing/levelNow";
 import { InsteadLine } from "#/components/models/InsteadLine.tsx";
 import { insteadName } from "@loft/client/models/insteadWords";
+import { AgentPicker } from "#/components/agents/AgentPicker.tsx";
 import { ModelPicker } from "#/components/models/ModelPicker.tsx";
 import { AsksSigns } from "#/components/plugins/AsksElsewhere.tsx";
 import { PluginControls } from "#/components/plugins/PluginControls.tsx";
@@ -123,9 +126,24 @@ export function ThreadComposer({
   });
   const { insteadOf } = thread;
   const instead = insteadOf && { insteadOf, name: insteadName({ ...thread, insteadOf }, offered.models) };
+  const agentOfThread = useAgentOfThread(thread);
+  const agents = useOfferedAgents(project.zoneId, settings);
+  /** What was chosen a moment ago. */
+  const wanted = update.isPending ? update.variables.agentId : undefined;
+  const agent: AgentChoice = {
+    offered: agents,
+    chosen: wanted === undefined ? agentOfThread.own : agents.find(({ id }) => id === wanted),
+    onChange:
+      thread.parent === null
+        ? (agentId) => {
+            update.mutate({ agentId }, { failed: SHOWN_HERE });
+          }
+        : undefined,
+  };
   const level: LevelChoice = {
     own: thread.level,
     above: settings.level,
+    ofAgents: agentOfThread.levels,
     turn:
       state === "running"
         ? {
@@ -173,27 +191,31 @@ export function ThreadComposer({
           editing !== undefined ? "Edit your message" : state === "running" ? "Add to the running task" : "Reply"
         }
         model={
-          <ModelPicker
-            isOfMessage
-            canHandOver={turns.length > 0}
-            isSubagent={thread.parent !== null}
-            insteadOf={instead?.name}
-            footer={
-              <>
-                {instead && <InsteadLine {...instead} />}
-                <HandoverLine threadId={thread.id} models={offered.models} />
-              </>
-            }
-            level={level}
-            {...offered}
-            value={update.isPending ? { ...choiceOf(thread), ...update.variables } : choiceOf(thread)}
-            onChange={(chosen) => {
-              update.mutate(chosen, { failed: SHOWN_HERE });
-            }}
-          />
+          <>
+            <AgentPicker {...agent} {...(isPhone ? { part: "command" } : {})} />
+            <ModelPicker
+              isOfMessage
+              canHandOver={turns.length > 0}
+              isSubagent={thread.parent !== null}
+              insteadOf={instead?.name}
+              footer={
+                <>
+                  {instead && <InsteadLine {...instead} />}
+                  <HandoverLine threadId={thread.id} models={offered.models} />
+                </>
+              }
+              level={level}
+              {...offered}
+              value={update.isPending ? { ...choiceOf(thread), ...update.variables } : choiceOf(thread)}
+              onChange={(chosen) => {
+                update.mutate(chosen, { failed: SHOWN_HERE });
+              }}
+            />
+          </>
         }
         context={
           <>
+            {isPhone && <AgentPicker {...agent} part="control" />}
             <EquipmentMenu {...equipment} />
             {!isPhone && <EnvironmentNotices environmentIds={project.environmentIds} />}
             <PluginControls thread={thread} project={project} />

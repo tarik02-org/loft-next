@@ -34,12 +34,13 @@ export function LevelPicker({
   end,
   own,
   above,
+  ofAgents,
   turn,
   isOpenAtFirst = false,
   onLeave,
   onChange,
 }: LevelPickerProps) {
-  const { visible, chosen, asAbove, from, others } = useLevelNow({ own, above, turn });
+  const { visible, chosen, asAbove, from, heldBy, others } = useLevelNow({ own, above, ofAgents, turn });
   return (
     <Menu defaultOpen={isOpenAtFirst}>
       <MenuTrigger
@@ -75,6 +76,7 @@ export function LevelPicker({
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>
+        {heldBy !== "" && <p className="px-2 py-1 text-xs text-pretty text-muted-foreground">{heldBy}</p>}
         {others !== undefined && (
           <InThisTurn
             others={others}

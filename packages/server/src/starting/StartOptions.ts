@@ -8,7 +8,7 @@ import { eachModel } from "@loft/domain/whoRuns";
 import * as Schema from "effect/Schema";
 import type { Choice } from "../profiles/Profiles.ts";
 
-import { agentNamed, effortsOf } from "./whoIsMeant.ts";
+import { harnessNamed, effortsOf } from "./whoIsMeant.ts";
 import type { Offers, Ways } from "./whoIsMeant.ts";
 
 // What an agent can start, and with what: the answer of `start_options`. A script has it as it stands here.
@@ -17,7 +17,7 @@ const Works = Schema.Struct({
   /** Its name, if it works by one. */
   profile: Schema.optionalKey(Schema.String),
   model: ModelId,
-  agent: Schema.NullOr(Schema.String),
+  harness: Schema.NullOr(Schema.String),
   /** Left out where nobody offers the model now. */
   effort: Schema.optionalKey(Effort),
   speed: Schema.optionalKey(Speed),
@@ -69,6 +69,10 @@ const Choices = Schema.TaggedStruct("Choices", {
     subagent: Schema.optionalKey(Works),
     image: Schema.optionalKey(ModelId),
   }),
+  /** Those that the person has set up, and that can be given work there. Left out where there is none. */
+  agents: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ agent: Schema.String, purpose: Schema.optionalKey(Schema.String) })),
+  ),
   profiles: Schema.Array(
     Schema.Struct({ ...Works.fields, profile: Schema.String, purpose: Schema.optionalKey(Schema.String) }),
   ),
@@ -78,7 +82,7 @@ const Choices = Schema.TaggedStruct("Choices", {
       model: ModelId,
       ...known,
       /** The one first that runs it where nobody says which. */
-      agents: Schema.Array(Schema.String),
+      harnesses: Schema.Array(Schema.String),
       efforts: Schema.Array(Effort),
       price: Rate,
     }),
@@ -107,7 +111,7 @@ const Models = Schema.TaggedStruct("Models", {
       ways: Schema.Array(
         Schema.Struct({
           model: ModelId,
-          agent: Schema.String,
+          harness: Schema.String,
           efforts: Schema.Array(Effort),
           /** Its provider is at a limit until then, in milliseconds since the epoch. */
           limitedUntil: Schema.optionalKey(Schema.Finite),
@@ -147,7 +151,7 @@ export const worksWith = (
     ...(speedFor(found, speed) === "normal" || speed === undefined ? {} : { speed }),
     ...(profile === undefined ? {} : { profile }),
     model,
-    agent: engine === null ? null : agentNamed(offers, engine),
+    harness: engine === null ? null : harnessNamed(offers, engine),
     ...(found === undefined ? {} : { effort: workFor(offers.settings, found, engine, { effort }, isSubagent).effort }),
   };
 };
@@ -163,7 +167,7 @@ export const imageMaker = ({ id, name, vendor, takes, price }: ImageModel): Imag
 
 export const choicesIn = (
   offers: Offers,
-  more: Pick<Choices, "imageModels" | "own" | "project" | "usual" | "room">,
+  more: Pick<Choices, "agents" | "imageModels" | "own" | "project" | "usual" | "room">,
 ): Choices => ({
   _tag: "Choices",
   ...more,
@@ -179,7 +183,7 @@ export const choicesIn = (
           {
             model: usual.id,
             name: usual.name,
-            agents: [...new Set([usual, ...others].map(({ engine }) => agentNamed(offers, engine)))],
+            harnesses: [...new Set([usual, ...others].map(({ engine }) => harnessNamed(offers, engine)))],
             efforts: effortsOf(offers.settings, usual),
             window: usual.facts.window,
             price: rateOf(usual.facts.price),
@@ -218,7 +222,7 @@ export const modelsIn = (
           .map((one) => one.until);
         return {
           model: way.id,
-          agent: agentNamed(offers, way.engine),
+          harness: harnessNamed(offers, way.engine),
           efforts: effortsOf(offers.settings, way),
           ...(until.length === 0 ? {} : { limitedUntil: Math.max(...until) }),
         };

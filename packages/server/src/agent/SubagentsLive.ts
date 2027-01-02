@@ -24,7 +24,7 @@ import { ThreadEvents } from "../threads/ThreadEvents.ts";
 import { ThreadWakes } from "../threads/ThreadWakes.ts";
 import { ThreadServerStore } from "../mcp/ThreadServerStore.ts";
 import { Projects } from "../projects/Projects.ts";
-import { WORK } from "../starting/whoIsMeant.ts";
+import { WORK_AS } from "../starting/whoIsMeant.ts";
 import { GoingCalls } from "./GoingCalls.ts";
 import { Forward } from "./handingOn.ts";
 import { makeHolds } from "./holds.ts";
@@ -100,7 +100,7 @@ export const makeSubagents = Effect.fn("makeSubagents")(function* () {
           title: Schema.String.annotate({ description: "For the person, in a few words" }),
           task: Schema.NonEmptyString,
           forward: Forward,
-          ...WORK,
+          ...WORK_AS,
           mcp_servers: Schema.optionalKey(
             Schema.Array(Schema.String).annotate({
               description: "Of those that you have connected with `connect_mcp`, the names of what it is to have too",
@@ -122,8 +122,7 @@ export const makeSubagents = Effect.fn("makeSubagents")(function* () {
         ) {
           const { callId } = call;
           // Asked again at every call: settings and providers change while the thread's session is open.
-          const { settings } = yield* Effect.orDie(projects.equipped(projectId));
-          const { work } = yield* forChild(asked, settings, callId);
+          const { work } = yield* forChild(asked, yield* Effect.orDie(projects.equipped(projectId)), callId);
           const own = given.length === 0 ? [] : yield* ask(connected.ofThread(parentId));
           const servers = own.filter(({ name }) => given.some((one) => one === name));
           if (servers.length < new Set(given).size) {
@@ -145,8 +144,8 @@ export const makeSubagents = Effect.fn("makeSubagents")(function* () {
               }
               const isBegun = siblings.some((child) => child.parent?.callId === callId);
               const handed = isBegun ? undefined : yield* take({ forward }, { threadId: parentId, callId });
-              const child = yield* Effect.orDie(
-                threads.createChild({
+              const child = yield* threads
+                .createChild({
                   parentId,
                   callId,
                   title,
@@ -155,8 +154,8 @@ export const makeSubagents = Effect.fn("makeSubagents")(function* () {
                   work,
                   knowsConversation: isTold,
                   script: scriptOf(call),
-                }),
-              );
+                })
+                .pipe(Effect.catchTags({ NotFound: Effect.die, Rejected: Tool.toFailure }));
               yield* Effect.forEach(servers, (one) => ask(connected.put({ ...one, threadId: child.id })), {
                 discard: true,
               });
