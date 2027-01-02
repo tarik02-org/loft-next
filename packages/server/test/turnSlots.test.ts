@@ -24,7 +24,7 @@ import { quiet, settled, start, thread, unasked } from "./support/loft/acting.ts
 import { LoftThatStops, onServer, restart, startAnother } from "./support/loft/loftTest.ts";
 import { call, reportsIn, resultOf } from "./support/plain.ts";
 import { EVERYTHING } from "./support/policies.ts";
-import { itemsOf, lastPosition } from "./support/threads.ts";
+import { itemsOf, keptOf, lastPosition } from "./support/threads.ts";
 
 const options = { clock: hastenedTo(0.02, Duration.seconds(10)) };
 /** Some seconds of an answer, for which its model is at work all the time. */
@@ -123,7 +123,7 @@ layer(LoftThatStops(options), { excludeTestServices: true, timeout: "1 minute" }
           const rested = yield* get(stopped.id).pipe(waitUntil("it at rest", ({ state }) => state !== "running"));
           expect(rested).toMatchObject({ result: "stopped", held: 1 });
           expect(yield* pending(yield* ThreadInbox, stopped.id)).toMatchObject([{ isHeld: true }]);
-          expect(yield* itemsOf(stopped.id)).toHaveLength(before);
+          expect(yield* keptOf(stopped.id)).toHaveLength(before);
           yield* (yield* AgentRunner).stop(busy.id);
         }),
       ),

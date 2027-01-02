@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import * as JsonText from "@loft/utils/JsonText";
 import { createServer } from "@loft/utils/adapters/NodeHttp";
 import * as Deferred from "effect/Deferred";
@@ -17,11 +17,12 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 // Speaks as Anthropic's API does, with a stand-in for a model: `! tool {json}` calls a tool, and several such lines
 // call several at once, but one behind `then ` waits for those above it; `$ command` runs it; `?` is answered with all messages that it was given, `end?` with the end of what the last tool answered,
 // `images?` with how many it sees, `effort?` with how hard it is to think, `refuse?` with an error; anything else with
-// itself, word by word. `% words` before calls is a block of thinking. Where it has `finish`, it gives its answers with that, but not `= words`, which are said alone.
+// itself, word by word. `% words` before calls is a block of thinking. Where it has `status`, it gives its answers with that, but not `= words`, which are said alone. If that is refused, it says that it waits.
 
 const Block = Schema.Struct({
   type: Schema.String,
   text: Schema.optionalKey(Schema.String),
+  name: Schema.optionalKey(Schema.String),
   is_error: Schema.optionalKey(Schema.Boolean),
   content: Schema.optionalKey(Schema.Json),
 });
@@ -128,14 +129,20 @@ const answerTo = ({ messages, output_config: { effort = "as usual" } = {} }: typ
   return calls.length > 0 ? { thoughts, text: "", calls } : { text: `You said: ${asked}`, calls: [] };
 };
 
+const isStatus = (name: string) => name === STATUS_TOOL || name.endsWith(`__loft__${STATUS_TOOL}`);
+
 /** As an agent that another one gave work: with the tool for that, unless something is wrong or the words are to be alone. */
 const finished = (answer: Answer | Refusal, { messages, tools = [] }: typeof Asked.Type): Answer | Refusal => {
   const isFailed = messages
     .slice(-1)
     .flatMap(blocksOf)
     .some((block) => block.is_error === true);
+  const calledLast = messages.findLast(({ role }) => role === "assistant");
+  if (isFailed && calledLast !== undefined && blocksOf(calledLast).some(({ name = "" }) => isStatus(name))) {
+    return { text: "", calls: [{ name: STATUS_TOOL, input: { state: "waiting" } }] };
+  }
   const isAlone = messages.flatMap(saidIn).at(-1)?.startsWith(ALONE) === true;
-  const has = tools.some(({ name }) => name.endsWith(`__loft__${FINISH_TOOL}`));
+  const has = tools.some(({ name }) => isStatus(name));
   return !has ||
     "status" in answer ||
     answer.calls.length > 0 ||
@@ -143,7 +150,7 @@ const finished = (answer: Answer | Refusal, { messages, tools = [] }: typeof Ask
     isAlone ||
     answer.text.includes("<summary>")
     ? answer
-    : { text: "", calls: [{ name: FINISH_TOOL, input: { status: "completed", answer: answer.text } }] };
+    : { text: "", calls: [{ name: STATUS_TOOL, input: { state: "done", answer: answer.text } }] };
 };
 
 export interface Refusal {
@@ -221,6 +228,8 @@ export const makeStandIn = Effect.fnUntraced(function* ({
   let hushed = 0;
   /** What the next answers wait for in their middle, one for each. */
   const halts: Array<Deferred.Deferred<void>> = [];
+  /** What ends the next answers in the middle of their call: they are as long as they may be, or the connection breaks. */
+  const cutOffs: Array<"longest" | "broken"> = [];
   let count = 0;
 
   const refuse = ({ status, type, message, retryAfter }: Refusal) =>
@@ -270,15 +279,17 @@ export const makeStandIn = Effect.fnUntraced(function* ({
       const id = `toolu_${globalThis.crypto.randomUUID().replaceAll("-", "")}`;
       return [
         { type: "content_block_start", index, content_block: { type: "tool_use", id, name: givenAs(name), input: {} } },
-        {
+        ...(JsonText.of(input).match(/[^]{1,64}/g) ?? []).map((piece): Event => ({
           type: "content_block_delta",
           index,
-          delta: { type: "input_json_delta", partial_json: JsonText.of(input) },
-        },
+          delta: { type: "input_json_delta", partial_json: piece },
+        })),
         { type: "content_block_stop", index },
       ];
     });
-    const stop = { stop_reason: calls.length > 0 ? "tool_use" : "end_turn", stop_sequence: null };
+    const cutOff = calls.length > 0 ? cutOffs.shift() : undefined;
+    const reason = cutOff === "longest" ? "max_tokens" : calls.length > 0 ? "tool_use" : "end_turn";
+    const stop = { stop_reason: reason, stop_sequence: null };
     const end: ReadonlyArray<Event> = [
       { type: "message_delta", delta: stop, usage: { output_tokens: words.length + calls.length } },
       { type: "message_stop" },
@@ -291,12 +302,20 @@ export const makeStandIn = Effect.fnUntraced(function* ({
     ]);
     const opened: Event = { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } };
     const closed: Event = { type: "content_block_stop", index: 0 };
-    const half = words.length === 0 ? Math.floor(called.length / 2) : 0;
-    const calling = Stream.fromIterable(called.slice(0, half).flat()).pipe(
+    const sent = called.flat();
+    // Between two calls, or in the middle of the only one.
+    const before =
+      called.length === 1 ? Math.floor(sent.length / 2) : called.slice(0, Math.floor(called.length / 2)).flat().length;
+    const half = words.length === 0 ? before : 0;
+    const calling = Stream.fromIterable(sent.slice(0, half)).pipe(
       Stream.concat(
         halt === undefined || half === 0 ? Stream.empty : Stream.drain(Stream.fromEffect(Deferred.await(halt))),
       ),
-      Stream.concat(Stream.fromIterable(called.slice(half).flat())),
+      Stream.concat(
+        cutOff === "broken"
+          ? Stream.die(new Error("The connection breaks"))
+          : Stream.fromIterable(sent.slice(cutOff === "longest" ? -1 : half)),
+      ),
     );
     const events =
       words.length === 0
@@ -349,7 +368,7 @@ export const makeStandIn = Effect.fnUntraced(function* ({
     halts.push(goesOn);
     return Effect.asVoid(Deferred.succeed(goesOn, undefined));
   });
-  return { url, requests, refusals, closing, sizes, hush, halt };
+  return { url, requests, refusals, closing, sizes, cutOffs, hush, halt };
 });
 export type StandIn = Effect.Success<ReturnType<typeof makeStandIn>>;
 

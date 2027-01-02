@@ -70,8 +70,8 @@ it("keeps the quotation and its file in the thread that answered, not under its 
   const along = { citations: [{ ...cited, way }], attachments: [file, chart] };
   app.say("decided", "idle", [
     user("What did we decide?"),
-    calls("done", "finish", { status: "completed", answer: "It is settled" }),
-    { _tag: "ToolResult", callId: CallId.make("done"), name: "finish", text: "", isError: false, along },
+    calls("done", "status", { state: "done", answer: "It is settled" }),
+    { _tag: "ToolResult", callId: CallId.make("done"), name: "status", text: "", isError: false, along },
   ]);
   app.say("reported", "running", [
     user("Ask them"),

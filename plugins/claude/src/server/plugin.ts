@@ -81,7 +81,7 @@ export const makeClaudeEngine = Effect.fn("makeClaudeEngine")(function* ({
   const engine: Engine = {
     id: EngineId.make("claude"),
     name: "Claude Agent",
-    can: { steer: true, goOn: false, compact: true },
+    can: { steer: true, goOn: false, streamCalls: true, compact: true },
     // Models of an account need no program here, so the engine is there before that is.
     get protocols() {
       return isThere() ? [PROTOCOL] : [];

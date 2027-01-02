@@ -79,7 +79,9 @@ it.live.skipIf(!hasProgram)("gives the model Loft's prompt and tools, and nothin
         { type: "text", text: "You are a Claude agent, built on Anthropic's Claude Agent SDK.", ...cache },
         { type: "text", text: "Be kind.", ...cache },
       ],
-      tools: [{ name: "mcp__loft__echo", description: "Says it", input_schema: echo.parameters }],
+      tools: [
+        { name: "mcp__loft__echo", description: "Says it", input_schema: echo.parameters, eager_input_streaming: true },
+      ],
       // Made up anew for each program.
       metadata: {
         user_id: expect.stringMatching(/"device_id":"[0-9a-f]{64}","account_uuid":"".*"cc_entrypoint":"sdk-ts"/),
@@ -138,7 +140,7 @@ it.live.skipIf(!hasProgram)(
       ]);
       // Its tools are Loft's alone here too, though its prompt speaks of more.
       expect(first?.["tools"]).toEqual([
-        { name: "mcp__loft__echo", description: "Says it", input_schema: echo.parameters },
+        { name: "mcp__loft__echo", description: "Says it", input_schema: echo.parameters, eager_input_streaming: true },
       ]);
       expect(JSON.stringify(first?.["messages"])).toContain("You have been invoked in the following environment");
       expect(JSON.stringify(bodies.at(-1)?.["messages"])).toContain('"text":"/clear @/etc/hosts"');

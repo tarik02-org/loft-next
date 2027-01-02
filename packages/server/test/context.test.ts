@@ -164,8 +164,8 @@ layer(LoftThatStops({ plugins: PLUGINS }), { excludeTestServices: true, timeout:
         const seen = { first, second, record: yield* textOf(id, "beginning", "loft/record") };
         const counts = ({ conversation }: typeof seen.first) =>
           conversation.map(({ kind, count }) => `${kind} ${count}`);
-        expect(counts(seen.first)).toEqual(["person 1", "answer 1", "call 1", "result 1"]);
-        expect(counts(seen.second)).toEqual(["person 1", "answer 1"]);
+        expect(counts(seen.first)).toEqual(["person 1", "answer 1", "call 2", "result 2"]);
+        expect(counts(seen.second)).toEqual(["person 1", "answer 1", "call 1", "result 1"]);
         expect(seen.record).toMatch(/^<record>.*echo hi.*<\/record>$/s);
         expect(named(seen.first.parts, "loft/record")).toBeUndefined();
         expect(named(seen.second.parts, "loft/record")).toMatchObject({ place: "beginning", state: "here" });
@@ -193,7 +193,7 @@ layer(LoftThatStops({ plugins: PLUGINS }), { excludeTestServices: true, timeout:
         // Pi keeps the last messages from the one on with which they are a hundred tokens: the second long one.
         const counts = ({ conversation }: typeof seen.before) =>
           conversation.map(({ kind, count }) => `${kind} ${count}`);
-        expect([seen.after.summedUp, counts(seen.after)]).toEqual([2, ["person 2", "answer 2"]]);
+        expect([seen.after.summedUp, counts(seen.after)]).toEqual([2, ["person 2", "answer 2", "call 2", "result 2"]]);
         expect(seen.summary).toContain("this is the summary");
         expect(named(seen.after.parts, "summary")).toMatchObject({ place: "summary", size: seen.summary.length });
         expect([weatherIn(seen.before), weatherIn(seen.after), weatherIn(seen.next)]).toEqual([
@@ -201,7 +201,7 @@ layer(LoftThatStops({ plugins: PLUGINS }), { excludeTestServices: true, timeout:
           "summedUp",
           "here",
         ]);
-        expect(counts(seen.next)).toEqual(["person 3", "answer 3"]);
+        expect(counts(seen.next)).toEqual(["person 3", "answer 3", "call 3", "result 3"]);
       }),
     ),
   );
@@ -222,7 +222,7 @@ layer(LoftThatStops({ plugins: PLUGINS }), { excludeTestServices: true, timeout:
             ),
           ),
           // The answer to the message that is sent below.
-          Stream.takeUntil(({ position }) => position >= 4),
+          Stream.takeUntil(({ position }) => position >= 6),
           Stream.runDrain,
           Effect.forkChild,
         );
@@ -232,8 +232,8 @@ layer(LoftThatStops({ plugins: PLUGINS }), { excludeTestServices: true, timeout:
         yield* Fiber.join(looking).pipe(waitFor("the end of looking on"));
         const missing = yield* Effect.flip(Stream.runDrain(follow(ThreadId.make(crypto.randomUUID()))));
         const seen = { heard, missing: missing._tag };
-        expect(seen.heard[0]).toBe(2);
-        expect(seen.heard.at(-1)).toBe(4);
+        expect(seen.heard[0]).toBe(3);
+        expect(seen.heard.at(-1)).toBe(6);
         // Each position once, though the thread is written more often.
         expect(new Set(seen.heard).size).toBe(seen.heard.length);
         expect(seen.missing).toBe("NotFound");
@@ -260,8 +260,8 @@ layer(LoftThatStops({ plugins: PLUGINS }), { excludeTestServices: true, timeout:
           waitFor("the context of the original version"),
         );
         expect(heard).toEqual([
-          { branchId: edited, position: 4 },
-          { branchId: original, position: 4 },
+          { branchId: edited, position: 6 },
+          { branchId: original, position: 6 },
         ]);
       }),
     ),

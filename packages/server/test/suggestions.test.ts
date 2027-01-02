@@ -102,7 +102,7 @@ it.live("asks the model of the conversation what comes next, once at each end of
     const items = yield* machine.sql(
       (sql) => sql`SELECT 1 FROM items i JOIN branches b ON b.id = i.branch_id WHERE b.thread_id = ${id}`,
     );
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(3);
     answer = Effect.succeed("-");
     yield* loft["threads.send"]({ threadId: id, message: message("and those with a time zone") });
     yield* rests(id, 2);

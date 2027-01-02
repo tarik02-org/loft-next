@@ -610,7 +610,7 @@ it.live("tells of the files that a thread shows, in their order, and of none tha
           item("3", {
             _tag: "ToolResult",
             callId: CallId.make("end"),
-            name: "finish",
+            name: "status",
             text: "",
             isError: false,
             along: { attachments: [file("six.png")] },

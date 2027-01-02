@@ -23,7 +23,7 @@ import { Threads } from "../src/threads/Threads.ts";
 import { environment, outcomeIn, start, thread, zone } from "./support/loft/acting.ts";
 import { LoftThatStops, onServer, startAnother, stopServer } from "./support/loft/loftTest.ts";
 import { call, linesIn, make, programEnd, untilMade } from "./support/plain.ts";
-import { childrenOf } from "./support/threads.ts";
+import { childrenOf, withoutStatus } from "./support/threads.ts";
 
 // Two servers on one database, as while a new version takes the place of the one before: `onServer` is on the first.
 
@@ -36,7 +36,7 @@ const itemsOf = (id: Thread.ThreadId) =>
   Effect.gen(function* () {
     const { state } = yield* (yield* Threads).get(id);
     const items = yield* (yield* History).itemsAfter(id, 0);
-    return { state, tags: items.map(({ content }) => content._tag) };
+    return { state, tags: withoutStatus(items).map(({ content }) => content._tag) };
   });
 /** Far less than a lease lasts: whoever waited for one to run out would be too late. */
 const soon = (id: Thread.ThreadId, what: string, isSo: (seen: Effect.Success<ReturnType<typeof itemsOf>>) => boolean) =>

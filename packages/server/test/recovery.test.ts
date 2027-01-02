@@ -176,19 +176,19 @@ it.effect("goes on with a call, writes down what it came to, and tells the agent
 it.effect("goes on with calls whose words are in what the agent said, and no more in the call", () =>
   Effect.gen(function* () {
     const finish = Tool.make({
-      name: "finish",
+      name: "status",
       description: "",
       input: Schema.Struct({ answer: Schema.NonEmptyString }),
       resumable: true,
       run: () => Effect.succeed("It is given."),
     });
-    const { recovery, recorded } = yield* begun([says("m", "Look"), calls(["1", "say"], ["2", "finish"])], {
+    const { recovery, recorded } = yield* begun([says("m", "Look"), calls(["1", "say"], ["2", "status"])], {
       tools: [sayTool, finish],
     });
     yield* recovery;
     expect(recorded).toMatchObject([
       { content: { name: "say", isError: false } },
-      { content: { name: "finish", isError: false, text: "It is given." } },
+      { content: { name: "status", isError: false, text: "It is given." } },
     ]);
   }),
 );

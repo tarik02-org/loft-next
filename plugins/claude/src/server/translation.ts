@@ -156,10 +156,14 @@ export const makeTranslation = ({
         ledger.asked(tokensIn(event.message.usage), keepsIn(event.message.usage));
         return NOTHING_TOLD;
       case "content_block_start":
-        answer.blockEnded();
+        answer.blockBegins(event.content_block);
         return NOTHING_TOLD;
       case "content_block_delta":
-        answer.grows(event.delta);
+        answer.grows({
+          text: event.delta.text,
+          thinking: event.delta.thinking,
+          input: event.delta.partial_json,
+        });
         return NOTHING_TOLD;
       case "message_delta":
         ledger.answers(tokensIn(event.usage), event.delta.stop_reason);

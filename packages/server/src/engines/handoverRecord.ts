@@ -3,7 +3,8 @@ import * as JsonText from "@loft/utils/JsonText";
 import * as Duration from "effect/Duration";
 import { isAnswered, writerOf } from "@loft/domain/Speaker";
 import type { Writer } from "@loft/domain/Speaker";
-import type * as Thread from "@loft/domain/Thread";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
+import * as Thread from "@loft/domain/Thread";
 import { isSkill, mentionsIn } from "@loft/domain/Mention";
 import { ABOUT_SET_OFF, inLine, setOff, strangersData } from "@loft/domain/setOff";
 import { sinceSummary } from "@loft/domain/sinceSummary";
@@ -76,6 +77,9 @@ interface Reading {
   readonly first?: Thread.Item | undefined;
 }
 
+/** Whether a call only says that a turn is over, which the next message shows too. */
+const isDone = (call: Thread.ToolCall) => call.name === STATUS_TOOL && call.arguments["state"] === "done";
+
 /** What an item is in the record; nothing for what no agent has to know. */
 const sectionOf = (
   { content, createdAt }: Thread.Item,
@@ -83,6 +87,9 @@ const sectionOf = (
 ): Section | undefined => {
   switch (content._tag) {
     case "User":
+      if (Thread.isStatusAsked(content)) {
+        return undefined;
+      }
       return section(WRITERS[writerOf(content)], renderMessage(content, { boundary, paths }));
     case "Wake":
       if (content.happenings.length === 0) {
@@ -100,7 +107,7 @@ const sectionOf = (
         renderMessage(content, { boundary, paths }),
       );
     case "Assistant": {
-      const calls = content.toolCalls.map(
+      const calls = content.toolCalls.filter((call) => !isDone(call)).map(
         (call) => `[called ${call.name}: ${cut(JsonText.of(call.arguments), LONGEST_OUTPUT)}]`,
       );
       const { text, quotations } = quoting(content.text, content.citations ?? [], boundary, "agent");
@@ -110,6 +117,9 @@ const sectionOf = (
     case "ToolResult":
       if (isAnswered(content)) {
         return section("The person, as they were asked", content.text);
+      }
+      if (content.name === STATUS_TOOL && !content.isError) {
+        return undefined;
       }
       return section(
         `${content.name} ${content.left === "goesOn" ? "goes on" : content.isError ? "failed" : "answered"}`,

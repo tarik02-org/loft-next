@@ -2,7 +2,7 @@ import type { BranchId } from "@loft/domain/Thread";
 import { partOf } from "@loft/database/statements";
 import { ask, makeAtomically, orDieAway } from "@loft/database/Store";
 import { NotFound } from "@loft/domain/error";
-import type * as Thread from "@loft/domain/Thread";
+import * as Thread from "@loft/domain/Thread";
 import type { EngineSessionId } from "@loft/domain/Engine";
 import type { EngineEvent } from "@loft/engine/Engine";
 import * as Effect from "effect/Effect";
@@ -202,9 +202,9 @@ export const makeHistory = Effect.fn("makeHistory")(function* () {
 
   const heardInLastTurn: History["Service"]["heardInLastTurn"] = Effect.fn("History.heardInLastTurn")(function* (id) {
     const first = yield* turns.workOf(id);
-    return first === undefined
-      ? []
-      : yield* items.read({ threadId: id }, { after: first - 1, kinds: ["User", "Wake"] });
+    const heard =
+      first === undefined ? [] : yield* items.read({ threadId: id }, { after: first - 1, kinds: ["User", "Wake"] });
+    return heard.filter(({ content }) => !Thread.isStatusAsked(content));
   }, ask);
 
   const endsForPerson: History["Service"]["endsForPerson"] = Effect.fn("History.endsForPerson")(

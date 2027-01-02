@@ -1,5 +1,6 @@
 import { ask, makeAtomically, orDieAway, uuids } from "@loft/database/Store";
 import type { PluginId } from "@loft/domain/Plugin";
+import { isStatusAsked } from "@loft/domain/Thread";
 import type { ThreadId } from "@loft/domain/Thread";
 import type { NewItem, Threads as ThreadsOfPlugins } from "@loft/plugin/server/Threads";
 import * as Effect from "effect/Effect";
@@ -101,6 +102,7 @@ export const makePluginThreads = Effect.fn("makePluginThreads")(function* () {
           last: last.flatMap(({ position, content }) =>
             position > first.position &&
             (content._tag === "User" || content._tag === "Assistant") &&
+            !isStatusAsked(content) &&
             content.text !== ""
               ? [{ isAgent: content._tag === "Assistant", text: content.text }]
               : [],

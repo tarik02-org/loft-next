@@ -467,6 +467,8 @@ export const UserItem = Schema.TaggedStruct("User", {
    * text is for the agent. It is from `automation`, so that whoever only looks at that takes it for nobody's word.
    */
   note: Schema.optionalKey(Schema.String),
+  /** Set where Loft asks how things stand, as a turn ended without a word on that: it goes on with that turn. */
+  asksStatus: Schema.optionalKey(Schema.Literal(true)),
   /** A note for a turn that goes on or begins for another reason. */
   wake: Schema.optionalKey(Schema.Literal(false)),
   /** The thread whose agent wrote it, unless it gave its own subagent a task. */
@@ -757,6 +759,8 @@ export const MESSAGE_KINDS: ReadonlyArray<MessageItem["_tag"]> = MessageItem.mem
 const isAmong = (kinds: ReadonlyArray<string>, { _tag }: Pick<ItemContent, "_tag">) => kinds.includes(_tag);
 /** By its kind alone, so also of a head, whose long texts are cut. */
 export const isMessage = (content: ItemContent): content is MessageItem => isAmong(MESSAGE_KINDS, content);
+/** Whether Loft only asks how things stand. What was said before it still answers whoever wrote last. */
+export const isStatusAsked = (content: ItemContent): boolean => content._tag === "User" && content.asksStatus === true;
 
 /** What was before it is this summary for the agent from here on. */
 export const CompactionItem = Schema.TaggedStruct("Compaction", {

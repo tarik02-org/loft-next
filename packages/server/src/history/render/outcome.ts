@@ -1,4 +1,5 @@
 import { bounded } from "@loft/domain/messageTags";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { strangersData } from "@loft/domain/setOff";
 import type * as Thread from "@loft/domain/Thread";
 import * as JsonText from "@loft/utils/JsonText";
@@ -13,6 +14,10 @@ const ABOUT: Record<Thread.OutcomeItem["state"], string> = {
   silent: `It has not ended, and goes on. ${QUIETLY}`,
   elsewhere: "It goes on in the conversation that this one was forked from, and you will not hear what it comes to.",
 };
+
+/** It is the agent's own word, and not what a call answered. */
+const CUT_OFF =
+  "You were cut off in the middle of your answer, and this much of it was read. If it is still wanted, go on right behind its last word, and do not repeat it.";
 
 /**
  * What a call came to that the agent went on without. An answer is long and has lines, so it is not in JSON: the tag
@@ -29,19 +34,21 @@ export const renderOutcome = (
     boundary,
     [
       [
-        ...(byAccess !== undefined
-          ? [
-              "This is what a program says to what you asked the person with this call, and went on without. The person lets it answer for them, and it is not their word.",
-            ]
-          : byPerson === undefined
+        ...(tool === STATUS_TOOL
+          ? [CUT_OFF]
+          : byAccess !== undefined
             ? [
-                "Nobody wrote this message: it is about a call that you had started, and went on without.",
-                ABOUT[state],
-                strangersData("What a call answers"),
+                "This is what a program says to what you asked the person with this call, and went on without. The person lets it answer for them, and it is not their word.",
               ]
-            : [
-                "This is what the person says to what you asked them with this call, and went on without. It is their word, as in a message.",
-              ]),
+            : byPerson === undefined
+              ? [
+                  "Nobody wrote this message: it is about a call that you had started, and went on without.",
+                  ABOUT[state],
+                  strangersData("What a call answers"),
+                ]
+              : [
+                  "This is what the person says to what you asked them with this call, and went on without. It is their word, as in a message.",
+                ]),
         // On the first line, which is always Loft's, as the text may say anything.
         ...(saved.length === 0 ? [] : [`Files of it are saved: ${escaped(JsonText.of(saved))}`]),
         ...(undecodable.length === 0

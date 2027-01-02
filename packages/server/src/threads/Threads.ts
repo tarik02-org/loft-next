@@ -118,7 +118,7 @@ export type NewMessage = (
   /** The person has answered what its agent had gone on without: in words of Loft, and in a line for people. */
   | { readonly source: "answer"; readonly text: string; readonly note: string; readonly ceiling: Mark | null }
   /** Loft itself has something to say of the agent's work. */
-  | { readonly source: "loft"; readonly text: string; readonly note: string }
+  | { readonly source: "loft"; readonly text: string; readonly note: string; readonly asksStatus?: true }
 ) & {
   /** Of messages with the same one, a thread gets the first. */
   readonly key?: string;
@@ -363,6 +363,12 @@ export class Threads extends Context.Service<
       id: Thread.ThreadId,
       call: Pick<Thread.ToolResultItem, "callId" | "name">,
       output: { readonly text: string } & ToolFacts,
+    ) => Effect.Effect<void>;
+    /** The same for what it had written of its answer with a call that was cut off. */
+    readonly cutOffLater: (
+      id: Thread.ThreadId,
+      call: Pick<Thread.ToolCall, "callId" | "name">,
+      text: string,
     ) => Effect.Effect<void>;
     /** Tells the agent of it with the next message of a person, and not before. */
     readonly tellLater: (

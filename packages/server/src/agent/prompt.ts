@@ -70,13 +70,16 @@ const BASICS = [
 ].join("\n");
 
 /** What the agent is there for, and what it can do beside its work. */
-const tellRole = ({ isSubagent, canStart, isAwaited }: Role, knowsServers: boolean): string =>
+const tellRole = ({ isSubagent, canStart, isAwaited }: Role, knowsServers: boolean, streamsCalls: boolean): string =>
   [
+    streamsCalls
+      ? "End each turn with `status`, with your whole answer in it."
+      : "Answer a person in plain text, and end your turn with that. `status` is for an agent that waits for your answer, and to say that you wait or cannot go on.",
     ...(isSubagent
-      ? ["You are a subagent: another agent gave you the task. Once it is over, `finish` with your answer."]
+      ? ["You are a subagent: another agent gave you the task, and reads only the `answer` of your `status`."]
       : []),
     ...(isAwaited
-      ? ["Another agent started this project and gave you the task. Once it is over, `finish` with your answer."]
+      ? ["Another agent started this project and gave you the task. It reads only the `answer` of your `status`."]
       : []),
     ...(canStart
       ? [
@@ -158,8 +161,11 @@ export function instructionParts(
     unlisted = "",
     contributed = [],
     instructions: frozenInstructions,
+    streamsCalls,
     ...role
   }: Role & {
+    /** Whether an answer in a call is shown while it is written. */
+    readonly streamsCalls: boolean;
     readonly skills: ReadonlyArray<OfferedSkill>;
     readonly equipment: ToldEquipment;
     /** Of environments that Loft makes. */
@@ -187,7 +193,7 @@ export function instructionParts(
       source: LOFT,
       title: "What the agent is there for",
       goesOn: true,
-      text: tellRole(role, hasServers || servers !== ""),
+      text: tellRole(role, hasServers || servers !== "", streamsCalls),
     },
     ...plugins.map(({ plugin, name, instructions }, index): Part => ({
       // The tools of one may come in several parts.

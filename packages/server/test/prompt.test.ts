@@ -50,7 +50,7 @@ it.effect("tells an agent these words", () =>
     const own = { ...equipped.own, name: "Inner", isNamed: true };
     const bare = words(
       { ...equipped, own: { ...own, isNamed: false }, environments: [], settings: resolve([]) },
-      { isSubagent: false, canStart: true, isAwaited: false, skills: [], equipment: NOTHING_TOLD },
+      { isSubagent: false, streamsCalls: true, canStart: true, isAwaited: false, skills: [], equipment: NOTHING_TOLD },
     );
     const full = words(
       {
@@ -65,6 +65,7 @@ it.effect("tells an agent these words", () =>
       },
       {
         isSubagent: false,
+        streamsCalls: false,
         canStart: true,
         isAwaited: false,
         skills: [
@@ -108,6 +109,7 @@ it.effect("tells an agent these words", () =>
       { ...equipped, own: { ...own, isNamed: false }, environments: [], settings: resolve(LAYERS.slice(0, 1)) },
       {
         isSubagent: true,
+        streamsCalls: true,
         canStart: false,
         isAwaited: true,
         skills: [],
@@ -131,6 +133,7 @@ it("does not offer an environment that is turned off, and says that it is", () =
       { ...equipped, environments },
       {
         isSubagent: false,
+        streamsCalls: true,
         canStart: true,
         isAwaited: false,
         skills: [],
@@ -151,6 +154,7 @@ it("does not offer an environment that is turned off, and says that it is", () =
 const withSkills = (count: number, length: number) =>
   words(equipped, {
     isSubagent: false,
+    streamsCalls: true,
     canStart: false,
     isAwaited: false,
     equipment: {

@@ -148,7 +148,7 @@ it("tells whose words they quote, but not from where that is out of reach, nor w
   }
   expect(
     contentWithin(
-      { _tag: "ToolResult", callId, name: "finish", text: "", isError: false, along: { citations: [quoted(SECRET)] } },
+      { _tag: "ToolResult", callId, name: "status", text: "", isError: false, along: { citations: [quoted(SECRET)] } },
       ours,
     ),
   ).not.toHaveProperty("along");

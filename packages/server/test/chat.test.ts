@@ -35,7 +35,7 @@ import { askedBy, environment, say, start, thread, zone } from "./support/loft/a
 import { LoftThatStops, onServer, restart } from "./support/loft/loftTest.ts";
 import { forFile } from "./support/forFile.ts";
 import { call, resultOf, utf8 } from "./support/plain.ts";
-import { itemsOf, lastPosition, linkTo } from "./support/threads.ts";
+import { itemsOf, lastPosition, linkTo, withoutStatus } from "./support/threads.ts";
 
 // The main ways through the chat with all of Loft: that a mention gets its answer, and what Loft itself holds, which are
 // rights of whoever asks, what a link brings in, and whose turn a note is. All else is in `plugins/chat/test`.
@@ -84,7 +84,9 @@ const mention = Effect.fnUntraced(function* (text: string, name?: string) {
 const notesIn = (id: ThreadId) =>
   Effect.flatMap(History, ({ itemsAfter }) =>
     Effect.map(itemsAfter(id, 0), (items) =>
-      items.flatMap(({ content }) => (content._tag === "User" && content.note !== undefined ? [content.note] : [])),
+      withoutStatus(items).flatMap(({ content }) =>
+        content._tag === "User" && content.note !== undefined ? [content.note] : [],
+      ),
     ),
   );
 const rested = (id: ThreadId) =>
@@ -109,7 +111,7 @@ const handOn = (place: string, title: string) => `! chat__hand_on ${JSON.stringi
 const heardIn = (id: ThreadId) =>
   Effect.flatMap(History, ({ itemsAfter }) =>
     Effect.map(itemsAfter(id, 0), (items) =>
-      items.flatMap(({ content }) => (content._tag === "User" ? [content] : [])),
+      withoutStatus(items).flatMap(({ content }) => (content._tag === "User" ? [content] : [])),
     ),
   );
 

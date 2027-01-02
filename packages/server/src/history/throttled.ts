@@ -1,5 +1,5 @@
 import { writerOf } from "@loft/domain/Speaker";
-import { isGoingOn } from "@loft/domain/Thread";
+import { isGoingOn, isStatusAsked } from "@loft/domain/Thread";
 import type { MessageItem } from "@loft/domain/Thread";
 
 import type { Mark } from "./Mark.ts";
@@ -24,7 +24,7 @@ export const isFromOutside = (message: MessageItem): boolean =>
 export const isThrottled = (message: MessageItem): boolean =>
   message._tag === "Wake" ||
   isFromOutside(message) ||
-  (message._tag === "User" && (message.by !== undefined || message.note !== undefined)) ||
+  (message._tag === "User" && !isStatusAsked(message) && (message.by !== undefined || message.note !== undefined)) ||
   (message._tag === "Report" && message.isThread === true);
 
 /**

@@ -21,6 +21,7 @@
     "@loft/utils": "workspace:^",
     "@modelcontextprotocol/server": "catalog:",
     "effect": "catalog:",
+    "partial-json": "catalog:",
     "react": "catalog:"
   },
   "devDependencies": {

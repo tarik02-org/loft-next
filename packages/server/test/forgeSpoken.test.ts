@@ -64,7 +64,7 @@ layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, codingApp.plugin] }), 
       });
       yield* say(id, `And [@this](${mention})`);
       const spoken = yield* untilSome("what was spoken of", spokenIn(projectId), 3);
-      const forked = yield* (yield* Threads).fork(id, 3);
+      const forked = yield* (yield* Threads).fork(id, 4);
       const ref = (number: number): ItemRef => ({ accountId, repository: "acme/app", kind: "pull", number });
       const seen = {
         without,
@@ -111,7 +111,7 @@ layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, codingApp.plugin] }), 
           waitUntil(`just these numbers: ${wanted.join()}`, (found) => Equal.equals(found, wanted)),
         );
       const first = (yield* threads.versions(id)).branchId;
-      yield* threads.edit(id, { position: 3, message: { text: page(8), attachmentIds: [] } });
+      yield* threads.edit(id, { position: 4, message: { text: page(8), attachmentIds: [] } });
       yield* (yield* AgentRunner).wake(id);
       yield* quiet(id, 0);
       const edited = yield* come(8);
@@ -128,7 +128,7 @@ layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, codingApp.plugin] }), 
       yield* hear;
       const chosen = yield* come(7);
       yield* Queue.clear(told);
-      yield* threads.fork(id, 3);
+      yield* threads.fork(id, 4);
       yield* hear;
       const forked = yield* come(7, 7);
       yield* Fiber.interrupt(listening);

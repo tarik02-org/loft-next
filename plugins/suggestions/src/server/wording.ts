@@ -22,7 +22,7 @@ const WANTED = [
 
 /** For the model of the conversation, which knows all that was said. */
 export const ASIDE = [
-  "This is no message of the person. The app asks it beside the conversation, and nobody there hears of it or of your answer. Do not go on with the work, and call no tool.",
+  "This is no message of the person. The app asks it beside the conversation, and nobody there hears of it or of your answer. Do not go on with the work, and call no tool, not even `status`: answer with text.",
   "",
   WANTED,
 ].join("\n");

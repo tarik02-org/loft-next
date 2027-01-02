@@ -86,8 +86,8 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       yield* sendMessage(decided.id, { text: WORDS, attachmentIds: [file.id] });
       yield* settled(decided.id, last);
       const place = yield* placeIn(decided.id);
-      const answer = { status: "completed", answer: "That is settled.", forward: [place] };
-      yield* start(asker.id, calling("start_thread", { title: "Ask around", task: calling("finish", answer) }));
+      const answer = { state: "done", answer: "That is settled.", forward: [place] };
+      yield* start(asker.id, calling("start_thread", { title: "Ask around", task: calling("status", answer) }));
       const report = reportsIn(yield* quiet(asker.id, 1)).at(-1);
       const position = (yield* itemsOf(asker.id)).findLast(({ content }) => content._tag === "Report")?.position;
       const told = yield* given(asker.id);
@@ -143,7 +143,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
   it.effect("gives a script that waits the same words, set off from those of who answers", () =>
     Effect.gen(function* () {
       const { asker, place } = yield* harbour;
-      const task = call("finish", { status: "completed", answer: "That is settled.", forward: [place] });
+      const task = call("status", { state: "done", answer: "That is settled.", forward: [place] });
       const code = `
         const started = await tools.start_thread({ title: "Ask", task: ${JSON.stringify(task)} });
         return (await tools.wait_for_threads({ threads: [started] })).map(({ text }) => text).join();`;
@@ -170,13 +170,13 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
           }),
         ),
       );
-      const task = calling("finish", { status: "completed", answer: "Here it is" });
+      const task = calling("status", { state: "done", answer: "Here it is" });
       const sent = resultOf(
         yield* say(asker.id, calling("start_thread", { title: "Read it", task, files, wait: false })),
       );
       const [begun] = yield* startedBy(asker.id);
-      const first = yield* messageIn((yield* Effect.fromNullishOr(begun)).id, "finish");
-      const back = calling("finish", { status: "completed", answer: "Here it is", files });
+      const first = yield* messageIn((yield* Effect.fromNullishOr(begun)).id, "status");
+      const back = calling("status", { state: "done", answer: "Here it is", files });
       yield* start(asker.id, calling("start_thread", { title: "Bring it", task: back }));
       const report = reportsIn(yield* quiet(asker.id, 1)).at(-1);
       const bytes = yield* Effect.forEach(report?.attachments ?? [], ({ id }) => attached(id));
@@ -269,7 +269,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       );
       const plain = yield* tellAs(who, asker.id, LINKED(place));
       // The agent that it asks in turn goes no further, and so nothing comes back from there.
-      const task = calling("finish", { status: "completed", answer: "Look", forward });
+      const task = calling("status", { state: "done", answer: "Look", forward });
       yield* tellAs(who, asker.id, calling("start_thread", { title: "Smuggled", task }));
       yield* tellAs(who, asker.id, calling("tell_thread", { thread: linkTo(other.id), message: LINKED(place) }));
       const items = yield* quiet(asker.id, 1);
@@ -293,8 +293,8 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
         const place = yield* placeIn(decided.id);
         const { update } = yield* Threads;
         yield* update(decided.id, { title: "Buy the harbour" });
-        const finish = calling("finish", {
-          status: "completed",
+        const finish = calling("status", {
+          state: "done",
           answer: `That is settled: [@so](${place})`,
           forward: [place],
         });

@@ -56,7 +56,7 @@ const deedsOf = (name: string, given: unknown): ReadonlyArray<Deed> | undefined 
     const { references = [] } = call.given;
     return references.map(({ at, path }) => ({ kind: "file.read", at, detail: path }));
   }
-  if (call?.tool === "tell_thread" || call?.tool === "start_thread" || call?.tool === "finish") {
+  if (call?.tool === "tell_thread" || call?.tool === "start_thread" || call?.tool === "status") {
     const { files = [] } = call.given;
     return files.map(({ at, path }) => ({ kind: "file.read", at, detail: path }));
   }
@@ -93,7 +93,7 @@ const HELD_BY: Readonly<Record<OwnTool, "deeds" | "itself">> = {
   equip: "itself",
   find_login: "itself",
   find_settings: "itself",
-  finish: "deeds",
+  status: "deeds",
   folder: "deeds",
   generate_image: "deeds",
   goes_by: "itself",

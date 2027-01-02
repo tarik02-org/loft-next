@@ -10,7 +10,7 @@ export interface Role {
   readonly isAwaited: boolean;
 }
 
-/** Whether another agent began it, for work that it says the end of: `finish`. */
+/** Whether another agent began it, for work that it says the end of: `status`. */
 export const isTasked = ({ parent, startedBy }: Pick<Thread.Thread, "parent" | "startedBy">): boolean =>
   parent !== null || startedBy !== null;
 

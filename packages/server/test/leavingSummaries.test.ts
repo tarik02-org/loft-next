@@ -19,7 +19,7 @@ import { Usages } from "../src/usage/Usages.ts";
 import { say } from "./support/loft/acting.ts";
 import { startWith } from "./support/kits/modelKit.ts";
 import { LoftTest } from "./support/loft/loftTest.ts";
-import { itemsOf } from "./support/threads.ts";
+import { itemsOf, keptOf } from "./support/threads.ts";
 
 const simplePlugin = ServerPlugin.make({
   id: "simple",
@@ -72,9 +72,9 @@ layer(LoftTest({ plugins: [simplePlugin] }), { excludeTestServices: true, timeou
         Effect.forkChild,
       );
       const last = Effect.sync(() => shown.map(({ content }) => content._tag).join(" "));
-      yield* last.pipe(waitUntil("the summary to be told", (told) => told === "User Assistant Compaction"));
+      yield* last.pipe(waitUntil("the summary to be told", (told) => told === "User Assistant ToolResult Compaction"));
       yield* (yield* Threads).goOnFromWhole(id);
-      yield* last.pipe(waitUntil("the thread without it", (told) => told === "User Assistant"));
+      yield* last.pipe(waitUntil("the thread without it", (told) => told === "User Assistant ToolResult"));
       yield* Fiber.interrupt(looking);
     }),
   );
@@ -141,8 +141,8 @@ layer(LoftTest({ plugins: [simplePlugin] }), { excludeTestServices: true, timeou
       const history = yield* History;
       const { id } = yield* startWith(SIMPLE);
       yield* (yield* AgentRunner).compact(id);
-      const [, answer] = yield* itemsOf(id);
-      const { position } = yield* Effect.fromNullishOr(answer);
+      const end = (yield* keptOf(id)).findLast(({ content }) => content._tag !== "Compaction");
+      const { position } = yield* Effect.fromNullishOr(end);
       yield* Effect.gen(function* () {
         // As one more was made each time, before there was only one.
         yield* history.turnOff(id, position);

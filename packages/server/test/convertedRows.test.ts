@@ -45,12 +45,57 @@ const asIds = rows(Schema.Struct({ id: Schema.String }));
 
 const pending = (profileId: string, target: string) => [{ pending: { id: "wait", target, profileId } }];
 
+/** A call as it was before `status`, and what was said with it. */
+const ends = (given: object, called = "finish") => ({ callId: "b", name: called, arguments: given });
+const said = (...toolCalls: ReadonlyArray<object>) => ["Assistant", { text: "It is over", toolCalls }] as const;
+
 const DATABASES = [
   ["PostgreSQL", DatabaseTest],
   ["PGlite", PgliteClient.layer({})],
 ] as const;
 
 for (const [name, database] of DATABASES) {
+  layer(database, { excludeTestServices: true })(`calls of \`finish\` in ${name}`, (it) => {
+    it.effect("are calls of `status` that say the same, and all others stay", () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* before("0051_");
+        const time = yield* now;
+        const thread = yield* threadRow(sql);
+        const look = { callId: "a", name: "bash", arguments: { command: "finish", status: "completed" } };
+        const items = [
+          said(look, ends({ status: "completed", keep_running: ["call-1"] })),
+          ["ToolResult", { callId: "b", name: "finish", text: "The answer is given.", isError: false }],
+          said(ends({ status: "blocked" })),
+          said(ends({ status: "over" })),
+          said(look),
+          ["ToolResult", { callId: "a", name: "bash", text: "finish", isError: false }],
+          ["Report", { name: "finish", text: "finish" }],
+        ] as const;
+        yield* sql`
+          WITH branch AS (
+            INSERT INTO branches (thread_id, is_current, created_at, shown_at) VALUES (${thread}, true, ${time}, ${time}) RETURNING id
+          )
+          INSERT INTO items (branch_id, position, kind, head, created_at)
+          SELECT branch.id, nth, item->>0, item->1, ${time}
+          FROM branch, jsonb_array_elements(${json(items)}::text::jsonb) WITH ORDINALITY AS items (item, nth)
+        `;
+
+        yield* after;
+
+        expect(yield* sql`SELECT head FROM items ORDER BY position`).toEqual(
+          [
+            said(look, ends({ state: "done", keep_running: ["call-1"] }, "status"))[1],
+            { ...items[1][1], name: "status" },
+            said(ends({ state: "blocked" }, "status"))[1],
+            said(ends({ status: "over" }, "status"))[1],
+            ...items.slice(4).map(([, head]) => head),
+          ].map((head) => ({ head })),
+        );
+      }),
+    );
+  });
+
   layer(database, { excludeTestServices: true })(`captures without an ID in ${name}`, (it) => {
     it.effect("get one of their own wherever they are kept, and all else stays", () =>
       Effect.gen(function* () {

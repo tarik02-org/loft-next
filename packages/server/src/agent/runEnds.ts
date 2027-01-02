@@ -14,20 +14,25 @@ import { beginsTurn, pending, ThreadInbox } from "../history/ThreadInbox.ts";
 import { KnownSecrets } from "../secrets/KnownSecrets.ts";
 import { ThreadEvents } from "../threads/ThreadEvents.ts";
 import { Threads } from "../threads/Threads.ts";
-import { finishedIn } from "../threads/lastWord.ts";
+import { finishedIn, itemsSinceMessage } from "../threads/lastWord.ts";
 import { Waiting } from "../threads/Waiting.ts";
+import { Engines } from "../engines/Engines.ts";
+import { ENDS_WITH, isStatusSaid, statusToAsk } from "./askingStatus.ts";
 import { isTasked } from "./role.ts";
 import type { KeptLease } from "./keptLeases.ts";
 import { LiveThreads } from "./LiveThreads.ts";
 import { Subagents } from "./Subagents.ts";
 
 type Writer = Pick<KeptLease, "guarded">;
+/** The last of a turn: `status`, its result, and a call beside it. */
+const LOOKED_AT = 4;
 
 /** How runs end: what the thread shows then, and who hears of it. Of several, the last one on a session says so. */
 export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
   isWorking: (id: Thread.ThreadId) => boolean,
   leaseOf: (id: Thread.ThreadId) => Effect.Effect<Pick<KeptLease, "guarded" | "gone">, LeaseLost, Scope.Scope>,
 ) {
+  const engines = yield* Engines;
   const liveThreads = yield* LiveThreads;
   const subagents = yield* Subagents;
   const subscriptions = yield* Subscriptions;
@@ -92,21 +97,15 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
   const resultOf = Effect.fnUntraced(function* (
     thread: Pick<Thread.Thread, "id" | "parent" | "startedBy">,
     ended: "done" | "failed" | "idle" | "stopped",
+    last: ReadonlyArray<Thread.Item>,
   ) {
     if (ended !== "done") {
       return ended === "stopped" ? ("stopped" as const) : undefined;
     }
 
-    if (isTasked(thread)) {
-      const [last] = yield* history.itemsBefore(thread.id, Number.MAX_SAFE_INTEGER, {
-        kinds: ["User", "Wake", "Assistant"],
-        most: 1,
-      });
-      if (last?.content._tag !== "Assistant" || last.content.toolCalls.length === 0) {
-        return undefined;
-      }
-      const word = finishedIn([last, ...(yield* history.itemsAfter(thread.id, last.position))]);
-      return word?.state === "blocked" || word?.state === "done" ? word.state : undefined;
+    const state = finishedIn(last)?.state;
+    if (isTasked(thread) || state === "blocked") {
+      return state === "blocked" || state === "done" ? state : undefined;
     }
     return yield* waits.of(thread.id).pipe(
       Effect.map((all) => (isStillAtWork(all) ? undefined : ("done" as const))),
@@ -114,6 +113,41 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
         Effect.as(Effect.logWarning("Could not check for unfinished work", { threadId: thread.id, defect }), undefined),
       ),
     );
+  });
+
+  /**
+   * Asks an agent once that ended its turn without `status`. One that has work from another agent is asked where that gets
+   * its answer, and only if nothing is to come. Answers whether it goes on with that.
+   */
+  const askStatus = Effect.fnUntraced(function* (id: Thread.ThreadId, lease: Writer) {
+    const thread = yield* Effect.orDie(threads.meta(id));
+    if (isTasked(thread) || thread.engine === null) {
+      return false;
+    }
+    if ((yield* engines.find(thread.engine))?.engine.can.streamCalls !== true) {
+      return false;
+    }
+    const items = yield* itemsSinceMessage(history, id);
+    const text = statusToAsk(items);
+    if (text === undefined) {
+      return false;
+    }
+    return yield* lease
+      .guarded(
+        threads.enqueue(id, {
+          source: "loft",
+          text,
+          note: "Asked how things stand",
+          asksStatus: true,
+          key: `status:${items.at(-1)?.position}`,
+          begins: true,
+        }),
+      )
+      .pipe(
+        Effect.catchTag(["NotFound", "Rejected"], ({ _tag }) =>
+          Effect.as(Effect.logWarning("Could not ask a thread how things stand", { id, why: _tag }), false),
+        ),
+      );
   });
 
   /** Answers whether there is nothing left to do for a run. */
@@ -130,8 +164,16 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
     if ((yield* pending(inbox, id)).some(beginsTurn)) {
       return false;
     }
+    const last =
+      ended === "done"
+        ? yield* history.itemsBefore(id, Number.MAX_SAFE_INTEGER, { kinds: ENDS_WITH, most: LOOKED_AT })
+        : [];
+    const isSaid = last.slice(-1).some(({ content }) => isStatusSaid(content));
+    if (ended === "done" && !isSaid && (yield* askStatus(id, lease))) {
+      return false;
+    }
     const { thread, answered } = yield* report(id, state, lease);
-    const result = !answered && ended === "done" ? undefined : yield* resultOf(thread, ended);
+    const result = !answered && ended === "done" ? undefined : yield* resultOf(thread, ended, last);
     const isAtRest = yield* lease.guarded(threads.rest(id, state, () => isWorking(id), result));
     if (isAtRest) {
       yield* sayState(id, state);

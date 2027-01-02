@@ -1,6 +1,6 @@
 // @module-tag database
 import { CallId } from "@loft/domain/CallId";
-import { waitUntil } from "@loft/domain/testing/waiting";
+import { waitForSome, waitUntil } from "@loft/domain/testing/waiting";
 import { atomically } from "@loft/database/statements";
 import type * as Thread from "@loft/domain/Thread";
 import * as Effect from "effect/Effect";
@@ -76,10 +76,31 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
     Effect.gen(function* () {
       const { sink, heard, told } = yield* followed;
       yield* sink.live(calling("say", { text: "It is at postgres://tide:half-of-a-pass" }));
-      yield* sink.live(calling("finish", { answer: "It is done" }));
+      yield* sink.live(calling("status", { answer: "It is done" }));
       yield* told("live I look\n\nIt is done");
       expect(heard).toContain("live I look");
       expect(heard.join()).not.toContain("half-of-a-pass");
+    }),
+  );
+
+  it.effect("shows an answer in `status` as the same words outside of it, also where a mark is half written", () =>
+    Effect.gen(function* () {
+      const { sink, heard } = yield* followed;
+      const answer =
+        '<react emoji="ok" />At six.<reply to="harbour-18" on="2">At <b>seven</b>.</reply><forward id="m" />Bye';
+      const shownOf = Effect.fnUntraced(function* (live: Thread.Live) {
+        heard.length = 0;
+        yield* sink.live(live);
+        return yield* Effect.sync(() => heard.find((what) => what.startsWith("live"))).pipe(waitForSome("the piece"));
+      });
+      const pieces = ["<nothing />", answer].flatMap((whole) => [...whole].map((_, at) => whole.slice(0, at + 1)));
+      for (const text of pieces) {
+        const outside = yield* shownOf(saying(text));
+        const { tools } = saying(text);
+        const call = { callId: CallId.make("s"), name: "status", arguments: { state: "done", answer: text } };
+        const partial = { _tag: "Assistant" as const, text: "", thinking: "", toolCalls: [call], error: null };
+        expect(yield* shownOf({ partial, tools })).toBe(outside);
+      }
     }),
   );
 

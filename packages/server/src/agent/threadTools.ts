@@ -8,7 +8,7 @@ import type { Images } from "../environments/fileTools.ts";
 import { makeEventTools } from "../events/eventTools.ts";
 import { keepingIn } from "../files/keeping.ts";
 import type { ThreadMeta } from "../history/ThreadStore.ts";
-import { makeFinishTool } from "./finishTool.ts";
+import { makeStatusTool } from "./statusTool.ts";
 import { makeGenerateImage } from "./generateImage.ts";
 import type { makeFolderTool } from "../folders/folderTool.ts";
 import type { Scripts } from "../scripts/Scripts.ts";
@@ -69,7 +69,6 @@ const FOR = {
   all: () => true,
   main: ({ isSubagent }: Role) => !isSubagent,
   starter: ({ canStart }: Role) => canStart,
-  tasked: ({ canStart }: Role) => !canStart,
 } as const;
 
 const source = <E, R>(
@@ -152,7 +151,7 @@ const SOURCES = [
   ),
   // A subagent is done with its answer, which its parent gets once: nothing could come of waking it.
   source("main", ({ thread }) => makeEventTools(thread.id)),
-  alone("tasked", ({ thread }) => makeFinishTool(thread)),
+  alone("all", ({ thread }) => makeStatusTool(thread)),
 ];
 
 /** What it has besides while developer mode is on. */

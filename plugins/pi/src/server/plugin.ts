@@ -36,7 +36,7 @@ export const makePiEngine = Effect.fn("makePiEngine")(function* () {
   const engine: Engine = {
     id: EngineId.make("pi"),
     name: "Pi",
-    can: { steer: true, goOn: true, compact: true },
+    can: { steer: true, goOn: true, streamCalls: true, compact: true },
     protocols: AgentProtocol.literals,
     options: PiOptions,
     speedsOf: ({ protocol, speedPrices }) =>

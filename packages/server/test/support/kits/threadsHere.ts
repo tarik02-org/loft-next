@@ -2,7 +2,7 @@ import { ZoneId } from "@loft/domain/Zone";
 import { ask } from "@loft/database/Store";
 import { WithoutDatabase } from "@loft/database/testing/WithoutDatabase";
 import { CallId } from "@loft/domain/CallId";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { ProjectId } from "@loft/domain/Project";
 import { layerOfThread, resolve } from "@loft/domain/Settings";
 import type { Layer as Said, Settings } from "@loft/domain/Settings";
@@ -126,7 +126,7 @@ export const makeThreadsOver = (stores: Context.Context<Stores>, project: Effect
         ),
     }),
     Layer.mock(Ceilings, { of: () => Effect.undefined }),
-    Layer.mock(Engines, { models: Effect.succeed([]), list: Effect.succeed([]) }),
+    Layer.mock(Engines, { models: Effect.succeed([]), list: Effect.succeed([]), find: () => Effect.undefined }),
     Layer.mock(GivenCredentials, { give: () => Effect.succeed([]) }),
     Layer.mock(History, {
       begin: () => Effect.void,
@@ -312,15 +312,11 @@ export const makeThreadsOver = (stores: Context.Context<Stores>, project: Effect
       }),
       says: (id: Thread.ThreadId, text: string, more: Partial<Thread.AssistantItem> = {}) =>
         write(id, withoutNothing({ _tag: "Assistant", text, thinking: "", toolCalls: [], error: null, ...more })),
-      finishes: Effect.fnUntraced(function* (
-        id: Thread.ThreadId,
-        text: string,
-        status: "blocked" | "completed" = "completed",
-      ) {
-        const call = { callId: CallId.make("finish"), name: FINISH_TOOL };
-        const toolCalls = [{ ...call, arguments: { status } }];
+      finishes: Effect.fnUntraced(function* (id: Thread.ThreadId, text: string, state: "blocked" | "done" = "done") {
+        const call = { callId: CallId.make("status"), name: STATUS_TOOL };
+        const toolCalls = [{ ...call, arguments: { state } }];
         yield* write(id, { _tag: "Assistant", text, thinking: "", toolCalls, error: null });
-        yield* write(id, { _tag: "ToolResult", ...call, text: "The answer is given.", isError: false });
+        yield* write(id, { _tag: "ToolResult", ...call, text: "Your turn is over.", isError: false });
       }),
       /** Its turn is over, and so is the run, unless there is more for it. Answers whether it rests. */
       rests: (id: Thread.ThreadId, how: Exclude<Thread.TurnState, "running"> = "done") =>

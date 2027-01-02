@@ -101,6 +101,11 @@ export const environmentOf = ({ settings, goesOn }: Launch, app: string): Readon
   ...PLAIN,
   ...TOOLS,
   CLAUDE_AGENT_SDK_CLIENT_APP: app,
+  // Without it the API holds back an argument until it is whole, and what the agent says with a call is one.
+  // Others that speak its protocol may not know the word for it.
+  ...(familyOf(ModelId.make(settings.model.id)) === "Claude"
+    ? { CLAUDE_CODE_ENABLE_FINE_GRAINED_TOOL_STREAMING: "1" }
+    : {}),
   ...(settings.model.longestAnswer === null
     ? {}
     : { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(settings.model.longestAnswer) }),

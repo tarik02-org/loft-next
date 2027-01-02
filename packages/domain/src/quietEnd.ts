@@ -1,4 +1,4 @@
-import { FINISH_TOOL } from "./OwnTool.ts";
+import { STATUS_TOOL } from "./OwnTool.ts";
 import { toAgentsOf } from "./replies.ts";
 import { writerOf } from "./Speaker.ts";
 import { isSilence } from "./Thread.ts";
@@ -39,13 +39,17 @@ export const isNothingToTell = (answer: ItemContent | undefined): boolean =>
   answer?._tag === "Assistant" &&
   answer.nothing === true &&
   answer.error === null &&
-  answer.toolCalls.every(({ name }) => name === FINISH_TOOL);
+  answer.toolCalls.every(({ name }) => name === STATUS_TOOL);
 
 const isAnswer = (content: ItemContent): content is AssistantItem =>
   content._tag === "Assistant" &&
   content.error === null &&
   content.stopped !== true &&
-  content.toolCalls.every(({ name }) => name === FINISH_TOOL);
+  content.toolCalls.every(({ name }) => name === STATUS_TOOL);
+
+/** Whether it only says how things stand: what was said before that is the answer. */
+export const isStatusAlone = (content: AssistantItem): boolean =>
+  isAnswer(content) && content.toolCalls.length > 0 && content.text === "" && content.nothing !== true;
 
 /** Whether all that it says is for agents that asked. */
 export const isForAgents = (answer: ItemContent | undefined): boolean =>
@@ -56,7 +60,7 @@ export const isForAgents = (answer: ItemContent | undefined): boolean =>
  * as that asked only then.
  */
 export const hasNothingForPerson = (contents: ReadonlyArray<ItemContent>): boolean => {
-  const last = contents.findLast(({ _tag }) => _tag === "Assistant");
+  const last = contents.findLast((one) => one._tag === "Assistant" && !isStatusAlone(one));
   return (
     isNothingToTell(last) ||
     (isForAgents(last) && !contents.some((one) => isAnswer(one) && one.text !== "" && !isForAgents(one)))

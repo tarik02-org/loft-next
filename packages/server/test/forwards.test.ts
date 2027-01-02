@@ -243,7 +243,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
         files: [{ id: good1?.id }, { id: bad1?.id }],
         spokenOf: [{ id: bad1?.id }, { id: good1?.id }],
       });
-      const task = call("finish", { status: "completed", answer: "It is there.", forward: [yield* placeIn(second)] });
+      const task = call("status", { state: "done", answer: "It is there.", forward: [yield* placeIn(second)] });
       yield* start(first.id, call("start_thread", { title: "Ask", task }));
       const report = reportsIn(yield* quiet(first.id, 1)).at(-1);
       expect(report?.citations?.[0]?.files?.map(({ id }) => id)).toEqual(report?.attachments?.map(({ id }) => id));
@@ -482,7 +482,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const [asker, target] = yield* Effect.all([named("Asker"), named("Target")], { concurrency: 2 });
       const finding = "Undated headers can freeze an account at its first reading forever";
       const report = `1. **${finding}** — certain.\n\n2. **Second finding** — details.`;
-      const task = call("finish", { status: "completed", answer: report });
+      const task = call("status", { state: "done", answer: report });
       const delegated = yield* say(asker.id, call("delegate", { title: "Review", task }));
       const [before] = [reportsIn(delegated).length];
       yield* waitUntil("the subagent's report", (items: ReadonlyArray<Thread.Item>) =>

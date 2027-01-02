@@ -1,7 +1,15 @@
 import { ask } from "@loft/database/Store";
 import type { CallId } from "@loft/domain/CallId";
 import type { EngineSessionId } from "@loft/domain/Engine";
-import { SAY_TOOL, SCRIPT_TOOL, SECRET_ARGUMENT, secretIn, SHOW_TOOL, SPOKEN_ARGUMENTS } from "@loft/domain/OwnTool";
+import {
+  SAY_TOOL,
+  SCRIPT_TOOL,
+  SECRET_ARGUMENT,
+  secretIn,
+  SHOW_TOOL,
+  SPOKEN_ARGUMENTS,
+  STATUS_TOOL,
+} from "@loft/domain/OwnTool";
 import { withoutNothing } from "@loft/domain/quietEnd";
 import { toAgentsIn } from "@loft/domain/replies";
 import { atomically, throughOutages } from "@loft/database/statements";
@@ -84,6 +92,11 @@ const withSpoken = <Content extends Thread.ItemContent>(
         }),
       };
 };
+/** What an agent had said with a call that was cut off, and so never ran. */
+const cutOffIn = (content: Thread.ItemContent) =>
+  content._tag === "Assistant" && (content.stopped === true || content.error !== null)
+    ? content.toolCalls.filter(({ name }) => name === STATUS_TOOL)
+    : [];
 /** What was cut off may end with a part of the mark, as what is still being written. */
 const asKept = <Content extends Thread.ItemContent>(
   given: Content,
@@ -97,7 +110,9 @@ const asKept = <Content extends Thread.ItemContent>(
   const isEnded = isWhole && content.stopped !== true;
   const answer = withoutNothing(content, isEnded);
   const toAgents = toAgentsIn(answer.text, isEnded);
-  return { ...content, ...answer, ...(toAgents === undefined ? {} : { toAgents }) };
+  const cutOff = new Set(cutOffIn(content).map(({ callId }) => callId));
+  const toolCalls = answer.toolCalls.filter(({ callId }) => !cutOff.has(callId));
+  return { ...content, ...answer, toolCalls, ...(toAgents === undefined ? {} : { toAgents }) };
 };
 
 /** What a call had printed until it was stopped, as people had it in sight. Some engines do not say it. */
@@ -286,6 +301,10 @@ export const makeRecording = Effect.fn("makeRecording")(function* () {
           continue;
         }
         const content = asKept(event.content, true, hide);
+        if (content._tag === "Assistant" && content.stopped === true && content.text !== "") {
+          // The harness leaves such a call out of what its model reads.
+          yield* Effect.forEach(cutOffIn(event.content), (call) => threads.cutOffLater(id, call, content.text));
+        }
         const left = content._tag === "ToolResult" ? calls.toldOf(content.callId) : undefined;
         if (content._tag === "ToolResult" && left !== undefined) {
           // The call goes on, or never began.

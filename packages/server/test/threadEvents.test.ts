@@ -15,6 +15,7 @@ import { Threads } from "../src/threads/Threads.ts";
 import { chooseVersion } from "../src/actions/turning.ts";
 import { say, thread } from "./support/loft/acting.ts";
 import { LoftTest } from "./support/loft/loftTest.ts";
+import { withoutStatus } from "./support/threads.ts";
 
 type Turns = Extract<Thread.ThreadEvent, { readonly _tag: "Turns" }>;
 
@@ -41,7 +42,7 @@ const heard = Effect.fnUntraced(function* (
 });
 const itemsIn = (events: ReadonlyArray<Turns>) => events.flatMap(({ turns }) => turns.flatMap(({ items }) => items));
 const textsIn = (events: ReadonlyArray<Turns>) =>
-  itemsIn(events).map(({ content }) => ("text" in content ? content.text : content._tag));
+  withoutStatus(itemsIn(events)).map(({ content }) => ("text" in content ? content.text : content._tag));
 const cursorOf = (events: ReadonlyArray<Turns>): Thread.Cursor => ({
   branchId: events.at(-1)?.branchId ?? Thread.BranchId.make(""),
   position: itemsIn(events).at(-1)?.position ?? 0,

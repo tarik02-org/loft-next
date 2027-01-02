@@ -65,7 +65,7 @@ export const makeThreads = Effect.fn("makeThreads")(function* () {
   const { fork, edit, choose, goOnFromWhole, versions } = yield* makeBranching();
   const { setState, waiting, takeOut, lift, change, goOn, rest } = yield* makeResting(speaking);
   const { enqueue, tell, report, answerFor } = yield* makeTelling();
-  const { handOut, untoldOf, tellLater, outcomeLater } = yield* makeHandingOut();
+  const { handOut, untoldOf, tellLater, outcomeLater, cutOffLater } = yield* makeHandingOut();
   const begunWork = yield* makeBegunWork();
 
   return Threads.of({
@@ -106,6 +106,7 @@ export const makeThreads = Effect.fn("makeThreads")(function* () {
     handOut,
     untoldOf,
     tellLater,
+    cutOffLater,
     outcomeLater,
     begunWork,
     markOfTurn,

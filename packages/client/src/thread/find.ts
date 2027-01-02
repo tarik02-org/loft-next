@@ -1,5 +1,5 @@
 import { CallId, outermost } from "@loft/domain/CallId";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { isLeave } from "@loft/domain/Request";
 import type { Request } from "@loft/domain/Request";
 import type { ItemPlace, Match } from "@loft/domain/Search";
@@ -33,7 +33,7 @@ export function anchorOf(input: TimelineInput, place: ItemPlace): string | undef
     case "Call": {
       const { content } = item;
       // What an agent ended with has no row for its call, but one for the files that it gave.
-      const isEnd = content._tag === "ToolResult" && content.name === FINISH_TOOL && !content.isError;
+      const isEnd = content._tag === "ToolResult" && content.name === STATUS_TOOL && !content.isError;
       return isEnd ? RowId.part(id, "files") : rowOf(place.callId);
     }
     case "Happening":

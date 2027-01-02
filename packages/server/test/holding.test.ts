@@ -193,7 +193,7 @@ it.effect("asks for each file that goes along with what an agent writes to anoth
     const calls: ReadonlyArray<readonly [OwnTool, Record<string, Schema.Json>]> = [
       ["tell_thread", { thread: "loft:thread/one", message: "Look" }],
       ["start_thread", { title: "Pier", task: "Look" }],
-      ["finish", { status: "completed", answer: "Done" }],
+      ["status", { state: "done", answer: "Done" }],
     ];
     for (const [name, input] of calls) {
       expect((yield* run(name, input)).text).toBe(JsonText.of(input));

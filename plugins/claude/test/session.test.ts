@@ -5,6 +5,7 @@ import * as Layer from "effect/Layer";
 import { call, until } from "@loft/engine/testing/kit";
 import { PIXEL } from "@loft/domain/testing/pixel";
 import { ModelId } from "@loft/domain/Model";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { stays, waitFor, waitUntil } from "@loft/domain/testing/waiting";
 import { EngineFailed } from "@loft/engine/Engine";
 import type { EngineEvent } from "@loft/engine/Engine";
@@ -270,6 +271,14 @@ describe.skipIf(!hasProgram)("tools", () => {
   );
 });
 
+/** What the agent said, also with a call. */
+const answersIn = ({ events }: ReturnType<typeof makeKept>) =>
+  events.flatMap((event) =>
+    event._tag === "Item" && event.content._tag === "Assistant"
+      ? [{ ...event.content, answer: event.content.toolCalls[0]?.arguments["answer"] }]
+      : [],
+  );
+
 describe.skipIf(!hasProgram)("a stop", () => {
   it.live("gives up messages that were not taken, for good", () =>
     Effect.gen(function* () {
@@ -314,6 +323,91 @@ describe.skipIf(!hasProgram)("a stop", () => {
       ]);
     }),
   );
+
+  it.live("shows what the agent says with a call while it is still written", () =>
+    Effect.gen(function* () {
+      const answer = "The tide is high. ".repeat(30);
+      const partials = yield* run(
+        Effect.gen(function* () {
+          const kept = makeKept();
+          const status = answering(STATUS_TOOL, { text: "", endsTurn: true });
+          const { submit } = yield* talk(yield* engineOf(), kept, { tools: [status] });
+          const goesOn = yield* (yield* Api).halt;
+          const answers = () =>
+            kept.lives.flatMap(({ partial }) =>
+              (partial?.toolCalls ?? []).map(({ arguments: given }) => given["answer"]),
+            );
+          yield* submit(call(STATUS_TOOL, { answer }));
+          yield* until("the beginning of the answer", () => answers().some((one) => typeof one === "string"));
+          const seen = answers();
+          yield* goesOn;
+          yield* until("the end", () => kept.once().some(({ _tag }) => _tag === "Ended"));
+          return seen;
+        }),
+      );
+      expect(partials.at(-1)).toMatch(/^The tide is high\. /);
+      expect(partials.at(-1)).not.toBe(answer);
+    }),
+  );
+
+  describe("in the middle of a call with which the agent answers", () => {
+    const answer = "The tide is high. ".repeat(30);
+    const status = answering(STATUS_TOOL, { text: "", endsTurn: true });
+    const beginning = expect.stringMatching(/^(The tide is high\. ){2}/);
+
+    it.live("keeps what was seen of it", () =>
+      Effect.gen(function* () {
+        const said = yield* run(
+          Effect.gen(function* () {
+            const kept = makeKept();
+            const { submit, session } = yield* talk(yield* engineOf(), kept, { tools: [status] });
+            const goesOn = yield* (yield* Api).halt;
+            yield* submit(call(STATUS_TOOL, { answer }));
+            yield* until("the beginning of the answer", () =>
+              kept.lives.some(({ partial }) => JSON.stringify(partial).includes("high")),
+            );
+            yield* session.stop.pipe(waitFor("the stop"));
+            yield* until("the end", () => kept.ends().length === 1);
+            yield* goesOn;
+            return answersIn(kept);
+          }),
+        );
+        expect(said).toMatchObject([{ answer: beginning, stopped: true }]);
+        expect(said[0]?.answer).not.toBe(answer);
+      }),
+    );
+
+    it.live("keeps it where the answer is as long as it may be", () =>
+      Effect.gen(function* () {
+        const said = yield* run(
+          Effect.gen(function* () {
+            (yield* Api).cutOffs.push("longest");
+            const kept = makeKept();
+            const { say } = yield* talk(yield* engineOf(), kept, { tools: [status] });
+            yield* say(call(STATUS_TOOL, { answer }));
+            return answersIn(kept);
+          }),
+        );
+        // The program lets the model go on, which hears that its call could not be read.
+        expect(said).toMatchObject([{ answer: beginning }, { text: "" }]);
+      }),
+    );
+
+    it.live("keeps it once where the connection breaks and the program tries again", () =>
+      Effect.gen(function* () {
+        const said = yield* run(
+          Effect.gen(function* () {
+            (yield* Api).cutOffs.push("broken");
+            const kept = makeKept();
+            const { say } = yield* talk(yield* engineOf(), kept, { tools: [status] });
+            yield* say(call(STATUS_TOOL, { answer }));
+            return answersIn(kept);
+          }),
+        );
+        expect(said).toMatchObject([{ answer }]);
+      }),
+    );
+  });
 
   it.live("changes nothing when nothing goes on", () =>
     Effect.gen(function* () {

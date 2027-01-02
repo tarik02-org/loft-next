@@ -1,7 +1,7 @@
 import { CallId } from "@loft/domain/CallId";
 import { ModelId } from "@loft/domain/Model";
 import { EngineId } from "@loft/domain/Engine";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import type * as Thread from "@loft/domain/Thread";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
@@ -171,7 +171,7 @@ const openSimple = Effect.fnUntraced(function* (
       const step = nextStep(
         transcript.all(),
         settings?.effort,
-        tools.some(({ name }) => name === FINISH_TOOL),
+        tools.some(({ name }) => name === STATUS_TOOL),
       );
       if (step._tag === "Refuse") {
         return step.why;

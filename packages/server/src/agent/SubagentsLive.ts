@@ -36,10 +36,8 @@ import { Started, startedOf } from "./starts.ts";
 
 /** So many more of one agent may wait for their turn: this is what one that starts them without end can cost. */
 const MOST_WAITING = 20;
-/** How often an agent that only ended its turn is asked whether it is done, for one thing that it was asked. */
-const MOST_ASKED = 2;
 const GO_ON =
-  "Your turn has ended, but another agent still waits for your answer, and Loft knows of nothing to come that this answer waits for. If the work is not done, go on with it now. If it is, or if you cannot go on without something, call `finish` with all that was asked for.";
+  "Your turn has ended, but another agent still waits for your answer, and Loft knows of nothing to come that this answer waits for. If the work is not done, go on with it now. If it is, or if you cannot go on without something, call `status` with all that was asked for, or without `answer` if you have written it just now.";
 const UNSAID = "[It did not say whether it is done.]";
 /** What comes of one that was stopped while it waited to begin. */
 const NOT_BEGUN = { state: "stopped", text: "It was stopped before it began." } as const;
@@ -268,10 +266,9 @@ export const makeSubagents = Effect.fn("makeSubagents")(function* () {
     messageId: string,
     guarded: KeptLease["guarded"],
   ) {
-    const keys = Array.from({ length: MOST_ASKED }, (_, index) => `finish:${messageId}:${index + 1}`);
-    const sent = yield* Effect.forEach(keys, (key) => ask(inbox.has(id, key)));
-    const key = keys[sent.indexOf(false)];
-    if (key === undefined) {
+    // Once for one thing that it was asked.
+    const key = `status:${messageId}`;
+    if (yield* ask(inbox.has(id, key))) {
       return false;
     }
     const enqueued = yield* guarded(
@@ -283,6 +280,7 @@ export const makeSubagents = Effect.fn("makeSubagents")(function* () {
           source: "loft",
           text: GO_ON,
           note: "Asked whether it is done",
+          asksStatus: true,
           key,
           begins: true,
         });
@@ -291,7 +289,7 @@ export const makeSubagents = Effect.fn("makeSubagents")(function* () {
       Effect.catchTags({
         NotFound: () => Effect.succeed(false),
         Rejected: ({ reason }) =>
-          Effect.as(Effect.logWarning("Could not ask a thread to finish", { id, reason }), false),
+          Effect.as(Effect.logWarning("Could not ask a thread whether it is done", { id, reason }), false),
       }),
     );
     if (enqueued && state !== "running") {

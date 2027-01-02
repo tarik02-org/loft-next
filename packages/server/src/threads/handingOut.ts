@@ -48,5 +48,11 @@ export const makeHandingOut = Effect.fn("makeHandingOut")(function* () {
       const ceiling = yield* ask(marks.of({ threadId: id, callId }));
       yield* ask(inbox.addHeld(id, outcome, outcomeKey(callId), ceiling));
     }),
-  } satisfies Pick<Threads["Service"], "handOut" | "untoldOf" | "tellLater" | "outcomeLater">;
+    cutOffLater: Effect.fn("Threads.cutOffLater")(function* (id, { callId, name }, text) {
+      const call = "a call that was cut off";
+      const outcome = { _tag: "Outcome" as const, callId, call, name, state: "stopped" as const, text };
+      const ceiling = yield* ask(marks.of({ threadId: id, callId }));
+      yield* ask(inbox.addHeld(id, outcome, outcomeKey(callId), ceiling));
+    }),
+  } satisfies Pick<Threads["Service"], "handOut" | "untoldOf" | "tellLater" | "outcomeLater" | "cutOffLater">;
 });

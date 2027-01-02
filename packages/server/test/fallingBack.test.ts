@@ -208,7 +208,7 @@ it.effect("asks once more where the model went round in its thoughts, and blames
     yield* failed(wentRound);
     const asked = { _tag: "Restart", calls: [], said: [], after: "transient", wentRound: true } as const;
     expect(thread.sent).toEqual([asked]);
-    expect(renderRestart(asked)).toContain("end your turn with a short sentence");
+    expect(renderRestart(asked)).toContain("end your turn and say so");
 
     expect(yield* failed(wentRound, false, true)).toBe(false);
     // A server that has taken over from the one that asked knows it from the thread alone.

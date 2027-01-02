@@ -1,6 +1,6 @@
 import type { CallId } from "@loft/domain/CallId";
 import type { ModelId } from "@loft/domain/Model";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { endsQuietly, isNothingToTell } from "@loft/domain/quietEnd";
 import { repliesIn, toAgentsOf } from "@loft/domain/replies";
 import type * as Thread from "@loft/domain/Thread";
@@ -71,7 +71,7 @@ const answerOf = (
       at,
       ...left,
       streaming: item === undefined,
-      isSaid: content.toolCalls.length > 0,
+      isSaid: content.toolCalls.some(({ name }) => name !== STATUS_TOOL),
       item,
       goesOn,
     });
@@ -130,8 +130,8 @@ export function shownTurn(
   let isSaying = false;
   for (const [offset, item] of items.entries()) {
     const { position, createdAt: at, content } = item;
-    const goesOn = isSaying;
-    isSaying = content._tag === "Assistant" && content.toolCalls.every(({ name }) => name === FINISH_TOOL);
+    const goesOn: boolean = isSaying;
+    isSaying = content._tag === "Assistant" && content.toolCalls.every(({ name }) => name === STATUS_TOOL);
     const id = RowId.item(position);
     const isFirst = position === first;
     const note = (label: string, text?: string, folds = false) => {
@@ -139,6 +139,11 @@ export function shownTurn(
     };
     switch (content._tag) {
       case "User":
+        if (content.asksStatus === true) {
+          // It is between Loft and the agent. What was said before it stays the answer.
+          isSaying = goesOn;
+          break;
+        }
         if (isFirst) {
           prompt = item;
         } else {
@@ -179,6 +184,10 @@ export function shownTurn(
         break;
       }
       case "Outcome":
+        if (content.name === STATUS_TOOL) {
+          // What was said until it was cut off stands above.
+          break;
+        }
         // The call has it itself, further up. Here it would be read as what the later one came to.
         if (content.state === "silent" || !isCalledAgain(content, items.slice(0, offset), callOf)) {
           note(outcomeLabel(content, callOf(content.callId)), undefined, isQuiet && content.state === "silent");
@@ -207,7 +216,7 @@ export function shownTurn(
       case "ToolResult":
         if (content.attachments !== undefined) {
           entries.push({ _tag: "Files", id: RowId.part(id, "files"), along: { attachments: content.attachments } });
-        } else if (content.name === FINISH_TOOL && content.along !== undefined) {
+        } else if (content.name === STATUS_TOOL && content.along !== undefined) {
           entries.push({ _tag: "Files", id: RowId.part(id, "files"), along: content.along });
         }
         if (content.cards !== undefined) {
