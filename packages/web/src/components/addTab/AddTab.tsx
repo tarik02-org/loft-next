@@ -73,7 +73,11 @@ export function AddTab(props: Opening) {
           <MenuTrigger
             ref={(element) => {
               trigger.current = element;
-              return SPOTS.newTab.ref(element);
+              const unmark = SPOTS.newTab.ref(element);
+              return () => {
+                trigger.current = null;
+                unmark?.();
+              };
             }}
             render={<Button size="icon-sm" variant="ghost-muted" aria-label="New tab" />}
           >

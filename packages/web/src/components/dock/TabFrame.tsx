@@ -120,7 +120,11 @@ function InStrip({ api, dock, title, says, icon, dot, entries, link, onClose }: 
         <div
           ref={(element) => {
             frame.current = element;
-            return api.component === "files" ? SPOTS.filesTab.ref(element) : undefined;
+            const unmark = api.component === "files" ? SPOTS.filesTab.ref(element) : undefined;
+            return () => {
+              frame.current = null;
+              unmark?.();
+            };
           }}
           // The tab itself is dockview's element around it, which handles the keyboard.
           role="presentation"

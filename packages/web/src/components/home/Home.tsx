@@ -265,7 +265,11 @@ function StartPage({
       <div
         ref={(element) => {
           field.current = element;
-          return isWithoutTabs ? SPOTS.composer.ref(element) : undefined;
+          const unmark = isWithoutTabs ? SPOTS.composer.ref(element) : undefined;
+          return () => {
+            field.current = null;
+            unmark?.();
+          };
         }}
         inert={isCreating}
         className={
