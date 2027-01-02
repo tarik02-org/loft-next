@@ -138,7 +138,6 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const [subagent] = yield* childrenOf(id);
       const [beside] = yield* startedBy(id);
       const all = yield* offeredTo(id);
-      expect(all).not.toContain("status");
       const lacking = Effect.fnUntraced(function* (other: typeof subagent) {
         const there = yield* Effect.fromNullishOr(other);
         const names = new Set(yield* offeredTo(there.id));

@@ -5,20 +5,28 @@ import * as Tool from "@loft/engine/Tool";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { History } from "../history/History.ts";
 import { ThreadInbox } from "../history/ThreadInbox.ts";
 import { Machines } from "../machines/Machines.ts";
 import { alongOf } from "../threads/Forwards.ts";
+import { answerIn, itemsSinceMessage, sinceMessage } from "../threads/lastWord.ts";
 import { nameOfLeft } from "../threads/outcomes.ts";
 import { isBackgroundCommand } from "./bashTool.ts";
 import { GoingCalls } from "./GoingCalls.ts";
 import { Files, Forward, makeHandingOn } from "./handingOn.ts";
 import { numberOf } from "./heldCall.ts";
 import { makeHolds } from "./holds.ts";
+import { isTasked } from "./role.ts";
+
+const READ = "Your answer has been read: leave `answer` out then, unless it changes.";
+const UNSAID =
+  "Nothing that you wrote has reached anyone yet. Call this again with your whole answer in `answer`, or with `<nothing />` there if nobody has to hear of it.";
 
 /** With which an agent ends its turn: it says how things stand, and what it answers. */
 export const makeStatusTool = Effect.fn("makeStatusTool")(function* (
   thread: Pick<Thread.Thread, "id" | "parent" | "projectId" | "startedBy">,
 ) {
+  const history = yield* History;
   const inbox = yield* ThreadInbox;
   const handing = yield* makeHandingOn(thread);
   const machines = yield* Machines;
@@ -60,7 +68,8 @@ export const makeStatusTool = Effect.fn("makeStatusTool")(function* (
       }),
       answer: Schema.optionalKey(
         Schema.NonEmptyString.annotate({
-          description: "For whoever gave you the work, in Markdown. Leave it out only if it would repeat what they have read",
+          description:
+            "For whoever gave you the work, in Markdown. Leave it out only if it would repeat what they have read",
         }),
       ),
       keep_running: Schema.optionalKey(
@@ -73,7 +82,7 @@ export const makeStatusTool = Effect.fn("makeStatusTool")(function* (
       files: Files,
     }),
     resumable: true,
-    run: Effect.fnUntraced(function* ({ state, forward, files, keep_running = [] }, { callId }) {
+    run: Effect.fnUntraced(function* ({ state, answer, forward, files, keep_running = [] }, { callId }) {
       // If it was refused one, it is done without, and could not end that wait itself.
       yield* machines.needsNone(thread.id);
       const { names, hasBackground } =
@@ -82,9 +91,18 @@ export const makeStatusTool = Effect.fn("makeStatusTool")(function* (
         const hint = hasBackground
           ? " To leave servers or watchers running, pass their call names in `keep_running`. Never do that for tests or builds."
           : "";
+        const isRead = answer === undefined || isTasked(thread) ? "" : ` ${READ}`;
         return yield* Tool.failed(
-          `Not yet: you still wait for ${names.join(", ")}. Say that you are \`waiting\`, and \`done\` once it has come. If you do not need it, stop or end it first.${hint}`,
+          `Not yet: you still wait for ${names.join(", ")}. Say that you are \`waiting\`, and \`done\` once it has come. If you do not need it, stop or end it first.${hint}${isRead}`,
         );
+      }
+      // What a model writes beside a call may have come as a thought, or not at all.
+      if (
+        answer === undefined &&
+        state !== "waiting" &&
+        answerIn(sinceMessage(yield* itemsSinceMessage(history, thread.id))) === undefined
+      ) {
+        return yield* Tool.failed(UNSAID);
       }
 
       const handed = yield* handing.take({ forward, files }, { threadId: thread.id, callId });

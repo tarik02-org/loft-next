@@ -93,12 +93,13 @@ const hasFiles = (message: Thread.MessageItem) => "attachments" in message && (m
 /** What a session has to do to be prepared, and what else to be handed messages. */
 type Preparable = Pick<AgentSession, "lease" | "setHasEnvironments" | "choose" | "configure" | "equip" | "recovery"> & {
   readonly context: Pick<AgentSession["context"], "instructed">;
+  readonly engine: { readonly can: Pick<AgentSession["engine"]["can"], "streamCalls"> };
 };
 export interface Addressed
   extends
-    Omit<Preparable, "context">,
+    Omit<Preparable, "context" | "engine">,
     Pick<AgentSession, "called" | "givenBack" | "missed" | "settled" | "submit" | "sumUpFirst" | "untold"> {
-  readonly engine: { readonly can: Pick<AgentSession["engine"]["can"], "steer"> };
+  readonly engine: { readonly can: Pick<AgentSession["engine"]["can"], "steer" | "streamCalls"> };
   readonly calls: Pick<AgentSession["calls"], "heard">;
   readonly context: Pick<AgentSession["context"], "instructed" | "news">;
 }
@@ -126,6 +127,7 @@ export const makeDelivery = Effect.fn("makeDelivery")(function* () {
     session.setHasEnvironments(equipped.environments.length > 0);
     const parts = instructionParts(equipped, {
       ...roleOf(thread),
+      streamsCalls: session.engine.can.streamCalls === true,
       ...told,
       skills: yield* skills.offered(projectId, id),
       made: yield* describeMade(projectId, equipped).pipe(Effect.provideContext(services)),

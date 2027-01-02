@@ -79,7 +79,9 @@ export const makeRecording = Effect.fn("makeRecording")(function* () {
           const { message } = taken;
           const isSilent = Thread.isSilence(message);
           const isAnswer =
-            (message._tag === "Report" && !isOfOthers(taken.ceiling)) || (message._tag === "Outcome" && !isSilent);
+            (message._tag === "Report" && !isOfOthers(taken.ceiling)) ||
+            (message._tag === "Outcome" && !isSilent) ||
+            Thread.isStatusAsked(message);
           const hasBegun = yield* turn.work(next(), isAnswer ? "answer" : isSilent ? "silence" : "other");
           const besides = taken.hasOthers ? yield* inbox.toldWith(event.messageId) : [];
           const { before, after } = aroundMessage(besides);

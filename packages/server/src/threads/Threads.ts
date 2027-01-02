@@ -117,7 +117,7 @@ export type NewMessage = (
   /** The person has answered what its agent had gone on without: in words of Loft, and in a line for people. */
   | { readonly source: "answer"; readonly text: string; readonly note: string; readonly ceiling: Mark | null }
   /** Loft itself has something to say of the agent's work. */
-  | { readonly source: "loft"; readonly text: string; readonly note: string }
+  | { readonly source: "loft"; readonly text: string; readonly note: string; readonly asksStatus?: true }
 ) & {
   /** Of messages with the same one, a thread gets the first. */
   readonly key?: string;

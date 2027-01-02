@@ -130,7 +130,7 @@ export function shownTurn(
   let isSaying = false;
   for (const [offset, item] of items.entries()) {
     const { position, createdAt: at, content } = item;
-    const goesOn = isSaying;
+    const goesOn: boolean = isSaying;
     isSaying = content._tag === "Assistant" && content.toolCalls.every(({ name }) => name === STATUS_TOOL);
     const id = RowId.item(position);
     const isFirst = position === first;
@@ -139,6 +139,11 @@ export function shownTurn(
     };
     switch (content._tag) {
       case "User":
+        if (content.asksStatus === true) {
+          // It is between Loft and the agent. What was said before it stays the answer.
+          isSaying = goesOn;
+          break;
+        }
         if (isFirst) {
           prompt = item;
         } else {

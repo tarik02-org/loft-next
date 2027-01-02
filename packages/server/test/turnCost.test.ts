@@ -17,8 +17,9 @@ import { lastPosition } from "./support/threads.ts";
  * several statements is noticed. If this fails, look first whether somebody asks again and again for the same:
  * `oncePerMoment` is for that, and `together` for what several plugins ask of their own tables.
  */
-// Waiting.of also checks Loft and both plugins before calling a plain answer final.
-const MOST_TRIPS = 117;
+// Waiting.of also checks Loft and both plugins before calling an answer final.
+// The answer is a call, `status`: its result is one more thing that Pi and Loft keep, which took 56 trips.
+const MOST_TRIPS = 173;
 // Six checks on the way to a submission and to rest, and BEGIN and COMMIT around marking it delivered.
 const MOST_FENCE_TRIPS = 8;
 const ROUNDS = 3;

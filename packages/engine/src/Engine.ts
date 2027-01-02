@@ -395,6 +395,11 @@ export interface Engine {
     readonly steer: boolean;
     /** Goes on by itself, once it is opened again, with what was cut off. */
     readonly goOn: boolean;
+    /**
+     * Tells what the model writes into a call as it comes. Otherwise an agent answers people in plain text, and ends its
+     * turn with that: in a call, they would see nothing of a long answer until it is whole.
+     */
+    readonly streamCalls?: boolean;
     /** Sums a conversation up when it is asked to: its sessions have `compact`. */
     readonly compact?: boolean;
   };

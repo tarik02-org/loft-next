@@ -14,8 +14,10 @@ import { beginsTurn, pending, ThreadInbox } from "../history/ThreadInbox.ts";
 import { KnownSecrets } from "../secrets/KnownSecrets.ts";
 import { ThreadEvents } from "../threads/ThreadEvents.ts";
 import { Threads } from "../threads/Threads.ts";
-import { finishedIn } from "../threads/lastWord.ts";
+import { finishedIn, itemsSinceMessage } from "../threads/lastWord.ts";
 import { Waiting } from "../threads/Waiting.ts";
+import { Engines } from "../engines/Engines.ts";
+import { ENDS_WITH, isStatusSaid, statusToAsk } from "./askingStatus.ts";
 import { isTasked } from "./role.ts";
 import type { KeptLease } from "./keptLeases.ts";
 import { LiveThreads } from "./LiveThreads.ts";
@@ -28,6 +30,7 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
   isWorking: (id: Thread.ThreadId) => boolean,
   leaseOf: (id: Thread.ThreadId) => Effect.Effect<Pick<KeptLease, "guarded" | "gone">, LeaseLost, Scope.Scope>,
 ) {
+  const engines = yield* Engines;
   const liveThreads = yield* LiveThreads;
   const subagents = yield* Subagents;
   const subscriptions = yield* Subscriptions;
@@ -116,6 +119,43 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
     );
   });
 
+  /**
+   * Asks an agent once that ended its turn without `status`. One that has work from another agent is asked where that gets
+   * its answer, and only if nothing is to come. Answers whether it goes on with that.
+   */
+  const askStatus = Effect.fnUntraced(function* (id: Thread.ThreadId, lease: Writer) {
+    const [last] = yield* history.itemsBefore(id, Number.MAX_SAFE_INTEGER, { kinds: ENDS_WITH, most: 1 });
+    if (last !== undefined && isStatusSaid(last.content)) {
+      return false;
+    }
+    const thread = yield* Effect.orDie(threads.meta(id));
+    const running = thread.engine === null ? undefined : yield* engines.find(thread.engine);
+    if (isTasked(thread) || running?.engine.can.streamCalls !== true) {
+      return false;
+    }
+    const items = yield* itemsSinceMessage(history, id);
+    const text = statusToAsk(items);
+    if (text === undefined) {
+      return false;
+    }
+    return yield* lease
+      .guarded(
+        threads.enqueue(id, {
+          source: "loft",
+          text,
+          note: "Asked how things stand",
+          asksStatus: true,
+          key: `status:${items.at(-1)?.position}`,
+          begins: true,
+        }),
+      )
+      .pipe(
+        Effect.catchTag(["NotFound", "Rejected"], ({ _tag }) =>
+          Effect.as(Effect.logWarning("Could not ask a thread how things stand", { id, why: _tag }), false),
+        ),
+      );
+  });
+
   /** Answers whether there is nothing left to do for a run. */
   const end = Effect.fnUntraced(function* (
     id: Thread.ThreadId,
@@ -128,6 +168,9 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
       return true;
     }
     if ((yield* pending(inbox, id)).some(beginsTurn)) {
+      return false;
+    }
+    if (ended === "done" && (yield* askStatus(id, lease))) {
       return false;
     }
     const { thread, answered } = yield* report(id, state, lease);

@@ -138,7 +138,14 @@ export const messageOf = (message: NewMessage, files: ReadonlyArray<Attachment.A
     case "restart":
       return { _tag: "Restart", ...message.restart };
     case "answer":
-    case "loft":
       return { _tag: "User", text: message.text, from: "automation", note: message.note };
+    case "loft":
+      return {
+        _tag: "User",
+        text: message.text,
+        from: "automation",
+        note: message.note,
+        ...(message.asksStatus === undefined ? {} : { asksStatus: true }),
+      };
   }
 };
