@@ -23,7 +23,7 @@ import { makeAbove } from "#/timeline/pendingPlace.ts";
 import { usePluginCalls } from "#/timeline/pluginCalls.ts";
 import { usePluginNews } from "#/timeline/pluginNews.ts";
 import * as RowId from "#/timeline/rowId.ts";
-import { askedRows, eachReasonOnce, waitingRows, withAsked, withPending } from "#/timeline/rows.ts";
+import { askedRows, eachReasonOnce, waitingRows, withAsked, withPending, withWait } from "#/timeline/rows.ts";
 
 /** How long a message is shown that no agent takes. */
 const LONGEST_WAIT = "10 seconds";
@@ -88,8 +88,9 @@ export function useRows(
         .map(rowOf),
     [sent, known, unsent, gaps],
   );
-  /** Whether the server took something that it does not tell of. */
-  const isLeft = waiting.some(({ id }) => !unsent.has(id));
+  /** What the server took and does not tell of. */
+  const left = waiting.findLast(({ id }) => !unsent.has(id));
+  const isLeft = left !== undefined;
   const notTaken = [...kept, ...waiting];
   const preview = useHandoverPreview(threadId);
   // By hand: a row that is another one is measured again.
@@ -126,7 +127,8 @@ export function useRows(
       expanded: open,
     });
     const stored = eachReasonOnce(all, saidBelow, open);
-    return withAsked(withPending(stored, { sent: notTaken, coming, live, running }), asked);
+    const pending = withPending(stored, { sent: notTaken, coming, live, running });
+    return withAsked(withWait(pending, isAtWork ? undefined : (left ?? (running ? kept.at(-1) : undefined))), asked);
   };
   const found = rowsWith(expanded);
   // What was there when it was opened does not come any more, unless it was started a moment ago.

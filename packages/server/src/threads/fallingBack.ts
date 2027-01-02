@@ -174,20 +174,27 @@ export const makeFallingBack = Effect.fn("makeFallingBack")(function* () {
     if (state === "working") {
       return "gone" as const;
     }
-    if (state === "stopped" || now === undefined || now.choice.model !== model) {
+    if (state === "stopped" || now === undefined) {
       return "end" as const;
     }
 
     const blocked = reservation._tag === "Blocked";
-    const current = blocked ? yield* health.blocked(model) : undefined;
-    if (blocked && current === undefined) {
-      return { _tag: "Next" as const, model, trace, waits: waitedBefore };
-    }
     const {
       failure,
       hadAnswered = false,
       wentRoundBefore = false,
     } = (blocked ? undefined : yield* lastFailure(id)) ?? {};
+    if (failure?._tag === "Failure" && failure.goesOn === true) {
+      yield* Effect.orDie(post(thread, { source: "restart", restart: { calls: [], said: [] } }));
+      return { _tag: "Next" as const, model: now.choice.model, trace, waits: waitedBefore };
+    }
+    if (now.choice.model !== model) {
+      return "end" as const;
+    }
+    const current = blocked ? yield* health.blocked(model) : undefined;
+    if (blocked && current === undefined) {
+      return { _tag: "Next" as const, model, trace, waits: waitedBefore };
+    }
     const waits = hadAnswered ? 0 : waitedBefore;
     const kind = blocked ? current?.reason : (failure?.failureKind ?? (failure?.isUnable ? "overloaded" : undefined));
     const label = now.choice.setup?.profile ?? model;

@@ -241,12 +241,14 @@ export type Row =
       readonly groupId?: string;
       readonly expanded: boolean;
       readonly holds: ReadonlyArray<string>;
-      /** Since when, where that is said. */
-      readonly since?: number;
+      /** Since when, where that is known. */
+      readonly since?: number | undefined;
       /** Nothing else on the page can stop it. */
       readonly isToStop?: boolean;
       /** Nothing was heard since a message that came last. */
       readonly isJustAsked?: boolean;
+      /** The name that this message was sent by, if it was from a page. */
+      readonly asked?: string | undefined;
       readonly retry?: Thread.Live["retry"];
       /** As with `work-live`. */
       readonly thought?: Work | undefined;

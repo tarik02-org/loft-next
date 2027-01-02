@@ -19,9 +19,14 @@ export const contentOf = (message: Pick<NewMessage, "text" | "images">): Content
 
 /** Messages on their way to the program, from what an earlier process left on. */
 export const makeOutbox = Effect.fnUntraced(function* (rows: SessionRows, unsure: OpenOptions["unsure"]) {
-  const messages = yield* rows.messages;
+  const all = yield* rows.messages;
+  const inRecord = yield* rows.known(all.map(({ uuid }) => uuid));
+  const isTried = ({ id, uuid }: { readonly id: string; readonly uuid: string }) =>
+    unsure.tried?.includes(id) === true && !inRecord.has(uuid);
+  yield* rows.giveBackMessages(all.filter(isTried).map(({ uuid }) => uuid));
+  const messages = all.filter((message) => !isTried(message));
   const messageIds = new Map(messages.map(({ uuid, id: messageId }) => [uuid, messageId]));
-  const inRows = yield* rows.known([...messages.map(({ uuid }) => uuid), ...unsure.items.map(lineOf)]);
+  const inRows = new Set([...inRecord, ...(yield* rows.known(unsure.items.map(lineOf)))]);
   /** Loft knows that these were taken, and the record of that is lost. The agent is told of them another way. */
   const isLost = (uuid: string) => !inRows.has(uuid) && unsure.items.includes(uuid);
   yield* rows.dropMessages(messages.flatMap(({ uuid }) => (inRows.has(uuid) || isLost(uuid) ? [uuid] : [])));

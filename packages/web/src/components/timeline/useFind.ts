@@ -7,6 +7,7 @@ import type { useViewSet } from "@loft/plugin/client/view";
 import { MARKED_MILLISECONDS, useWanted } from "@loft/plugin/client/wanted";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
 import { isAnswer, makeMarks, quotesInRow, rangesIn } from "@loft/ui/findRanges";
+import { useIsLong } from "@loft/ui/useIsLong";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
@@ -99,6 +100,8 @@ export function useFind({
   const { data, error } = usePhraseInThread(threadId, looking.phrase, turns.at(-1)?.items.at(-1)?.position ?? 0);
   const matches = !isSearching || data === undefined ? NO_MATCHES : data.matches;
   const phrase = data?.phrase ?? "";
+  const isAsking = isSearching && error === null && phrase !== looking.phrase;
+  const isAskingLong = useIsLong(isAsking) && isAsking;
   const { chosen } = looking;
   const isChosen = chosen?.phrase === phrase && numberOf(matches, chosen.one) !== undefined;
   const current = isChosen ? chosen.one : firstFrom(matches, looking.from);
@@ -138,11 +141,13 @@ export function useFind({
   const openings = goalId === undefined ? NONE : openingsFor(input, goalId, goalPosition);
   // One that is further up is read first, and again where the thread begins anew meanwhile: the gap is another one then.
   const goalGap = gapAt({ gaps }, goalPosition);
+  const goalKey = goal?.key;
   useEffect(() => {
     if (goalPosition > 0 && goalGap !== undefined) {
       thread.goTo(goalPosition);
     }
-  }, [thread, goalPosition, goalGap]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- gone to again, it is asked for again if that failed
+  }, [thread, goalPosition, goalGap, goalKey]);
 
   /** The elements that have some. */
   const matching = new Set([
@@ -152,7 +157,6 @@ export function useFind({
     }),
     ...leaveBeside(requests, matches),
   ]);
-  const goalKey = goal?.key;
   const open = useOpened(kept, openings, goalKey);
 
   const draw = () => {
@@ -163,6 +167,11 @@ export function useFind({
     if (wanted !== undefined) {
       const parts = reached.current === wanted ? partsOf(rows, goalId) : [];
       marks.draw(parts.flatMap((row) => wantedIn(row, wanted)));
+      return;
+    }
+    if (isAskingLong) {
+      // They are those of other words than the bar has by now.
+      marks.clear();
       return;
     }
     // Only about what is in sight: a letter may be in all of a long thread, a hundred thousand times.
@@ -236,6 +245,7 @@ export function useFind({
       number,
       at: current?.place.position,
       error: isSearching ? error?.message : undefined,
+      waitsFor: isAsking ? "answer" : isSearching && goalPosition > 0 && goalGap !== undefined ? "match" : undefined,
       beside: (by) => occurrenceAt(matches, number === undefined ? 0 : number + by),
       start: () => {
         if (wanted !== undefined) {

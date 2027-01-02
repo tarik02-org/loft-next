@@ -8,7 +8,7 @@ import type { Account } from "./Place.ts";
 import { makeAnswerBuffer } from "./answerBuffer.ts";
 import { failureOf, reasonOf } from "./failures.ts";
 import type { Trouble } from "./failures.ts";
-import { keptIn } from "./said.ts";
+import { isUnanswered, keptIn } from "./said.ts";
 import type { Assistant, Compacted, Counted, Kept, Result, Said, Streamed, User } from "./said.ts";
 import { HOUR, makeUsageLedger } from "./usageLedger.ts";
 import type { LedgerOptions } from "./usageLedger.ts";
@@ -98,6 +98,9 @@ export const makeTranslation = ({
   const itemsOf = (finished: Finished) => finished.map(({ uuid, content }) => item(uuid, content));
 
   const assistant = (line: Assistant): ReadonlyArray<EngineEvent> => {
+    if (isUnanswered(line)) {
+      return [];
+    }
     if (line.error === undefined) {
       return itemsOf(answer.line(line));
     }
@@ -253,6 +256,9 @@ export const makeTranslation = ({
       const told = entries.flatMap((entry) => {
         switch (entry.type) {
           case "assistant": {
+            if (isUnanswered(entry)) {
+              return count();
+            }
             const ended = last?.id === entry.message.id ? [] : count();
             last = entry.message;
             isDone = entry.error === undefined && (entry.message.stop_reason ?? "tool_use") !== "tool_use";

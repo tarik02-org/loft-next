@@ -41,6 +41,8 @@ A small service may keep its few statements itself. Nobody writes to the tables 
 
 **Many plugins, one trip.** Every message asks each plugin what it has. `together` joins their questions into one statement, and `Moment` answers the same question once per message. Whether something is _allowed_ is never answered from there. `turnCost.test.ts` counts the statements of a plain message.
 
+**Many rows, one question.** Who asks what settings say of each of many sandboxes or projects takes `Projects.settingsOfMany`, which reads projects, zones and defaults once and works out the rest in memory. It is had anew each time, and decides nothing about access. `machineStatements.test.ts` holds the list of sandboxes and their keeper to it.
+
 ## Migrations
 
 A migration is a file in `packages/server/src/database/migrations`, or an entry in a plugin's `migrations.ts`. Each one runs once, in the order of the numbers. Numbers may have gaps, so branches can be merged as they are ready.

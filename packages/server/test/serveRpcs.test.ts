@@ -1,4 +1,6 @@
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
+import { DatabaseAway } from "@loft/database/Store";
+import { DATABASE_AWAY } from "@loft/domain/databaseAway";
 import { NotFound } from "@loft/domain/error";
 import * as Cause from "effect/Cause";
 import { stays } from "@loft/domain/testing/waiting";
@@ -15,6 +17,7 @@ import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
+import * as SqlError from "effect/sql/SqlError";
 import { expect, it } from "@effect/vitest";
 
 import { Caller } from "../src/auth/Auth.ts";
@@ -34,6 +37,8 @@ class Rpcs extends RpcGroup.make(
   Rpc.make("pages", { success: Schema.String, stream: true }),
   Rpc.make("refused", { error: NotFound }),
   Rpc.make("broken"),
+  Rpc.make("busy"),
+  Rpc.make("away"),
   Rpc.make("brokenLater", { success: Schema.String, stream: true }),
   Rpc.make("number", { payload: { value: Schema.Finite }, success: Schema.Finite }),
   Rpc.make("whoami", { success: Schema.String }),
@@ -57,6 +62,15 @@ const handlers = Rpcs.toLayer({
     ),
   refused: () => Effect.fail(new NotFound({ entity: "Thread", id: "7" })),
   broken: () => Effect.die(new Error(SECRET)),
+  // As it comes of a statement alone.
+  away: () => Effect.die(new SqlError.SqlError({ reason: new SqlError.ConnectionError({ cause: new Error(SECRET) }) })),
+  // The database is there, and others were in the way.
+  busy: () =>
+    Effect.die(
+      new DatabaseAway({
+        cause: new SqlError.SqlError({ reason: new SqlError.LockTimeoutError({ cause: new Error(SECRET) }) }),
+      }),
+    ),
   brokenLater: () => Stream.concat(Stream.succeed("first"), Stream.die(new Error(SECRET))),
   number: ({ value }) => Effect.succeed(value),
   whoami: () => Effect.map(Caller, ({ identity }) => `${identity?._tag} ${identity?.id}`),
@@ -155,6 +169,11 @@ it.live("keeps the type of an error, and tells nothing of what broke", () =>
     );
     expect(refused).toEqual(new NotFound({ entity: "Thread", id: "7" }));
     expect(broken).toContain("Something went wrong in the server");
+    const away = yield* post('{"tag":"away"}');
+    expect(away).toContain(DATABASE_AWAY.name);
+    expect(away).not.toContain("hunter2");
+    // The app would send it again for half a minute.
+    expect(yield* post('{"tag":"busy"}')).toContain("Something went wrong in the server");
     const answers = [broken, yield* post('{"tag":"broken"}'), yield* post('{"tag":"brokenLater"}')];
     expect(answers.join("\n")).not.toContain("hunter2");
   }),

@@ -12,6 +12,7 @@ import * as ShardingConfig from "effect/cluster/ShardingConfig";
 import * as SqlRunnerStorage from "effect/cluster/SqlRunnerStorage";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -99,33 +100,70 @@ const safeToRepeat = (entity: string, method: string) => {
   }
 };
 
+type Noting = (runners: Runners.Runners["Service"]) => Runners.Runners["Service"];
+
+/** Says once that a neighbor cannot be reached, and once that it can again: those who ask it would each say so. */
+export const makeNoting = (): Noting => {
+  const gone = new Set<string>();
+  const note = (address: RunnerAddress.RunnerAddress, isThere: boolean) =>
+    Effect.suspend(() => {
+      const neighbor = `${address.host}:${address.port}`;
+      if (isThere) {
+        return gone.delete(neighbor) ? Effect.logInfo("A neighbor is back", { neighbor }) : Effect.void;
+      }
+      if (gone.has(neighbor)) {
+        return Effect.void;
+      }
+      gone.add(neighbor);
+      return Effect.logWarning("A neighbor cannot be reached", { neighbor });
+    });
+  const noted =
+    (address: RunnerAddress.RunnerAddress) =>
+    <A, E extends { readonly _tag: string }>(call: Effect.Effect<A, E>) =>
+      Effect.onExit(call, (exit) => {
+        const error = Option.getOrUndefined(Exit.findErrorOption(exit));
+        return Exit.hasInterrupts(exit) ? Effect.void : note(address, error?._tag !== "RunnerUnavailable");
+      });
+  return (runners) => {
+    const ping: Runners.Runners["Service"]["ping"] = Effect.fnUntraced(function* (address) {
+      return yield* noted(address)(runners.ping(address));
+    });
+    const send: Runners.Runners["Service"]["send"] = Effect.fnUntraced(function* (options) {
+      return yield* noted(options.address)(runners.send(options));
+    });
+    return Runners.Runners.of({ ...runners, ping, send });
+  };
+};
+
 // Sharding.sendOutgoing retries the same message on RunnerUnavailable and on
 // pre-dispatch rejection. Let it re-resolve the owner, but never replay a lost
 // unsequenced write or a stream. PersistenceError is its terminal, cause-preserving channel.
-const sharding = Sharding.layer.pipe(
-  Layer.updateService(Runners.Runners, (runners) => {
-    const attempts = new WeakMap<Envelope.Any, number>();
+const shardingWith = (noting: Noting) =>
+  Sharding.layer.pipe(
+    Layer.updateService(Runners.Runners, (given) => {
+      const runners = noting(given);
+      const attempts = new WeakMap<Envelope.Any, number>();
 
-    const send: Runners.Runners["Service"]["send"] = Effect.fnUntraced(function* (options) {
-      const { message } = options;
-      const attempt = (attempts.get(message.envelope) ?? 0) + 1;
-      attempts.set(message.envelope, attempt);
-      const request = message._tag === "OutgoingRequest";
-      const repeat = request && safeToRepeat(message.envelope.address.entityType, message.envelope.tag);
+      const send: Runners.Runners["Service"]["send"] = Effect.fnUntraced(function* (options) {
+        const { message } = options;
+        const attempt = (attempts.get(message.envelope) ?? 0) + 1;
+        attempts.set(message.envelope, attempt);
+        const request = message._tag === "OutgoingRequest";
+        const repeat = request && safeToRepeat(message.envelope.address.entityType, message.envelope.tag);
 
-      return yield* Effect.catchTag(
-        runners.send(options),
-        ["RunnerUnavailable", "EntityNotAssignedToRunner"],
-        (cause) => {
-          const retry = attempt < 3 && request && (cause._tag === "EntityNotAssignedToRunner" || repeat);
-          return Effect.fail(retry ? cause : new PersistenceError({ cause }));
-        },
-      );
-    });
+        return yield* Effect.catchTag(
+          runners.send(options),
+          ["RunnerUnavailable", "EntityNotAssignedToRunner"],
+          (cause) => {
+            const retry = attempt < 3 && request && (cause._tag === "EntityNotAssignedToRunner" || repeat);
+            return Effect.fail(retry ? cause : new PersistenceError({ cause }));
+          },
+        );
+      });
 
-    return Runners.Runners.of({ ...runners, send });
-  }),
-);
+      return Runners.Runners.of({ ...runners, send });
+    }),
+  );
 
 export const transportWith = (listen = makeServer) =>
   Layer.unwrap(
@@ -141,7 +179,11 @@ export const transportWith = (listen = makeServer) =>
         key: yield* fs.readFileString(yield* Config.NonEmptyString("LOFT_CLUSTER_KEY")),
       };
       const server = Layer.effect(SocketServer.SocketServer)(listen({ host, port }, credentials));
-      const health = RunnerHealth.layerPing.pipe(Layer.provide(Runners.layerRpc));
+      const noting = makeNoting();
+      const health = RunnerHealth.layerPing.pipe(
+        Layer.updateService(Runners.Runners, noting),
+        Layer.provide(Runners.layerRpc),
+      );
       const config = ShardingConfig.layer({
         runnerAddress: address,
         runnerListenAddress: address,
@@ -154,7 +196,7 @@ export const transportWith = (listen = makeServer) =>
       });
 
       return RunnerServer.layer.pipe(
-        Layer.provideMerge(sharding),
+        Layer.provideMerge(shardingWith(noting)),
         Layer.provideMerge(Runners.layerRpc),
         Layer.provide(RpcServer.layerProtocolSocketServer),
         Layer.provide([server, health]),
