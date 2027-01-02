@@ -89,6 +89,7 @@ it("gives the placeholder's place to a live retry and then to the answer", async
     waits("first", 1500);
     await vi.waitFor(() => expect(app.count("Retrying in 2s")).toBe(1));
     expect(app.rowSaying("Retry now")).toBe(row);
+    expect(Array.from(row?.querySelectorAll("[role=status]") ?? [], (one) => one.textContent)).toEqual(["Retrying"]);
     vi.advanceTimersByTime(500);
     await vi.waitFor(() => expect(app.count("Retrying in 1s")).toBe(1));
     vi.advanceTimersByTime(1000);

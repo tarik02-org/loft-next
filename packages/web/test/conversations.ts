@@ -777,6 +777,18 @@ export function makeConversations(names: ReadonlyArray<string>) {
   const tellRequests = () => {
     server.tell("changes.watch", [["requests"]]);
   };
+  /** Something else of a thread is so from now on. One that nobody knew begins with that, in the first project. */
+  const know = (id: string, more: Partial<Thread>) => {
+    const known = threads.get(id) ?? {
+      ...of(names[0] ?? ""),
+      items: [],
+      versions: undefined,
+      branchId: BranchId.make(`${id} 1`),
+    };
+    const thread = { ...known.thread, id: ThreadId.make(id), title: id, ...more };
+    threads.set(id, { ...known, thread, state: thread.state });
+    tellThread(id);
+  };
   return {
     server,
     /** Something is said in a thread, by whom ever, and its agent works from then on, or rests. */
@@ -787,17 +799,12 @@ export function makeConversations(names: ReadonlyArray<string>) {
     tellInPages: (id: string, page: number) => {
       of(id).page = page;
     },
-    /** Something else of a thread is so from now on. One that nobody knew begins with that, in the first project. */
-    know: (id: string, more: Partial<Thread>) => {
-      const known = threads.get(id) ?? {
-        ...of(names[0] ?? ""),
-        items: [],
-        versions: undefined,
-        branchId: BranchId.make(`${id} 1`),
-      };
-      const thread = { ...known.thread, id: ThreadId.make(id), title: id, ...more };
-      threads.set(id, { ...known, thread, state: thread.state });
-      tellThread(id);
+    know,
+    /** Begins one with a message, as the server does, and answers with it. */
+    begin: (id: string, { newId = "", message }: Pick<Asked<"threads.start">, "newId" | "message">): Thread => {
+      know(id, {});
+      take({ threadId: ThreadId.make(id), newId, message });
+      return of(id).thread;
     },
     /** Its agent works for somebody else than the person, and goes only so far for them. */
     workFor: (id: string, others: Pick<Turn, "askedBy" | "levels" | "heldBy" | "files">) => {

@@ -84,7 +84,7 @@ interface SentDraft {
 }
 
 export interface ComposerProps {
-  readonly ref?: Ref<Pick<EditorHandle, "element">>;
+  readonly ref?: Ref<Pick<EditorHandle, "element" | "focus" | "focusNow">>;
   /** What the message is kept by until it is sent. */
   readonly draft: string;
   /** What was written of it elsewhere, where `draft` is a part of something larger that is kept as one. */
@@ -163,7 +163,15 @@ function Fields({
   const { labelOf } = useShortcuts();
   const editor = useRef<EditorHandle>(null);
   const { release } = useTickets();
-  useImperativeHandle(ref, () => ({ element: () => editor.current?.element() }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      element: () => editor.current?.element(),
+      focus: (at) => editor.current?.focus(at),
+      focusNow: () => editor.current?.focusNow(),
+    }),
+    [],
+  );
   const {
     draft: kept,
     files,
@@ -342,7 +350,7 @@ function Fields({
     }
   };
   /** On a phone it lies over the conversation, and is one line until somebody writes. */
-  const isFloating = useIsPhone() && threadId !== undefined;
+  const isFloating = useIsPhone() && !isPage;
   const [isWithin, setIsWithin] = useState(false);
   const quoted: ReadonlyArray<CitationField> = citedBlocks(citations, lineComments, zoneId).map(
     ({ of, label, comment, draw }) => ({

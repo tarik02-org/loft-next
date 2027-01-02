@@ -100,7 +100,7 @@ export function useSendWritten<Left>({
     draft: kept,
     change,
     send: (written, text) => {
-      if (isComplete) {
+      if (isComplete && !isDisabled) {
         sendWritten(written, text);
       } else {
         change((since) => ({ ...since, document: written.document }));
