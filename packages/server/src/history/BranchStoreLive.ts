@@ -125,7 +125,11 @@ export const makeBranchStore = Effect.fn("makeBranchStore")(function* () {
         SELECT (CASE WHEN EXISTS (
           SELECT 1 FROM items i WHERE i.branch_id = (SELECT w.branch_id FROM own w) AND i.position < ${position}
             AND i.kind = ANY(${SAID}::text[])
-        ) THEN (SELECT max(o.position) FROM ${shownItems} WHERE o.position < ${position})
+        ) THEN (
+          -- The engine had them and the message as one, and loses them with it. The new version brings instructions again.
+          SELECT max(o.position) FROM ${shownItems}
+          WHERE o.position < ${position} AND o.kind <> 'Instructions' AND o.head->>'wake' IS DISTINCT FROM 'false'
+        )
         ELSE (SELECT b.forked_at FROM branches b WHERE b.id = (SELECT w.branch_id FROM own w)) END)::float8 AS at
       `.pipe(asPlaces),
       ([found]) => found?.at ?? undefined,

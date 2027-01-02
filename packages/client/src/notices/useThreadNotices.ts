@@ -15,7 +15,6 @@ import { useKeepOffer } from "#/notices/useKeepOffer.ts";
 import { useLimit } from "#/notices/useLimit.ts";
 import { useModelWait } from "#/notices/useModelWait.ts";
 import { useTurn } from "#/notices/useTurn.ts";
-import { instructionsRevision, usePendingInstructions } from "#/queries/context.ts";
 import { useWholeItem } from "#/thread/longParts.ts";
 import type { ThreadRun } from "#/thread/useThreadRun.ts";
 import { betweenTurns, failureIn, reasonIn } from "#/timeline/failure.ts";
@@ -91,22 +90,6 @@ export function useThreadNotices({
   const gone = useGone(thread, isOurs);
   const toKeep = useKeepOffer(project);
   const toAllow = useAllowOffer(thread, project);
-  const hasTurn = turns.some(({ ordinal }) => ordinal > 0);
-  const pendingInstructions = usePendingInstructions(
-    thread.id,
-    hasTurn ? [instructionsRevision(turns), state] : undefined,
-  );
-  const instructions: Notice | undefined =
-    pendingInstructions === null || pendingInstructions === undefined
-      ? undefined
-      : {
-          kind: "instructions",
-          id: "instructions",
-          tone: "plain",
-          title: pendingInstructions.cleared ? "Instructions cleared" : "Instructions updated",
-          detail: "Will apply on the next turn.",
-          whole: pendingInstructions.text,
-        };
   const failed: Notice = {
     kind: "failed",
     id: `failed ${turns.at(-1)?.first ?? ""}`,
@@ -152,7 +135,6 @@ export function useThreadNotices({
     turn: turn.notice ?? modelWait.notice,
     heldBack: heldBack.notice,
     held: heldNotice(held, hasWorked ? "status" : undefined),
-    instructions,
     // One at a time.
     offer: toKeep ?? toAllow,
     troubles,

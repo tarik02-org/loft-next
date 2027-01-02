@@ -13,7 +13,6 @@ const TOLD = {
   heldBack: "paused",
   held: "not got",
   untaken: "version not seen",
-  instructions: "instructions updated",
   offer: "keep it on",
   asked: "asked",
 };
@@ -29,7 +28,6 @@ it("has what waits for the person next to where they write", () => {
     "paused",
     "not got",
     "version not seen",
-    "instructions updated",
     "keep it on",
     "asked",
   ]);
@@ -43,7 +41,6 @@ it("says nothing of what comes after a turn while that goes on", () => {
     "not sent",
     "waits for its turn",
     "paused",
-    "instructions updated",
     "keep it on",
     "asked",
   ]);

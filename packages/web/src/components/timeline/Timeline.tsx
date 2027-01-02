@@ -507,9 +507,12 @@ const RowPlace = memo(function RowPlace({
 }) {
   const known = useStore(near.store, (rows) => rows.get(row.id));
   const isNearNow = known === "filled";
-  // Also when it gets another ID, as it is stored. What was sent from here is seen from its first frame on.
+  // Also when it gets another ID, as it is stored. What is not stored yet is seen from its first frame on.
   const [isNear, setIsNear] = useState(
-    isNearNow || arrives || row.kind === "request" || (row.kind === "user" && row.item === undefined),
+    isNearNow ||
+      arrives ||
+      row.kind === "request" ||
+      ((row.kind === "user" || row.kind === "note") && row.item === undefined),
   );
   if (known !== undefined && isNearNow !== isNear) {
     setIsNear(isNearNow);

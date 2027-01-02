@@ -73,5 +73,7 @@ export const HandoverPreview = Schema.Struct({
   said: Schema.NullOr(Schema.String),
   /** One that was said, here or in the settings, and is not there, as its plugin is off. */
   missing: Schema.NullOr(Schema.String),
+  /** The ID of the message that it is done for, if one waits by now. */
+  carrier: Schema.optionalKey(Schema.String),
 });
 export type HandoverPreview = typeof HandoverPreview.Type;

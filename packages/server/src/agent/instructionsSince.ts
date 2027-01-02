@@ -1,3 +1,4 @@
+import { ask } from "@loft/database/Store";
 import type { NotFound } from "@loft/domain/error";
 import type { ProjectId } from "@loft/domain/Project";
 import { Source } from "@loft/domain/Settings";
@@ -14,6 +15,7 @@ import * as Schema from "effect/Schema";
 import { Contexts } from "../context/Contexts.ts";
 import { INSTRUCTIONS_PREFIX } from "../context/part.ts";
 import type { Part } from "../context/part.ts";
+import { nextToGo, ThreadInbox } from "../history/ThreadInbox.ts";
 import { Projects } from "../projects/Projects.ts";
 import { Threads } from "../threads/Threads.ts";
 
@@ -107,12 +109,22 @@ export const instructionsSince = (projectId: ProjectId, promptParts: () => Reado
       }),
   }));
 
-/** Pending instruction update waiting to be delivered on a thread's next turn, or `null` when up to date. */
+/**
+ * Pending instruction update waiting to be delivered on a thread's next turn, or `null` when up to date. One that went
+ * with a message is pending until the agent takes that, which may be long while it works.
+ */
 export const pendingInstructionsOf: (
   threadId: ThreadId,
-) => Effect.Effect<PendingInstructions | null, NotFound, Contexts | Projects | Threads> = Effect.fn(
+) => Effect.Effect<PendingInstructions | null, NotFound, Contexts | Projects | ThreadInbox | Threads> = Effect.fn(
   "instructionsSince.pending",
 )(function* (threadId) {
+  const inbox = yield* ThreadInbox;
+  const carrier = (yield* ask(inbox.untaken(threadId))).find(({ hasInstructions }) => hasInstructions);
+  const handedOver = carrier && (yield* ask(inbox.instructionsWith(carrier.id)));
+  if (carrier !== undefined && handedOver !== undefined) {
+    return { text: handedOver.text, cleared: handedOver.cleared === true, carrier: carrier.id };
+  }
+
   const contexts = yield* Contexts;
   const known = yield* contexts.knownInstructions(threadId);
   if (known === undefined) {
@@ -126,5 +138,10 @@ export const pendingInstructionsOf: (
     isForgotten: known.isForgotten,
     prompt: knownInstructionsFromParts(known.prompt),
   });
-  return text === "" ? null : { text, cleared: instructions.length === 0 };
+  if (text === "") {
+    return null;
+  }
+
+  const next = yield* nextToGo(inbox, threadId);
+  return { text, cleared: instructions.length === 0, ...(next !== undefined && { carrier: next }) };
 });

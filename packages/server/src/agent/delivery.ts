@@ -312,6 +312,7 @@ export const makeDelivery = Effect.fn("makeDelivery")(function* () {
       const text = [
         // It came before the message.
         ...(missed === undefined ? [] : [missed.text]),
+        ...(context?.before === undefined ? [] : [context.before]),
         ...own,
         ...(isRunning && session.engine.can.steer && isPersonsHere(message) ? [renderSayFirst()] : []),
         ...(called === undefined ? [] : [called.text]),

@@ -1,6 +1,7 @@
 import { ArrowRightIcon, SquareIcon, Undo2Icon } from "lucide-react";
-import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useState } from "react";
 
+import { cn } from "@loft/ui/utils";
 import { Button } from "@loft/ui/button";
 import { LogRow, RowChevron, RowDetails } from "@loft/ui/LogRow";
 import { ElapsedTime } from "@loft/ui/parts";
@@ -9,6 +10,8 @@ import * as Elapsed from "@loft/utils/Elapsed";
 import { HandoverWays } from "#/components/handover/HandoverWays.tsx";
 import { Looked } from "#/components/handover/Looked.tsx";
 import { TimelineContext } from "#/components/timeline/context.ts";
+import { PENDING } from "#/components/timeline/pendingLook.ts";
+import { useOpenedAtEnd } from "#/components/timeline/useOpenedAtEnd.ts";
 import { awayName } from "@loft/client/models/handoverWays";
 import { useStop, useUpdateThread } from "@loft/client/queries/threads";
 import { useThreadId } from "@loft/client/thread/longParts";
@@ -25,19 +28,12 @@ export const HandoverRow = ({ row }: { readonly row: HandoverRowOf }) =>
 
 function Chosen({ row }: { readonly row: HandoverRowOf }) {
   const { preview, how } = row;
-  const { offered, toEnd } = useContext(TimelineContext);
+  const { offered } = useContext(TimelineContext);
   const threadId = useThreadId();
   const update = useUpdateThread(threadId);
   const { infos } = usePlugins();
   const [isOpen, setIsOpen] = useState(false);
-  const isOpening = useRef(false);
-  useLayoutEffect(() => {
-    // It is the last there is, so what unfolds would come out of sight.
-    if (isOpen && isOpening.current) {
-      toEnd();
-    }
-    isOpening.current = false;
-  }, [isOpen, toEnd]);
+  const opens = useOpenedAtEnd(isOpen);
   const back = preview && wayBack(preview, offered);
   const missing = preview?.missing ?? undefined;
   const takes = takesOf(row);
@@ -45,14 +41,16 @@ function Chosen({ row }: { readonly row: HandoverRowOf }) {
     <>
       <LogRow
         wrapLabel
-        icon={<ArrowRightIcon aria-hidden className="size-4 text-icon-muted opacity-60" />}
+        icon={<ArrowRightIcon aria-hidden className={cn("size-4 text-icon-muted", PENDING)} />}
         label={
           <span className="text-muted-foreground">
-            {fromTo(row)} · {how}
+            <span className={PENDING}>
+              {fromTo(row)} · {how}
+            </span>
             {missing !== undefined && (
               <span className="text-warning-foreground"> · {awayName(missing, infos).name} is off</span>
             )}
-            {takes !== undefined && <span className="tabular-nums"> · {takes}</span>}
+            {takes !== undefined && <span className={cn("tabular-nums", PENDING)}> · {takes}</span>}
           </span>
         }
         beside={
@@ -79,7 +77,7 @@ function Chosen({ row }: { readonly row: HandoverRowOf }) {
         }
         expanded={isOpen}
         onPress={() => {
-          isOpening.current = !isOpen;
+          opens();
           setIsOpen(!isOpen);
         }}
       />

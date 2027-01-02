@@ -8,11 +8,12 @@ import { NOTHING_SPENT } from "@loft/domain/Usage";
 import { flushSync } from "react-dom";
 import { expect, it } from "vite-plus/test";
 
-// Pending instruction updates appear calmly in the thread banner and Context tab until delivered or reverted;
-// once delivered in a turn's <context>, an expandable timeline note records what the agent received.
+// Pending instruction updates stand in the thread and the Context tab until they are delivered or reverted. Once the agent
+// has them, the same row in the thread says what it received.
 
 const PROJECT = ProjectId.make("project of Harbour");
 let pending: PendingInstructions | null = null;
+let questions = 0;
 const contextParts: ThreadContext["parts"] = [
   {
     place: "instructions",
@@ -28,7 +29,10 @@ const contextParts: ThreadContext["parts"] = [
 ];
 
 const app = await openApp(["Harbour", "Coast", "Docks"], (server) => {
-  server.answer("context.pendingInstructions", () => pending);
+  server.answer("context.pendingInstructions", () => {
+    questions += 1;
+    return pending;
+  });
   server.answer("context.follow", () => [{ branchId: BranchId.make("first"), position: 1 }]);
   server.answer("context.thread", () => ({
     parts: contextParts,
@@ -63,50 +67,68 @@ const clickFound = async (what: string, find: () => HTMLElement | undefined) => 
   });
 };
 
-it("shows a calm expandable pending banner on instruction change and hides it on revert", async () => {
+const note = () => app.rowSaying("Instructions updated");
+const isAboveMessage = () => {
+  const message = app.rowSaying("go on");
+  const place = message && note()?.compareDocumentPosition(message);
+  return place !== undefined && (place & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+};
+const pressNote = () =>
+  clickFound("the row of the instructions", () => note()?.querySelector<HTMLElement>("[role=button]") ?? undefined);
+
+it("shows what goes with the next message in its place, to be read there, until it is put back", async () => {
   app.say("Harbour", "idle", [user("hello"), agent("hi")]);
   await app.open("Harbour");
   await app.sees("hi");
   expect(app.count("Instructions updated")).toBe(0);
 
-  pending = {
-    text: "The instructions for this conversation have changed.\n\n## Instructions: project Harbour\n\nUse spaces.",
-    cleared: false,
-  };
+  pending = { text: "Use spaces.", cleared: false };
   notifyProjectChange();
-
-  await app.sees("Instructions updated");
-  await app.sees("Will apply on the next turn.");
+  await app.sees("With your next message");
   expect(app.count("Use spaces.")).toBe(0);
-
-  await app.press("Show all");
+  await pressNote();
   await app.sees("Use spaces.");
-  await app.press("Show less");
+  await pressNote();
 
-  // Reverting back to match hides the banner automatically.
   pending = null;
   notifyProjectChange();
-  await app.misses("Will apply on the next turn.");
-  expect(app.count("Instructions updated")).toBe(0);
+  await app.misses("Instructions updated");
+  await app.misses("Use spaces.");
 });
 
-it("shows the inherited update after moving a project and clears it when moved back", async () => {
-  app.moveUnder("Harbour", "Docks");
+it("keeps the row, open as it was, from before a message until the agent has it", async () => {
+  app.slowDown("Harbour");
   pending = { text: "Use the Coast style.", cleared: false };
   app.moveUnder("Harbour", "Coast");
-  await app.sees("Will apply on the next turn.");
-  await app.press("Show all");
+  await app.sees("With your next message");
+  await pressNote();
   await app.sees("Use the Coast style.");
+  const line = note()?.querySelector("[role=button]");
 
+  await app.write("go on");
+  await app.press("Send");
+  await app.sees("Waits");
+  expect(app.count("Instructions updated")).toBe(1);
+  expect(note()?.querySelector("[role=button]")).toBe(line);
+  expect(isAboveMessage()).toBe(true);
+
+  // The server may say that nothing is pending any more before the thread has the note of it.
+  const asked = questions;
   pending = null;
-  app.moveUnder("Harbour", "Docks");
-  await app.misses("Will apply on the next turn.");
-  await app.misses("Use the Coast style.");
-  expect(app.count("Instructions updated")).toBe(0);
+  notifyProjectChange();
+  await app.until("the answer that nothing is pending", () => questions > asked);
+  expect(app.count("Use the Coast style.")).toBe(1);
+
+  app.takeAll("Harbour", "running", { _tag: "Instructions", text: "Use the Coast style." });
+  await app.misses("Waits");
+  expect(app.count("Instructions updated")).toBe(1);
+  expect(app.count("Use the Coast style.")).toBe(1);
+  expect(note()?.querySelector("[role=button]")).toBe(line);
+  expect(isAboveMessage()).toBe(true);
 });
 
 it("renders an expandable delivered timeline note and shows pending state in the Context tab", async () => {
-  app.say("Harbour", "idle", [
+  app.say("Docks", "idle", [
     user("please follow the new style"),
     {
       _tag: "Instructions",
@@ -115,14 +137,12 @@ it("renders an expandable delivered timeline note and shows pending state in the
     agent("Will do."),
   ]);
 
+  await app.open("Docks");
   await app.sees("Will do.");
   await app.sees("Instructions updated");
   expect(app.count("Keep commits small.")).toBe(0);
 
-  await clickFound(
-    "delivered instructions note",
-    () => app.rowSaying("Instructions updated")?.querySelector<HTMLElement>("button, [role=button]") ?? undefined,
-  );
+  await pressNote();
   await app.sees("Keep commits small.");
 
   // Pending state is also reflected in the Context tab with an inspectable preview.

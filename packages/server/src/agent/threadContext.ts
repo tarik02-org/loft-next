@@ -71,6 +71,12 @@ interface ThreadContextOptions {
   readonly placed: PlacedContexts;
 }
 
+const contextOf = (texts: ReadonlyArray<string>) =>
+  tagged("context", [
+    "Nobody wrote what is in here: it tells how things are now, and takes the place of what you were told before under the same title.",
+    ...texts.map((text) => `\n${text}`),
+  ]);
+
 /** What the agent of one session is told by plugins, and a record of all that it is told. */
 export const makeThreadContext = Effect.fn("makeThreadContext")(function* ({
   thread: { id: threadId, projectId, parent },
@@ -307,23 +313,23 @@ export const makeThreadContext = Effect.fn("makeThreadContext")(function* ({
       const isOfChanges = ({ id }: Pick<Part, "id">) =>
         changes.has(id) || changed.some((one) => one.id === id) || changedContext.some((one) => one.id === id);
       const known = parts.filter((part) => !isOfCalledSkill(part) && !isOfChanges(part));
-      const before = new Map(known.map((part) => [part.id, part.text]));
-      const told = said.filter(isPart).filter(({ id, text }) => before.get(id) !== text);
+      const knownTexts = new Map(known.map((part) => [part.id, part.text]));
+      const told = said.filter(isPart).filter(({ id, text }) => knownTexts.get(id) !== text);
       const gone = known.filter((part) => !isOfMessage(part) && !said.some(({ id }) => id === part.id));
       const news: News = {
         told: [...told, ...changedContext, ...changed],
         leftOut: [...said, ...since].filter(isLeftOut),
         gone: gone.map(({ id }) => id),
       };
-      const toldInContext = [...told, ...changedContext.filter(({ text }) => text !== "")];
+      const updated = changedContext.filter(({ text }) => text !== "");
       const newly = changed.filter(({ text }) => text !== "");
+      const before = updated.length === 0 ? undefined : contextOf(updated.map(({ text }) => text));
       const context =
-        toldInContext.length + gone.length === 0
+        told.length + gone.length === 0
           ? undefined
-          : tagged("context", [
-              "Nobody wrote what is in here: it tells how things are now, and takes the place of what you were told before under the same title.",
-              ...toldInContext.map((part) => `\n${part.text}`),
-              ...(gone.length === 0 ? [] : [`\nNot so any more: ${gone.map(({ title }) => title).join(", ")}.`]),
+          : contextOf([
+              ...told.map(({ text }) => text),
+              ...(gone.length === 0 ? [] : [`Not so any more: ${gone.map(({ title }) => title).join(", ")}.`]),
             ]);
       const text = [
         ...(context === undefined ? [] : [context]),
@@ -338,6 +344,8 @@ export const makeThreadContext = Effect.fn("makeThreadContext")(function* ({
       ].join("\n\n");
       const isNothing = news.told.length + gone.length + news.leftOut.length === 0;
       return {
+        /** Holds for the message already, and so stands before it. */
+        before,
         text: text === "" ? undefined : text,
         instructions,
         told:

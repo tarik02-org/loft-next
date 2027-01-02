@@ -12,6 +12,7 @@ import { TITLES } from "#/timeline/failure.ts";
 import { cameTo, choiceLabel, chosenAnew, couldNot, plainHandover } from "#/timeline/handoverWords.ts";
 import { outcomeLabel } from "#/timeline/outcomes.ts";
 import { leftOf, mailOf } from "#/timeline/mail.ts";
+import { instructionsLabel } from "#/timeline/pendingInstructions.ts";
 import * as RowId from "#/timeline/rowId.ts";
 import { toldBy } from "#/timeline/surroundings.ts";
 import type { Around } from "#/timeline/surroundings.ts";
@@ -231,10 +232,7 @@ export function shownTurn(
         note("Context compacted", content.summary);
         break;
       case "Instructions":
-        note(
-          content.cleared ? "Instructions cleared" : "Instructions updated",
-          content.text === "" ? undefined : content.text,
-        );
+        note(instructionsLabel(content.cleared), content.text === "" ? undefined : content.text);
         break;
       case "Handover":
         note([plainHandover(content), ...cameTo(content)].join(" · "));

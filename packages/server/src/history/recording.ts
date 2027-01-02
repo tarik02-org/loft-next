@@ -92,17 +92,22 @@ export const makeRecording = Effect.fn("makeRecording")(function* () {
             // It had lost it, and got it again.
             break;
           }
-          const { message } = taken;
+          const { message, instructions } = taken;
           const isSilent = Thread.isSilence(message);
           const isAnswer =
             (message._tag === "Report" && !isOfOthers(taken.ceiling)) || (message._tag === "Outcome" && !isSilent);
+          if (instructions !== null) {
+            // As the agent has them, and as the note of a handover: before the turn that they are for.
+            write(instructions);
+            yield* inbox.setInstructions(event.messageId, null);
+          }
           const hasBegun = yield* turn.work(next(), isAnswer ? "answer" : isSilent ? "silence" : "other");
           const besides = taken.hasOthers ? yield* inbox.toldWith(event.messageId) : [];
           const { before, after } = aroundMessage(besides);
           for (const note of before) {
             yield* inbox.place(note.id, write(note.message));
           }
-          if (before.length > 0) {
+          if (before.length > 0 || instructions !== null) {
             yield* inbox.place(event.messageId, next());
           }
           add(message, event.nativeId);
@@ -113,10 +118,6 @@ export const makeRecording = Effect.fn("makeRecording")(function* () {
           }
           for (const beside of after) {
             yield* inbox.place(beside.id, write(beside.message));
-          }
-          if (taken.instructions !== null) {
-            write(taken.instructions);
-            yield* inbox.setInstructions(event.messageId, null);
           }
           const all = [taken, ...besides];
           const said = all.map((one) => ({ ceiling: one.ceiling, isNewWord: isNewWord(one.message) }));

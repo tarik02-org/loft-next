@@ -24,7 +24,6 @@ export interface Notice {
     | "held"
     | "heldBack"
     | "host"
-    | "instructions"
     | "limit"
     | "machine"
     | "off"
@@ -57,7 +56,6 @@ interface Told<Drawn> {
   readonly heldBack: Drawn | undefined;
   readonly held: Drawn | undefined;
   readonly untaken: Drawn | undefined;
-  readonly instructions: Drawn | undefined;
   readonly offer: Drawn | undefined;
   readonly asked: Drawn | undefined;
 }
@@ -86,7 +84,6 @@ export function shownOf<Drawn>(told: Told<Drawn>, { state, isOurs, isResuming }:
     told.heldBack,
     isResuming ? told.held : rested(told.held),
     rested(told.untaken),
-    told.instructions,
     told.offer,
     told.asked,
   ].filter((one) => one !== undefined);

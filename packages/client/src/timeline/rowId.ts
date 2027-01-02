@@ -49,6 +49,7 @@ export const gap = (after: number): string => `gap:${after}`;
 export const ACTIVITY = "live-activity";
 export const HANDING_OVER = "handing-over";
 export const SUMMING_UP = "summing-up";
+export const PENDING_INSTRUCTIONS = "pending-instructions";
 
 /** What unfolds within a row: a long message, the request that an automation sent it for, what stood above
  * it in a service, and a long command. */
