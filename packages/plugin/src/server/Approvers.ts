@@ -7,6 +7,7 @@ import type { ThreadId } from "@loft/domain/Thread";
 import type * as Effect from "effect/Effect";
 
 import { Opening } from "../Opening.ts";
+import type { RepositoryMeant } from "./PluginTool.ts";
 
 interface Elsewhere {
   readonly thread: string;
@@ -103,6 +104,8 @@ export interface ToApprove {
   /** What it is about, and what is in doubt, as the tool says. */
   readonly about?: string | undefined;
   readonly doubt?: string | undefined;
+  /** The one that it is done in, as the plugin of the tool knows it. */
+  readonly repository?: RepositoryMeant | undefined;
   /**
    * First what the person has set, the widest place first. Then what they have said themselves, the oldest first, in the
    * work itself and where it goes back to, what agents have passed on between, and what others said there that a request

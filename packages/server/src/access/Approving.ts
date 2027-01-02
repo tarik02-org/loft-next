@@ -15,7 +15,7 @@ import type { Intended } from "./Access.ts";
 
 /** By whose message something was done, and by which word of the person. */
 export type ByOthers = NonNullable<NonNullable<Answer["approver"]>["asked"]>;
-export interface AskedForOthers extends Omit<ToApprove, "steps" | "unanswered"> {
+export interface AskedForOthers extends Omit<ToApprove, "steps" | "unanswered" | "repository"> {
   readonly callId: CallId;
   /** All that is asked together. */
   readonly parts: ReadonlyArray<Pick<Intended, "kind" | "target" | "mayBeForOthers">>;
@@ -37,7 +37,8 @@ export class Approving extends Context.Service<
     readonly titleOf: (plugin: PluginId) => string | undefined;
     /** Nothing without an approver. One that is slow, broken or not sure leaves it to the person. */
     readonly decide: (
-      one: Omit<ToApprove, "steps" | "unanswered"> & {
+      one: Omit<ToApprove, "steps" | "unanswered" | "repository"> & {
+        readonly repository?: Intended["repository"];
         /** What goes along with it. The words of the person among that count as with `goBy`, if an approver can have them. */
         readonly forwards?: ReadonlyArray<Citation>;
       },

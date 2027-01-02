@@ -3,7 +3,9 @@ import { ProjectId } from "@loft/domain/Project";
 import { resolve } from "@loft/domain/Settings";
 import { threadOf } from "@loft/domain/testing/threads";
 import { ThreadId } from "@loft/domain/Thread";
+import * as Tool from "@loft/engine/Tool";
 import type { Approval, ToApprove } from "@loft/plugin/server/Approvers";
+import type { Shown } from "@loft/plugin/server/PluginTool";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -18,6 +20,7 @@ import { Requests } from "./Requests.ts";
 
 const ID = ThreadId.make("00000000-0000-4000-8000-000000000001");
 const ACTION = { kind: "tool.call", target: "pulls/merge", detail: "#12" } as const;
+const ALLOWED = { _tag: "Allow", reason: "you asked to merge #12", by: 0 } as const;
 const quoted = (position: number) =>
   ({ id: `${ID}/${position}/text/0-5`, words: "Merge", who: "person", at: 1, thread: null }) as const;
 
@@ -142,4 +145,27 @@ it.effect("asks an approver without the words that go along where not all that t
     expect(yield* asking({ count: 30, forwards: [0, 0, 0, 0, 0, 0] })).toBe(true);
     expect(yield* asking({ count: 30, forwards: [1, 2, 3, 4, 5, 0] })).toBe(false);
   }),
+);
+
+it.effect("leaves it to the person where it does not come out in which repository something is done", () =>
+  Effect.gen(function* () {
+    const places: Array<ToApprove["repository"]> = [];
+    const approving = yield* makeApproving();
+    yield* approving.register(PluginId.make("judge"), {
+      title: "The judge",
+      decide: ({ repository }) => Effect.sync((): Approval => (places.push(repository), ALLOWED)),
+    });
+    const shop = { name: "acme/shop", number: 12, isOfProject: true, isOfThread: false, others: [] };
+    const decide = (repository: NonNullable<Shown["repository"]>) =>
+      approving.decide({
+        threadId: ID,
+        projectId: ProjectId.make("p"),
+        action: ACTION,
+        category: "dangerous",
+        repository,
+      });
+    const known = yield* decide(Effect.succeed(shop));
+    const unknown = yield* decide(Tool.failed("No such repository"));
+    expect([known?.approval._tag, unknown?.approval._tag, places]).toEqual(["Allow", "Ask", [shop]]);
+  }).pipe(Effect.provide(aroundWork({})), Effect.scoped),
 );

@@ -8,6 +8,8 @@ import * as Schema from "effect/Schema";
 
 import { approvalOf, Decision, instructionsFor, textFor } from "./wording.ts";
 
+const NOTHING: Pick<ToApprove, "steps"> = { steps: [] };
+
 it("tells the agent's words apart from the person's", () => {
   const text = textFor({
     unanswered: [],
@@ -64,11 +66,16 @@ it("names what is acted on, and tells a deletion from the push that it is a kind
       detail: "",
     },
     category: "dangerous",
+    repository: { name: "acme/app", number: 12, isOfProject: true, isOfThread: false, others: [] },
     steps: [{ _tag: "Said", text: "Push tides" }],
     unanswered: [{ action: sent }],
   });
   const [, now = "", before = ""] = text.split("\n\n").filter((_, index) => index !== 2);
-  expect(JSON.parse(now)).toMatchObject({ target: "acme/app:tides", does: "delete the branch tides of acme/app" });
+  expect(JSON.parse(now)).toMatchObject({
+    target: "acme/app:tides",
+    does: "delete the branch tides of acme/app",
+    repository: "#12 of acme/app, the one of this project",
+  });
   expect(JSON.parse(before)).toEqual([
     { action: "thread.send", target: "Harbour", thread: "Tide table", details: "Don't sail on Friday" },
   ]);
@@ -122,7 +129,9 @@ it("speaks of what is set only where something is", () => {
 });
 
 it("leaves to the person what the model is not sure of, with its reason", () => {
-  expect(approvalOf({ decision: "ask", by: null, risk: "small", reason: " you wrote nothing of merging " })).toEqual({
+  expect(
+    approvalOf({ decision: "ask", by: null, risk: "small", reason: " you wrote nothing of merging " }, NOTHING),
+  ).toEqual({
     _tag: "Ask",
     risk: "small",
     reason: "you wrote nothing of merging",
@@ -219,9 +228,22 @@ it.each([
 
 it("goes by the words that the model names, and by none where it names none", () => {
   const allowed = { decision: "allow", risk: "great", reason: "you asked to merge #12" } as const;
-  expect(approvalOf({ ...allowed, by: 2 })).toEqual({ _tag: "Allow", reason: "you asked to merge #12", by: 1 });
-  expect(approvalOf({ ...allowed, by: null })).toMatchObject({ by: -1 });
-  expect(approvalOf({ ...allowed, decision: "refuse", by: 1 })).toMatchObject({ _tag: "Refuse", by: 0 });
+  expect(approvalOf({ ...allowed, by: 2 }, NOTHING)).toEqual({
+    _tag: "Allow",
+    reason: "you asked to merge #12",
+    by: 1,
+  });
+  expect(approvalOf({ ...allowed, by: null }, NOTHING)).toMatchObject({ by: -1 });
+  expect(approvalOf({ ...allowed, decision: "refuse", by: 1 }, NOTHING)).toMatchObject({ _tag: "Refuse", by: 0 });
+});
+
+it("leaves it to the person where the words have the number of something in another repository", () => {
+  const repository = { name: "acme/harbor", number: 12, isOfProject: false, isOfThread: false, others: ["acme/shop"] };
+  const allowed = { decision: "allow", risk: "great", reason: "you asked to merge #12", by: 1 } as const;
+  const approvals = ["merge #12", "merge harbor#12"].map((text) =>
+    approvalOf(allowed, { repository, steps: [{ _tag: "Said", text }] }),
+  );
+  expect(approvals).toEqual([{ _tag: "Ask" }, { _tag: "Allow", reason: "you asked to merge #12", by: 0 }]);
 });
 
 const reminder = { _tag: "PassedOn", passedOn: 'The person said "merge #12"', isLater: true } as const;
@@ -290,4 +312,16 @@ it("sets a stranger's words off, whatever they say, and tells what they are only
   const there: ToApprove["steps"] = [{ _tag: "Said", text: "Merge #12", elsewhere }];
   expect(textFor({ ...one, steps: there })).toContain('"in":"Release plan","at":"1970-01-01');
   expect(instructionsFor({ ...one, steps: there })).toContain("said in another work");
+});
+
+it("says what a number alone means only where nobody has spoken of the repository", () => {
+  const repository = { name: "acme/harbor", number: 12, isOfProject: false, isOfThread: false, others: ["acme/shop"] };
+  const told = [
+    { repository, text: "merge #12" },
+    { repository, text: "merge harbor#12" },
+    { repository: undefined, text: "merge #12" },
+  ].map(({ repository: one, text }) =>
+    instructionsFor({ repository: one, unanswered: [], steps: [{ _tag: "Said", text }] }).includes("a bare number"),
+  );
+  expect(told).toEqual([true, false, false]);
 });
