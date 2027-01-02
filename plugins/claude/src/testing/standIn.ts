@@ -221,6 +221,8 @@ export const makeStandIn = Effect.fnUntraced(function* ({
   let hushed = 0;
   /** What the next answers wait for in their middle, one for each. */
   const halts: Array<Deferred.Deferred<void>> = [];
+  /** What ends the next answers in the middle of their call: they are as long as they may be, or the connection breaks. */
+  const cutOffs: Array<"longest" | "broken"> = [];
   let count = 0;
 
   const refuse = ({ status, type, message, retryAfter }: Refusal) =>
@@ -278,7 +280,9 @@ export const makeStandIn = Effect.fnUntraced(function* ({
         { type: "content_block_stop", index },
       ];
     });
-    const stop = { stop_reason: calls.length > 0 ? "tool_use" : "end_turn", stop_sequence: null };
+    const cutOff = calls.length > 0 ? cutOffs.shift() : undefined;
+    const reason = cutOff === "longest" ? "max_tokens" : calls.length > 0 ? "tool_use" : "end_turn";
+    const stop = { stop_reason: reason, stop_sequence: null };
     const end: ReadonlyArray<Event> = [
       { type: "message_delta", delta: stop, usage: { output_tokens: words.length + calls.length } },
       { type: "message_stop" },
@@ -300,7 +304,11 @@ export const makeStandIn = Effect.fnUntraced(function* ({
       Stream.concat(
         halt === undefined || half === 0 ? Stream.empty : Stream.drain(Stream.fromEffect(Deferred.await(halt))),
       ),
-      Stream.concat(Stream.fromIterable(sent.slice(half))),
+      Stream.concat(
+        cutOff === "broken"
+          ? Stream.die(new Error("The connection breaks"))
+          : Stream.fromIterable(sent.slice(cutOff === "longest" ? -1 : half)),
+      ),
     );
     const events =
       words.length === 0
@@ -353,7 +361,7 @@ export const makeStandIn = Effect.fnUntraced(function* ({
     halts.push(goesOn);
     return Effect.asVoid(Deferred.succeed(goesOn, undefined));
   });
-  return { url, requests, refusals, closing, sizes, hush, halt };
+  return { url, requests, refusals, closing, sizes, cutOffs, hush, halt };
 });
 export type StandIn = Effect.Success<ReturnType<typeof makeStandIn>>;
 

@@ -184,6 +184,10 @@ export function shownTurn(
         break;
       }
       case "Outcome":
+        if (content.name === STATUS_TOOL) {
+          // What was said until it was cut off stands above.
+          break;
+        }
         // The call has it itself, further up. Here it would be read as what the later one came to.
         if (content.state === "silent" || !isCalledAgain(content, items.slice(0, offset), callOf)) {
           note(outcomeLabel(content, callOf(content.callId)), undefined, isQuiet && content.state === "silent");

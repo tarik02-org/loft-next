@@ -7,10 +7,12 @@ import { makeStandIn } from "@loft/plugin-claude/testing/standIn";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import { describe, expect, layer } from "@effect/vitest";
 
 import { AgentRunner } from "../src/agent/AgentRunner.ts";
 import { Subscriptions } from "../src/events/Subscriptions.ts";
+import { ThreadEvents } from "../src/threads/ThreadEvents.ts";
 import { Threads } from "../src/threads/Threads.ts";
 import { quiet, say, start, thread } from "./support/loft/acting.ts";
 import { LoftThatStops, onServer, restart, startAnother } from "./support/loft/loftTest.ts";
@@ -54,6 +56,33 @@ const endListening = Effect.fnUntraced(function* (id: Thread.ThreadId) {
   const one = (yield* subscriptions.list).find(({ threadId }) => threadId === id);
   yield* subscriptions.end((yield* Effect.fromNullishOr(one)).id, "person");
 });
+
+/** A thread of its own for a person, with the Claude Agent. */
+const withClaude = Effect.fnUntraced(function* (text: string) {
+  const { id } = yield* (yield* Threads).start("user", {
+    place: { parentId: null, environmentIds: [] },
+    ...CLAUDE,
+    effort: null,
+    message: { text, attachmentIds: [] },
+  });
+  yield* (yield* AgentRunner).wake(id);
+  return id;
+});
+/** What is shown of an answer while it is written, once that has the words. */
+const shown = Effect.fnUntraced(function* (id: Thread.ThreadId, words: string) {
+  return yield* (yield* ThreadEvents).after(id, null).pipe(
+    Stream.flatMap((event) =>
+      event._tag === "Live" && event.live.partial?.text.includes(words) === true
+        ? Stream.make(event.live.partial.text)
+        : Stream.empty,
+    ),
+    Stream.runHead,
+    Effect.flatMap(Effect.fromOption),
+    waitFor("an answer that is written"),
+  );
+});
+const saidIn = (items: ReadonlyArray<Thread.Item>) =>
+  items.flatMap(({ content }) => (content._tag === "Assistant" && content.text !== "" ? [content.text] : []));
 
 layer(
   Layer.provideMerge(Layer.effect(Second, startAnother()), LoftThatStops({ plugins: [claudePlugin] })).pipe(
@@ -99,7 +128,45 @@ layer(
     }),
   );
 
+  it.effect("asks an agent once that ends without it, and takes what it does then", () =>
+    onServer(
+      Effect.gen(function* () {
+        const { id } = yield* thread();
+        const asked = yield* say(id, "= The tide is high");
+        expect(tagsOf(asked)).toEqual(["User", "Assistant", "User", "Assistant", "ToolResult"]);
+        expect(asksIn(asked)).toMatchObject([{ content: { text: expect.stringContaining("do not write it again") } }]);
+
+        // It does not do so even then.
+        const silent = yield* say(id, "== The tide is low");
+        expect(asksIn(silent)).toHaveLength(1);
+        expect(yield* (yield* Threads).get(id)).toMatchObject({ state: "idle", result: "done" });
+      }),
+    ),
+  );
+
   describe.skipIf(!hasProgram)("with the Claude Agent", () => {
+    it.effect("keeps what was read of an answer that a person cuts off, and goes on behind it", () =>
+      onServer(
+        Effect.gen(function* () {
+          const runner = yield* AgentRunner;
+          const goesOn = yield* api.halt;
+          const id = yield* withClaude("The tide is high. ".repeat(30));
+          const seen = yield* shown(id, "high");
+          yield* runner.stop(id);
+          yield* goesOn;
+          const cut = yield* itemsOf(id).pipe(waitUntil("the end", (items) => saidIn(items).length > 0));
+          expect(cut.at(-1)?.content).toMatchObject({ _tag: "Assistant", text: seen, stopped: true, toolCalls: [] });
+
+          yield* runner.goOn(id);
+          yield* quiet(id, 0);
+          const last = api.requests.at(-1)?.body["messages"];
+          expect(JSON.stringify(last)).toContain("go on right behind its last word");
+          expect(JSON.stringify(last)).toContain(seen);
+          expect(asksIn(yield* itemsOf(id))).toEqual([]);
+        }),
+      ),
+    );
+
     it.effect("does all of that too", () =>
       onServer(
         Effect.gen(function* () {

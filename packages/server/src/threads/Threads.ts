@@ -363,6 +363,12 @@ export class Threads extends Context.Service<
       call: Pick<Thread.ToolResultItem, "callId" | "name">,
       output: { readonly text: string } & ToolFacts,
     ) => Effect.Effect<void>;
+    /** The same for what it had written of its answer with a call that was cut off. */
+    readonly cutOffLater: (
+      id: Thread.ThreadId,
+      call: Pick<Thread.ToolCall, "callId" | "name">,
+      text: string,
+    ) => Effect.Effect<void>;
     /** Tells the agent of it with the next message of a person, and not before. */
     readonly tellLater: (
       id: Thread.ThreadId,
