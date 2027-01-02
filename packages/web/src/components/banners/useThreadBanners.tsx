@@ -76,7 +76,7 @@ export function useThreadBanners({
   const isOff = useIsOff();
   const openSettings = useOpenSettings();
   const openSource = useOpenSource();
-  const { isOurs, gone, off, failed, turn, heldBack, held, instructions, offer, ...ofNotices } = useThreadNotices({
+  const { isOurs, gone, off, failed, turn, heldBack, held, offer, ...ofNotices } = useThreadNotices({
     thread,
     project,
     state,
@@ -136,7 +136,6 @@ export function useThreadBanners({
       held: held && bannerOf(held),
       untaken: untaken &&
         saidOfUntaken && { id: "untaken", ...saidOfUntaken, icon: <HistoryIcon />, actions: untaken.leads },
-      instructions: instructions && bannerOf(instructions),
       offer: offer && bannerOf(offer),
       asked: unseen && bannerOf(askedNotice(unseen.of, { actions, goTo: unseen.goTo })),
     },

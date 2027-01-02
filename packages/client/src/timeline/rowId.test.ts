@@ -21,6 +21,7 @@ it.each([
   ["live-activity", RowId.ACTIVITY, { _tag: "Own", id: "live-activity" }],
   ["handing-over", RowId.HANDING_OVER, { _tag: "Own", id: "handing-over" }],
   ["summing-up", RowId.SUMMING_UP, { _tag: "Own", id: "summing-up" }],
+  ["pending-instructions", RowId.PENDING_INSTRUCTIONS, { _tag: "Own", id: "pending-instructions" }],
   ["sent:one", RowId.sent("one"), { _tag: "Own", id: "sent:one" }],
 ])("calls a row %s, and reads that again", (name, made, read) => {
   expect(made).toBe(name);

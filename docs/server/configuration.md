@@ -17,16 +17,32 @@ None is required. For a server, you mostly set `LOFT_ORIGIN`, and sometimes `LOF
 | `LOFT_LOCAL_ENVIRONMENT` | `false`             | Lets agents work [on the server itself](sandboxes.md#agents-on-the-server-itself). It is on for Loft on your own computer                             |
 | `LOFT_KEY_IS_LOST`       | `false`             | For one start, if [`secrets.key` is lost](backup.md#restore)                                                                                          |
 
-## PostgreSQL behind a pooler
+## Settings for PostgreSQL
 
-Loft connects with `jit = off` and `random_page_cost = 1.1`, which fit its many small questions. A pooler such as PgBouncer may refuse connections that bring settings. Loft then connects without them, says so in its log, and is slower. Set them for its user in PostgreSQL instead, here `loft`:
+If you run PostgreSQL yourself, we recommend two settings. Loft works without them and never sets them: they are yours to choose.
+
+- **`jit = off`**: PostgreSQL compiles a statement that it takes for a large one, and for Loft's that takes longer than the answer.
+- **`random_page_cost = 1.1`**: the default of 4 is for hard disks. On an SSD it makes PostgreSQL read whole tables where an index is faster.
+
+Set them for Loft's user or for its database, both called `loft` here. They count for new connections, so restart Loft then, and a pooler before it:
 
 ```sql
 ALTER ROLE loft SET jit = off;
 ALTER ROLE loft SET random_page_cost = 1.1;
+-- or
+ALTER DATABASE loft SET jit = off;
+ALTER DATABASE loft SET random_page_cost = 1.1;
 ```
 
-The pooler has to keep a session per connection (`pool_mode = session`).
+Or for the whole server, in `postgresql.conf` or on its command line, as [compose.yaml](../../compose.yaml) does:
+
+```sh
+postgres -c jit=off -c random_page_cost=1.1
+```
+
+On a test database with 1,150 threads and 215,000 messages and other items, 126 of Loft's reads took 380 ms together with PostgreSQL's defaults, 240 ms with `jit = off` and 200 ms with both. The one that gains most asks what all threads wait for: 110 ms with the defaults, and 6 ms with both.
+
+A pooler such as PgBouncer has to keep a session per connection (`pool_mode = session`).
 
 ## Several servers
 

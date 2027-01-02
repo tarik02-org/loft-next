@@ -13,8 +13,9 @@ import { Threads } from "../src/threads/Threads.ts";
 import { makeGateway, profile, provide, startWith } from "./support/kits/modelKit.ts";
 import { quiet, say, start, thread, zone } from "./support/loft/acting.ts";
 import { LoftThatStops, onServer, restart } from "./support/loft/loftTest.ts";
-import { texts } from "./support/plain.ts";
+import { call, texts } from "./support/plain.ts";
 import { configure, saveSettings, saveZone } from "./support/saidSettings.ts";
+import { linkTo } from "./support/threads.ts";
 
 layer(LoftThatStops(), { excludeTestServices: true, timeout: "2 minutes" })((it) => {
   it.effect(
@@ -379,6 +380,39 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "2 minutes" })((it)
           expect(notesAfterMove[0]?.cleared).toBeUndefined();
           expect(notesAfterMove[0]?.text).toContain("Parent B rule.");
           expect(notesAfterMove[0]?.text).toContain("Use tabs.");
+          // It stands before the message in the thread, as the agent has it.
+          const said = yield* history.itemsAfter(created.id, 0);
+          const moved = said.findLast(({ content }) => content._tag === "User");
+          expect(said[said.findIndex((item) => item === moved) - 1]?.content._tag).toBe("Instructions");
+          const heard = yield* gateway.lastMessage;
+          expect(heard.indexOf("Parent B rule.")).toBeGreaterThan(-1);
+          expect(heard.indexOf("Parent B rule.")).toBeLessThan(heard.indexOf("after move"));
+
+          // Another version of the message has it once, and not also from the one that was left.
+          yield* threads.edit(created.id, {
+            position: moved?.position ?? 0,
+            message: { text: "after move, again", attachmentIds: [] },
+          });
+          yield* runner.wake(created.id);
+          yield* quiet(created.id, 0);
+          expect(yield* instructionNotes(created.id)).toHaveLength(1);
+
+          // So it is where a note that woke nobody went with the message: the engine has lost both.
+          const noted = yield* projects.make({ name: "Noted", parentId: null, zoneId: z.id, settings: {} });
+          const asker = yield* thread([], noted.id);
+          const other = yield* thread([], noted.id);
+          yield* say(other.id, "?");
+          yield* say(asker.id, call("tell_thread", { thread: linkTo(other.id), message: "High tide", wake: false }));
+          yield* configure(noted.id, { settings: { instructions: "Use a map." } });
+          const together = (yield* say(other.id, "Plan the crossing")).filter(({ content }) => content._tag === "User");
+          yield* threads.edit(other.id, {
+            position: together.at(-1)?.position ?? 0,
+            message: { text: "?", attachmentIds: [] },
+          });
+          yield* runner.wake(other.id);
+          const again = texts(yield* quiet(other.id, 0)).at(-1) ?? "";
+          expect(again.split("Use a map.").length - 1).toBe(1);
+          expect(yield* instructionNotes(other.id)).toHaveLength(1);
 
           // Clear all instructions -> pending has cleared: true; next turn delivers a cleared note.
           yield* configure(parentB.id, { settings: {} });
@@ -410,10 +444,19 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "2 minutes" })((it)
           yield* configure(stopProject.id, { settings: { instructions: "Rule 2." } });
           yield* start(stopThread.id, "And this?");
           yield* handedOver;
+          // The engine has it, and the agent not yet.
+          const waiting = yield* threads.waiting(stopThread.id);
+          const onItsWay = yield* pendingInstructionsOf(stopThread.id);
+          expect(onItsWay?.text).toContain("Rule 2.");
+          expect(onItsWay?.carrier).toBeDefined();
+          expect(onItsWay?.carrier).toBe(waiting.at(-1)?.id);
           yield* runner.stop(stopThread.id);
           yield* threads.get(stopThread.id).pipe(waitUntil("its end", ({ state }) => state !== "running"));
 
-          expect((yield* pendingInstructionsOf(stopThread.id))?.text).toContain("Rule 2.");
+          const afterStop = yield* pendingInstructionsOf(stopThread.id);
+          expect(afterStop?.text).toContain("Rule 2.");
+          // It goes before the next one.
+          expect(afterStop?.carrier).toBe(onItsWay?.carrier);
           expect(yield* instructionNotes(stopThread.id)).toEqual([]);
 
           yield* say(stopThread.id, "?");

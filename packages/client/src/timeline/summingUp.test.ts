@@ -45,7 +45,7 @@ const shown = ({ turns = [SPOKEN], live = NOTHING_LIVE, sent = [], running = fal
     look: USUAL_LOOK,
     expanded: new Set(),
   });
-  return withPending(rows, { turns, sent, live, running, handover: undefined });
+  return withPending(rows, { sent, coming: [], live, running });
 };
 
 it("is under the message that waits for it, and is stopped as any work is", () => {

@@ -359,7 +359,10 @@ export type Row =
       readonly label: string;
       /** Shown once it is opened. */
       readonly text: string | undefined;
-      readonly item: Thread.ItemHead;
+      /** None before the agent has it: updated instructions, which go with the next message. */
+      readonly item: Thread.ItemHead | undefined;
+      /** Whether that message is not sent yet. */
+      readonly isPending?: boolean;
       readonly expanded: boolean;
     }
   | {

@@ -306,6 +306,7 @@ export const ThreadInboxTest = Layer.unwrap(
       letGo: (ids) => set(isAmong(ids), () => ({ isHeld: false, isThrottled: false })),
 
       setInstructions: (messageId, instructions) => set(isAmong([messageId]), () => ({ instructions })),
+      instructionsWith: (messageId) => Effect.sync(() => inbox.get(messageId)?.instructions ?? undefined),
       setDelivered: (messageId) =>
         set(
           ({ id, withId }) => id === messageId || withId === messageId,

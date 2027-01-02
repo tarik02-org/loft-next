@@ -41,6 +41,7 @@ const asUnanswered = rows(Unanswered);
 const asAsked = rows(LastAsked);
 const asScripts = rows(Schema.Struct({ script: CallId }));
 const asIds = rows(Schema.Struct({ id: Schema.String }));
+const asInstructions = rows(Schema.Struct({ instructions: Schema.NullOr(InstructionsItem) }));
 const asCounts = rows(Schema.Struct({ count: Schema.Int }));
 const asUnread = rows(Schema.Struct({ coming: Schema.Int, stopped: Schema.Int }));
 const encodeInstructions = Schema.encodeSync(Schema.fromJsonString(InstructionsItem));
@@ -485,6 +486,13 @@ export const makeThreadInbox = Effect.fn("makeThreadInbox")(function* () {
     yield* sql`UPDATE thread_inbox SET instructions = ${value}::jsonb WHERE id = ${uuid(messageId)}`;
   });
 
+  const instructionsWith = Effect.fn("ThreadInbox.instructionsWith")((messageId: string) =>
+    sql`SELECT instructions FROM thread_inbox WHERE id = ${uuid(messageId)}`.pipe(
+      asInstructions,
+      Effect.map(([row]) => row?.instructions ?? undefined),
+    ),
+  );
+
   const setDelivered = Effect.fn("ThreadInbox.setDelivered")(function* (messageId: string) {
     yield* sql`
       UPDATE thread_inbox SET delivered_at = coalesce(delivered_at, ${yield* now})
@@ -580,6 +588,7 @@ export const makeThreadInbox = Effect.fn("makeThreadInbox")(function* () {
     letGo,
     putLast,
     setInstructions,
+    instructionsWith,
     setDelivered,
     giveBack,
     discard,

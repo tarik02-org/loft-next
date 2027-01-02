@@ -3,7 +3,7 @@ import type * as Thread from "@loft/domain/Thread";
 import { lookWith } from "#/testing/looks.ts";
 import { expect, it } from "vite-plus/test";
 
-import { makeNames, renamed } from "#/timeline/names.ts";
+import { makeNames, makeStored, renamed } from "#/timeline/names.ts";
 import type { Names } from "#/timeline/names.ts";
 import { rowOf, takenOf } from "#/message/sent.ts";
 import type { Sent } from "#/message/sent.ts";
@@ -222,4 +222,14 @@ it("leaves open what somebody opened while it was live", () => {
     ["group:live:thought", "group:2:thought"],
     ["live:thought", "2:thought"],
   ]);
+});
+
+it("tells of what was stored until the page has shown it, each once", () => {
+  const { withThose, onShown } = makeStored();
+  const stored = [["pending", "4"]] as const;
+  expect(withThose(stored)).toEqual([["pending", "4"]]);
+  expect(withThose(stored)).toEqual([["pending", "4"]]);
+  expect(withThose([])).toEqual([["pending", "4"]]);
+  onShown();
+  expect(withThose([])).toEqual([]);
 });

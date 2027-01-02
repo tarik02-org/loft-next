@@ -162,7 +162,7 @@ export const READ_WITH: Readonly<Record<Topic, ReadonlyArray<ToldKey>>> = {
   // Only folders in its environments are shown.
   projects: [TOLD.projects, TOLD.folders, TOLD.machines, TOLD.secrets, TOLD.pendingInstructions],
   threads: [TOLD.threads, TOLD.threadCard, TOLD.threadContext, TOLD.pendingInstructions, TOLD.handover, TOLD.waits],
-  waits: [TOLD.waits],
+  waits: [TOLD.waits, TOLD.pendingInstructions, TOLD.handover],
   requests: [TOLD.requests, TOLD.byHand, TOLD.waits, TOLD.allowOffer, TOLD.mayAsk],
   subscriptions: [TOLD.subscriptions, TOLD.secrets, TOLD.waits],
   // What is in the checkouts of an environment that sleeps is a part of what is known of a project.

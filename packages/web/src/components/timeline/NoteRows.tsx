@@ -4,10 +4,13 @@ import { useEngineNames } from "@loft/client/queries/engineNames";
 import { EngineMark, ProviderMark } from "#/components/models/marks.tsx";
 import type * as Thread from "@loft/domain/Thread";
 import { ArrowRightIcon, CircleAlertIcon, CircleStopIcon, FileTextIcon, InfoIcon, Minimize2Icon } from "lucide-react";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import type { ReactNode } from "react";
 
+import { PENDING, TAKEN } from "#/components/timeline/pendingLook.ts";
+import { useOpenedAtEnd } from "#/components/timeline/useOpenedAtEnd.ts";
 import { within } from "@loft/ui/kept";
+import { cn } from "@loft/ui/utils";
 import { Button } from "@loft/ui/button";
 import { Markdown } from "@loft/ui/Markdown";
 import { CopyButton, RowTimestamp } from "@loft/ui/parts";
@@ -36,13 +39,21 @@ export const Interrupted = () => (
   />
 );
 
-function Summary({ id, item, text }: { readonly id: string; readonly item: Thread.ItemHead; readonly text: string }) {
+interface SummaryProps {
+  readonly id: string;
+  readonly item: Thread.ItemHead | undefined;
+  readonly text: string;
+}
+
+function Summary({ id, item, text }: SummaryProps) {
   const { open } = useContext(TimelineContext);
-  const path = item.content._tag === "Compaction" ? "/summary" : "/text";
+  const path = item?.content._tag === "Compaction" ? "/summary" : "/text";
   const whole = useLongText({ item, path, text, pick: moreIn }, true);
+  // What was pending had all of it, and does not shrink to its beginning while that is read again.
+  const [first] = useState(text);
   return (
     <div className="max-h-96 overflow-auto ps-6 pe-2 pt-1 text-sm" data-partial={whole.isPartial ? "" : undefined}>
-      <Markdown text={whole.text} wraps={within(open, id)} />
+      <Markdown text={whole.isPartial && first.startsWith(whole.text) ? first : whole.text} wraps={within(open, id)} />
     </div>
   );
 }
@@ -107,14 +118,16 @@ function HandedOver({ item, choice }: { readonly item: Thread.HandoverItem; read
 }
 
 /** Something that happened to the conversation, with more to read if there is any. */
-export function Note({ row: { id, at, label, text, item, choice, expanded } }: { readonly row: RowOf<"note"> }) {
+export function Note({ row }: { readonly row: RowOf<"note"> }) {
+  const { id, at, label, text, item, choice, expanded, isPending = false } = row;
   const { open, changes } = useContext(TimelineContext);
-  const { content } = item;
+  const opens = useOpenedAtEnd(expanded);
+  const content = item?.content;
   const first = choice?.[0];
   const leading =
     typeof first === "object" &&
     first._tag === "Model" &&
-    (content._tag !== "Handover" || (content.way === RECORD && content.because !== "lost"))
+    (content?._tag !== "Handover" || (content.way === RECORD && content.because !== "lost"))
       ? first
       : undefined;
   const words = choice && <ChoiceWords words={leading === undefined ? choice : [leading.name, ...choice.slice(1)]} />;
@@ -122,42 +135,45 @@ export function Note({ row: { id, at, label, text, item, choice, expanded } }: {
     const icon =
       leading !== undefined ? (
         <MakerMark vendor={leading.vendor} />
-      ) : content._tag === "Instructions" ? (
+      ) : content?._tag === "Instructions" ? (
         <FileTextIcon aria-hidden className="size-4 text-icon-muted" />
       ) : (
         <ArrowRightIcon aria-hidden className="size-4 text-icon-muted" />
       );
     return (
       <LogRow
-        wrapLabel={content._tag !== "Outcome" || (content.name !== "bash" && content.name !== "codemode")}
+        wrapLabel={content?._tag !== "Outcome" || (content.name !== "bash" && content.name !== "codemode")}
         icon={icon}
-        label={content._tag === "Handover" ? <HandedOver item={content} choice={words} /> : (words ?? label)}
+        label={content?._tag === "Handover" ? <HandedOver item={content} choice={words} /> : (words ?? label)}
         trailing={<RowTimestamp at={at} />}
       />
     );
   }
   // A summary, updated instructions, what a plugin told the agent, or why something else goes on.
-  const isReason = item.content._tag === "Assistant" || item.content._tag === "Failure";
-  const isHeard = item.content._tag === "User" && (item.content.before ?? []).length > 0;
+  const isReason = content?._tag === "Assistant" || content?._tag === "Failure";
+  const isHeard = content?._tag === "User" && (content.before ?? []).length > 0;
   const Icon = isReason
     ? ArrowRightIcon
-    : item.content._tag === "Instructions"
+    : item === undefined || content?._tag === "Instructions"
       ? FileTextIcon
-      : item.content._tag === "User"
+      : content?._tag === "User"
         ? InfoIcon
         : Minimize2Icon;
-  const icon = <Icon aria-hidden className="size-4 text-icon-muted" />;
-  const whole = changes?.whole?.position === item.position ? changes.whole : undefined;
+  const icon = <Icon aria-hidden className={cn("size-4 text-icon-muted", TAKEN, isPending && PENDING)} />;
+  const whole = item !== undefined && changes?.whole?.position === item.position ? changes.whole : undefined;
   return (
     <>
       <LogRow
         expanded={expanded}
         onPress={() => {
+          if (isPending) {
+            opens();
+          }
           open.toggle(id);
         }}
         icon={icon}
         wrapLabel={choice !== undefined}
-        label={words ?? label}
+        label={<span className={cn(TAKEN, isPending && PENDING)}>{words ?? label}</span>}
         beside={
           whole && (
             <Button
@@ -174,15 +190,23 @@ export function Note({ row: { id, at, label, text, item, choice, expanded } }: {
         }
         trailing={
           <>
-            <RowTimestamp at={at} />
+            {item === undefined && (
+              <span
+                aria-hidden={!isPending}
+                className={cn("shrink-0 text-xs text-muted-foreground", TAKEN, isPending ? PENDING : "opacity-0")}
+              >
+                With your next message
+              </span>
+            )}
+            {item !== undefined && <RowTimestamp at={at} />}
             <RowChevron isOpen={expanded} />
           </>
         }
       />
       <RowDetails isOpen={expanded}>
-        {isReason ? (
+        {isReason && item !== undefined ? (
           <Reason item={item} text={text} />
-        ) : isHeard ? (
+        ) : isHeard && item !== undefined ? (
           <Heard item={item} />
         ) : (
           <Summary id={id} item={item} text={text} />

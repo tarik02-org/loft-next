@@ -9,6 +9,8 @@ import type {
 
 import { shortTokens } from "@loft/domain/usageWords";
 
+import { instructionsLabel } from "#/timeline/pendingInstructions.ts";
+
 /** Key of the pending custom-instructions row in the context inspector. */
 export const PENDING_INSTRUCTIONS = "pending:instructions";
 
@@ -90,7 +92,7 @@ export function groupsOf(
       : [
           {
             key: PENDING_INSTRUCTIONS,
-            title: pendingInstructions.cleared ? "Instructions cleared" : "Instructions updated",
+            title: instructionsLabel(pendingInstructions.cleared),
             detail: "Will apply on the next turn",
             tokens: tokensIn(pendingInstructions.text),
             isCounted: false,

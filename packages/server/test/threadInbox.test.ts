@@ -120,7 +120,9 @@ layer(Layer.provideMerge(Stores, MigratedDatabase))("the tables of what threads 
       const first = yield* submit("Use tabs.");
       const second = yield* submit("Use spaces.");
       const reopened = yield* makeThreadInbox();
+      expect(yield* reopened.instructionsWith(second)).toEqual({ _tag: "Instructions", text: "Use spaces." });
       yield* reopened.giveBack(id, second);
+      expect(yield* reopened.instructionsWith(second)).toBeUndefined();
       expect((yield* reopened.take(id, first, 1))?.instructions).toEqual({ _tag: "Instructions", text: "Use tabs." });
       expect((yield* reopened.take(id, second, 2))?.instructions).toBeNull();
     }),

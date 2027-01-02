@@ -78,18 +78,8 @@ export const partOf =
   (effect: Effect.Effect<A, E, R>): Effect.Effect<A | B, E | F, R | Q> =>
     Effect.flatMap(InTransaction, (isIn): Effect.Effect<A | B, E | F, R | Q> => (isIn ? effect : whole(effect)));
 
-/**
- * What PostgreSQL takes for granted fits long reports on slow disks. Loft asks small things: compiling a statement takes
- * longer than most of them, and where it guesses too many rows, it reads a whole table in place of an index.
- */
-const PLANNING = { jit: "off", random_page_cost: "1.1" };
-
 /** Large rows, such as Pi's history with images or long tool outputs, exceed `@effect/sql-pg`'s 16 MiB default. */
-export const postgresOptions = (url: Redacted.Redacted) => ({
-  url,
-  maxMessageSize: 256 * 1024 * 1024,
-  startupParameters: PLANNING,
-});
+export const postgresOptions = (url: Redacted.Redacted) => ({ url, maxMessageSize: 256 * 1024 * 1024 });
 
 /** PostgreSQL is told to stop, has crashed, or is only just starting. */
 const ENDING = /^57P0[123]$/;
