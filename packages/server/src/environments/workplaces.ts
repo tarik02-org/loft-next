@@ -1,11 +1,12 @@
 import { closeTerminal, Connection, listTerminals, RemoteExecutionEnv } from "@earendil-works/pi-env";
 import type { Environment, EnvironmentId } from "@loft/domain/Environment";
 import { NO_ZONE } from "@loft/domain/Zones";
-import type { ProviderError } from "@loft/plugin/server/EnvironmentProvider";
+import type { OnPrinted, Program, ProviderError } from "@loft/plugin/server/EnvironmentProvider";
 import { unavailableBy } from "@loft/plugin/server/EnvironmentProvider";
 import * as PosixPath from "@loft/utils/PosixPath";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
 
 import { makeDaemons } from "./daemons.ts";
 import type { FilesOfPlace } from "./EnvironmentFiles.ts";
@@ -25,6 +26,8 @@ export interface Workplace {
     argv: ReadonlyArray<string>,
     timeout?: Duration.Duration,
   ) => Effect.Effect<{ readonly exitCode: number; readonly text: string; readonly error: string }, ProviderError>;
+  /** Starts one in the home folder that is read and written until the scope closes. */
+  readonly start: (argv: ReadonlyArray<string>, on: OnPrinted) => Effect.Effect<Program, ProviderError, Scope.Scope>;
   /** Those of these programs that are not there. */
   readonly missing: (programs: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>, ProviderError>;
   /** Ends all terminals that Loft has there, and what runs in them. */
@@ -52,9 +55,10 @@ export const makeWorkplaces = Effect.fn("makeWorkplaces")(function* () {
         unavailableBy,
       );
     const { home, os } = yield* ask(() => connection.info());
+    const opened = { connection, home, personHome: home, os };
     const run: Workplace["run"] = (argv, timeout = Duration.minutes(1)) =>
       Effect.catchTag(
-        programs.print({ connection, home, personHome: home, os }, environment, argv, {
+        programs.print(opened, environment, argv, {
           cwd: "~",
           timeout,
           maxSize: 10_000,
@@ -62,10 +66,19 @@ export const makeWorkplaces = Effect.fn("makeWorkplaces")(function* () {
         ["EnvironmentUnavailable", "FileFailed"],
         unavailableBy,
       );
+    const start: Workplace["start"] = (argv, on) =>
+      programs.start(opened, environment, { argv }, on).pipe(
+        Effect.map((program) => ({
+          ...program,
+          exited: Effect.catchTag(program.exited, "EnvironmentUnavailable", unavailableBy),
+        })),
+        Effect.catchTag(["EnvironmentUnavailable", "FileFailed"], unavailableBy),
+      );
     const workplace: Workplace = {
       files: new RemoteExecutionEnv({ connection, id: `loft:${id}`, cwd: home }),
       pathOf: (folder) => PosixPath.expandHome(folder, home),
       run,
+      start,
       missing: (names) =>
         Effect.filter(
           names,

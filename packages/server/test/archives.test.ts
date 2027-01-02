@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem";
 
 import { Blobs } from "../src/blobs/Blobs.ts";
 import { StorageStore } from "../src/blobs/StorageStore.ts";
+import { MachineRecords } from "../src/environments/MachineRecords.ts";
 import { Machines } from "../src/machines/Machines.ts";
 import {
   endMachines,
@@ -40,35 +41,52 @@ const storedOf = Effect.fnUntraced(function* ({ id }: Environment) {
   return yield* blobs.at(yield* blobs.fresh).list(`machines/${id}/`);
 });
 
-/** A `tar` that says it is another one, and whose archives may be cut off, as on a disk that is full. */
-const strangeTar = ({ version, exit, isCut }: { version: string; exit: number; isCut: boolean }) => `#!/bin/sh
+/** A `tar` that says it is another one, and how it ended. */
+const strangeTar = (version: string, exit: number) => `#!/bin/sh
 PATH=/usr/bin:/bin; export PATH
 case "$1" in
   --version) echo "${version}";;
-  -czf) tar "$@" || exit 9
-    ${isCut ? 'head -c 60 "$2" > "$2.cut" && mv "$2.cut" "$2"' : ":"}
+  -cf) tar "$@" || exit 9
+    echo "tar: ./file: Cannot read" >&2
     exit ${exit};;
   *) exec tar "$@";;
 esac
 `;
 
-/** Has machines find this program before those of the system. */
-const withTar = Effect.fnUntraced(function* (script: string) {
+/** As far as it is used here. An image may have none, and neither may who runs this. */
+const ZSTD = `#!/bin/sh
+case "$*" in *-dc) what=createZstdDecompress;; *) what=createZstdCompress;; esac
+exec '${process.execPath}' -e "process.stdin.pipe(require('node:zlib').$what()).pipe(process.stdout)"
+`;
+/** Pi's daemon comes into a machine by this, too. */
+const strangeDd = (script: string) => `#!/bin/sh
+case "$1" in bs=1048576) ${script}; exit;; esac
+PATH=/usr/bin:/bin; export PATH
+exec dd "$@"
+`;
+const NO_ZSTD = "#!/bin/sh\nexit 127\n";
+
+/** Has machines find these programs before those of the system, and answers how to replace one. */
+const withPrograms = Effect.fnUntraced(function* (scripts: Readonly<Record<string, string>>) {
   const fs = yield* FileSystem.FileSystem;
   const programs = yield* fs.makeTempDirectoryScoped();
-  yield* fs.writeFileString(`${programs}/tar`, script, { mode: 0o755 });
-  return (provider: EnvironmentProvider): EnvironmentProvider => ({
+  const put = (name: string, script: string) =>
+    Effect.orDie(fs.writeFileString(`${programs}/${name}`, script, { mode: 0o755 }));
+  yield* Effect.forEach(Object.entries(scripts), ([name, script]) => put(name, script));
+  const change = (provider: EnvironmentProvider): EnvironmentProvider => ({
     ...provider,
     open: (ref, argv, on) => provider.open(ref, ["env", `PATH=${programs}:/usr/bin:/bin`, ...argv], on),
   });
+  return { change, put };
 });
+const withTar = (tar: string) => Effect.map(withPrograms({ tar }), ({ change }) => change);
 
 /** Puts another folder in the place of `~/work/shared` while `tar` unpacks: OverlayFS gives the same one another inode. */
 const ANOTHER_INODE = `#!/bin/sh
 PATH=/usr/bin:/bin; export PATH
 case "$1" in
   -x*) ;;
-  -czf) exec tar --sort=name "$@";; # The link comes before the large file, and so before the swap.
+  -cf) exec tar --sort=name "$@";; # The link comes before the large file, and so before the swap.
   *) exec tar "$@";;
 esac
 swap='cd ~/work && [ -d shared ] && [ ! -e ~/swapped ] && mv shared ~/swapped && mkdir -m 700 shared && mv ~/swapped/* shared'
@@ -112,7 +130,7 @@ layer(MachinesHere, { excludeTestServices: true, timeout: "1 minute" })("a machi
         box,
         [
           "cd ~/work; echo text > log; mkdir -p deep/er; printf '#!/bin/sh\\necho ran' > deep/er/tool; chmod +x deep/er/tool",
-          "ln -s log link; echo x > '-odd name'; head -c 9000000 /dev/urandom > big; cp log ~/outside",
+          "ln -s log link; echo x > '-odd name'; head -c 42000000 /dev/urandom > big; cp log ~/outside",
           "echo two > ~/'data files'/one",
         ].join("\n"),
       );
@@ -122,10 +140,10 @@ layer(MachinesHere, { excludeTestServices: true, timeout: "1 minute" })("a machi
       yield* later("4 days");
       const archived = yield* arrived(box.id, "archived");
       expect(archived).toMatchObject({ problem: null, next: { state: "deleted" } });
-      expect(archived?.archive?.size).toBeGreaterThan(9_000_000);
+      expect(archived?.archive?.size).toBeGreaterThan(42_000_000);
       expect(yield* made(of)).toEqual([]);
-      // Two parts of 8 MB at most, and the small folder.
-      expect(yield* storedOf(box)).toHaveLength(3);
+      // Six parts of 8 MB at most, which are more than are on their way at once, and the small folder.
+      expect(yield* storedOf(box)).toHaveLength(7);
 
       const after = yield* using(
         box,
@@ -216,6 +234,86 @@ layer(MachinesHere, { excludeTestServices: true, timeout: "1 minute" })("a machi
     }),
   );
 
+  it.effect("makes room for an archive by what a server left that was killed in the middle of one", () =>
+    Effect.gen(function* () {
+      const of = yield* folders();
+      const seen: Array<ReadonlyArray<string>> = [];
+      const blobs = yield* Blobs;
+      const store = blobs.at(yield* blobs.fresh);
+      const { promise: known, resolve } = Promise.withResolvers<Environment>();
+      let isArchiving = false;
+      yield* bringProvider(of, (provider) => ({
+        ...provider,
+        start: (ref) =>
+          Effect.gen(function* () {
+            if (isArchiving) {
+              const { id } = yield* Effect.promise(() => known);
+              seen.push(yield* Effect.orDie(store.list(`machines/${id}/`)));
+            }
+            yield* provider.start(ref);
+          }),
+      }));
+      const { box } = yield* awake(of);
+      resolve(box);
+      const archive = Effect.gen(function* () {
+        yield* store.put(`machines/${box.id}/never-done/0-0`, new Uint8Array(8));
+        isArchiving = true;
+        yield* (yield* Machines).update(box.id, { wanted: "archived" });
+        yield* arrived(box.id, "archived");
+        isArchiving = false;
+        return yield* storedOf(box);
+      });
+      const first = yield* archive;
+      yield* using(box, inside(of, box, "echo more > ~/work/more"));
+      const second = yield* archive;
+      // The one that is known stays until there is another.
+      expect(seen).toEqual([[], first]);
+      expect(second).not.toEqual(first);
+    }),
+  );
+
+  it.effect("removes no archive that another server made while this one stood still", () =>
+    Effect.gen(function* () {
+      const records = yield* MachineRecords;
+      let stoodStill: Effect.Effect<unknown> = Effect.void;
+      const waits = (method: string, key: string) =>
+        Effect.suspend(() => {
+          if (method !== "GET" || key !== "") {
+            return Effect.void;
+          }
+          const once = stoodStill;
+          stoodStill = Effect.void;
+          return once;
+        });
+      const { place, objects } = yield* bucketHere({ ways: [undefined, undefined, waits] });
+      yield* keepIn(place);
+      const of = yield* folders();
+      const seen: Array<ReadonlyArray<string>> = [];
+      yield* bringProvider(of, (provider) => ({
+        ...provider,
+        start: (ref) =>
+          Effect.andThen(
+            Effect.sync(() => seen.push([...objects.keys()])),
+            provider.start(ref),
+          ),
+      }));
+      const { box } = yield* awake(of);
+      yield* (yield* Machines).update(box.id, { wanted: "archived" });
+      yield* arrived(box.id, "archived");
+      yield* using(box, Effect.void);
+      const first = yield* records.get(box.id);
+      const another = `loft/machines/${box.id}/another/0-0`;
+      stoodStill = Effect.suspend(() => {
+        objects.set(another, new Uint8Array(8));
+        return records.change(box.id, ({ archive }) => ({ archive: archive && { ...archive, id: "another" } }));
+      });
+      yield* (yield* Machines).update(box.id, { wanted: "archived" });
+      yield* arrived(box.id, "archived");
+      expect(first?.archive).not.toBeNull();
+      expect(seen.at(-1)).toContain(another);
+    }),
+  );
+
   it.effect("does not give up a machine whose archive cannot be read back, and goes on when it can", () =>
     Effect.gen(function* () {
       let isBroken = false;
@@ -243,33 +341,135 @@ layer(MachinesHere, { excludeTestServices: true, timeout: "1 minute" })("a machi
     }),
   );
 
-  it.effect("gives up a machine only for an archive that is whole, whatever its tar says of it", () =>
+  it.effect("gives up a machine only if its tar could read all of it, and says why not", () =>
     Effect.gen(function* () {
-      const kept = { state: "hot", hasProblem: true, left: 1 };
+      const kept = { state: "hot", problem: expect.stringContaining("tar: ./file: Cannot read"), left: 1, stored: 0 };
       const cases = [
         // BSD's and BusyBox's end with 1 for every error, and GNU's only where a file changed while it was read.
-        { tar: { version: "bsdtar 3.5.3", exit: 1, isCut: false }, comesTo: kept },
-        { tar: { version: "tar (GNU tar) 1.35", exit: 1, isCut: true }, comesTo: kept },
-        { tar: { version: "tar (GNU tar) 1.35", exit: 0, isCut: true }, comesTo: kept },
-        {
-          tar: { version: "tar (GNU tar) 1.35", exit: 1, isCut: false },
-          comesTo: { state: "archived", hasProblem: false, left: 0 },
-        },
+        { version: "bsdtar 3.5.3", exit: 1, comesTo: kept },
+        { version: "tar (GNU tar) 1.35", exit: 2, comesTo: kept },
+        { version: "tar (GNU tar) 1.35", exit: 1, comesTo: { state: "archived", problem: null, left: 0, stored: 1 } },
       ];
       const states = yield* Effect.forEach(
         cases,
-        Effect.fnUntraced(function* ({ tar }) {
+        Effect.fnUntraced(function* ({ version, exit }) {
           const of = yield* folders();
-          yield* bringProvider(of, yield* withTar(strangeTar(tar)));
+          yield* bringProvider(of, yield* withTar(strangeTar(version, exit)));
           const { box } = yield* awake(of);
           yield* inside(of, box, "echo precious > ~/work/file");
           yield* (yield* Machines).update(box.id, { wanted: "archived" });
           const there = yield* arrived(box.id, "archived");
-          return { state: there?.state, hasProblem: there?.problem !== null, left: (yield* made(of)).length };
+          return {
+            state: there?.state,
+            problem: there?.problem,
+            left: (yield* made(of)).length,
+            stored: (yield* storedOf(box)).length,
+          };
         }),
         { concurrency: "unbounded" },
       );
       expect(states).toEqual(cases.map(({ comesTo }) => comesTo));
+    }),
+  );
+
+  it.effect("gives up no machine where what packs or hands out the archive is killed", () =>
+    Effect.gen(function* () {
+      const cases = [
+        { zstd: NO_ZSTD, gzip: '#!/bin/sh\nhead -c 100000 > /dev/null; kill -9 "$$"\n' },
+        // Only at the end, when `tar` has written all of it.
+        { zstd: NO_ZSTD, gzip: '#!/bin/sh\n/usr/bin/env PATH=/usr/bin:/bin gzip "$@"; kill -9 "$$"\n' },
+        { dd: strangeDd('head -c 100000; kill -9 "$$"') },
+      ];
+      for (const scripts of cases) {
+        const of = yield* folders();
+        const { change } = yield* withPrograms(scripts);
+        yield* bringProvider(of, change);
+        const { box } = yield* awake(of);
+        yield* inside(of, box, "head -c 1000000 /dev/urandom > ~/work/file");
+        yield* (yield* Machines).update(box.id, { wanted: "archived" });
+        expect(yield* arrived(box.id, "archived")).toMatchObject({
+          state: "hot",
+          problem: expect.stringContaining("Couldn't archive its folders"),
+        });
+        expect(yield* storedOf(box)).toEqual([]);
+      }
+    }),
+  );
+
+  it.effect("holds a sandbox to what it was asked for", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const sent = `${yield* fs.makeTempDirectoryScoped()}/sent`;
+      const allSent = Effect.orDie(fs.exists(sent)).pipe(waitUntil("all to be sent that nobody asked for", Boolean));
+      let isSlow = false;
+      const { place } = yield* bucketHere({
+        ways: [undefined, undefined, (method) => (isSlow && method === "PUT" ? allSent : Effect.void)],
+      });
+      yield* keepIn(place);
+      const of = yield* folders();
+      const { change, put } = yield* withPrograms({});
+      yield* bringProvider(of, change);
+      const machines = yield* Machines;
+      const honest = strangeDd('PATH=/usr/bin:/bin; export PATH; dd "$@"');
+      for (const [dd, why] of [
+        ["cat > /dev/null; echo 0+0 >&2", "nothing came of it"],
+        [`head -c 100000000 /dev/zero; touch '${sent}'`, "more than it was asked for"],
+      ] as const) {
+        yield* put("dd", strangeDd(dd));
+        const { box } = yield* awake(of);
+        // Nothing is taken meanwhile, and so asked for.
+        isSlow = dd.includes(sent);
+        yield* machines.update(box.id, { wanted: "archived" });
+        expect(yield* arrived(box.id, "archived")).toMatchObject({
+          state: "hot",
+          problem: expect.stringContaining(why),
+        });
+        isSlow = false;
+        expect(yield* storedOf(box)).toEqual([]);
+        yield* machines.remove(box.id);
+        yield* arrived(box.id, "deleted");
+      }
+
+      yield* put("dd", honest);
+      const { box } = yield* awake(of);
+      yield* inside(of, box, "echo precious > ~/work/file");
+      yield* machines.update(box.id, { wanted: "archived" });
+      yield* arrived(box.id, "archived");
+      yield* put("dd", strangeDd("echo 8+0 >&2"));
+      const refused = yield* Effect.flip(using(box, Effect.void));
+      expect(refused).toMatchObject({ detail: expect.stringContaining("more than it was asked for") });
+      yield* put("dd", honest);
+      expect(yield* using(box, inside(of, box, "cat ~/work/file"))).toBe("precious");
+    }),
+  );
+
+  it.effect("packs with what an image has, and unpacks that in one that has less or more", () =>
+    Effect.gen(function* () {
+      const { place, objects } = yield* bucketHere();
+      yield* keepIn(place);
+      const of = yield* folders();
+      const { change, put } = yield* withPrograms({});
+      yield* bringProvider(of, change);
+      const machines = yield* Machines;
+      for (const [before, after] of [
+        [ZSTD, ZSTD],
+        [ZSTD, NO_ZSTD],
+        [NO_ZSTD, ZSTD],
+      ] as const) {
+        yield* put("zstd", before);
+        const { box } = yield* awake(of);
+        // Nine times as large as what is stored of it with `zstd`, so it goes back in more parts than it came in.
+        const sum = yield* inside(
+          of,
+          box,
+          "cd ~/work; head -c 9000000 /dev/urandom > one; cat one one one > all; rm one; cksum all",
+        );
+        yield* machines.update(box.id, { wanted: "archived" });
+        expect(yield* arrived(box.id, "archived")).toMatchObject({ problem: null });
+        yield* put("zstd", after);
+        expect(yield* using(box, inside(of, box, "cd ~/work; cksum all"))).toBe(sum);
+      }
+      expect(objects.size).toBeGreaterThan(0);
     }),
   );
 
