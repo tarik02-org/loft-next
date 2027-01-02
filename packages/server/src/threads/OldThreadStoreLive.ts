@@ -40,7 +40,7 @@ export const makeOldThreadStore = Effect.fn("makeOldThreadStore")(function* () {
       ${needsPerson(sql, sql`t.id`)} AS "needsPerson", ${isAsking(sql, sql`t.id`, false)} AS "asksAside",
       t.state = 'failed' AND t.closed_at IS NULL AND t.parent_id IS NULL AS "hasFailed", ${isClean} AS "isClean"
     FROM threads t
-  `.pipe(asRests);
+  `.pipe(asRests, Effect.withSpan("OldThreadStore.all"));
 
   const clean = Effect.fn("OldThreadStore.clean")(function* (id: ThreadId, days: number) {
     const time = yield* now;

@@ -25,5 +25,6 @@ export const makeContextSize = (sql: SqlClient.SqlClient) => {
       asSizes,
       query,
       Effect.map(([size]) => size?.context ?? null),
+      Effect.withSpan("History.contextSize"),
     );
 };

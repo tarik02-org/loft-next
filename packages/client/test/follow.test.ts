@@ -245,6 +245,12 @@ it.live("reads lists of Loft again for what a plugin has, and not for when its c
     yield* becomes("the statuses alone", old, [["coding", "statuses"]]);
     current.tell(watching, [[PluginTopic.make("coding/links")]]);
     yield* becomes("all that links may be in", old, keys);
+
+    for (const queryKey of keys) {
+      queryClient.setQueryData(queryKey, []);
+    }
+    current.tell(watching, [[PluginTopic.make("coding/links")]]);
+    yield* becomes("the links at once", old, [["coding", "links"]]);
   }),
 );
 

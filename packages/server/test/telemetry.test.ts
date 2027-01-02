@@ -103,6 +103,7 @@ it.live("sends logs, traces and metrics of a run, in the binary form and with th
     });
     const { loft } = yield* browser(server);
     const threadId = yield* say(loft, tool("bash", { command: "echo hi" }));
+    yield* loft["threads.waits"]();
 
     const point = (name: string, fields: Record<string, string>) =>
       collector.points.findLast(
@@ -129,6 +130,10 @@ it.live("sends logs, traces and metrics of a run, in the binary form and with th
     expect(point("loft.model.call.duration", { model: ModelId.make("demo/echo"), outcome: "toolUse" })).toBe(1);
     expect(point("loft.model.tokens", { model: ModelId.make("demo/echo"), type: "output" })).toBeGreaterThan(0);
     expect(point("loft.db.query.duration", { statement: "SELECT" })).toBeGreaterThan(0);
+    expect(point("loft.db.asked.duration", { asked_by: "Waiting.all" })).toBeGreaterThan(0);
+    expect(Number(run?.fields["loft.db.statements"])).toBeGreaterThan(10);
+    expect(Number(run?.fields["loft.db.time"])).toBeGreaterThan(0);
+    expect(within.filter(({ fields }) => "loft.db.statements" in fields)).toEqual([]);
     expect(point("loft.runs.active", {})).toBe(0);
     // Threads would make a series each.
     expect(collector.points.filter(({ fields }) => Object.values(fields).includes(threadId))).toEqual([]);

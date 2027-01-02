@@ -171,7 +171,7 @@ export const makeCatalog = Effect.fn("makeCatalog")(function* () {
       return yield* written(ids, read);
     }).pipe(sql.withTransaction, rejectable);
 
-  const zones = zoneRows(sql`true`);
+  const zones = zoneRows(sql`true`).pipe(Effect.withSpan("Catalog.zones"));
 
   const usualZone = Effect.flatMap(zoneRows(sql`o.is_usual`), ([zone]) =>
     zone === undefined ? Effect.die(new Error("No zone is the usual one")) : Effect.succeed(zone),
