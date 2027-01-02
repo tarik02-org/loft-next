@@ -2,6 +2,7 @@ import type { Sent } from "@loft/client/message/sent";
 import type { OpenThreads } from "@loft/client/thread/OpenThreads";
 import type { Thread } from "@loft/domain/Thread";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import type { RefObject } from "react";
 
 import { inPlace } from "#/components/home/Leaving.tsx";
@@ -20,8 +21,8 @@ interface HandOverOptions {
   readonly onStarted: (thread: Thread, onOpen: () => void) => Effect.Effect<void>;
   /** Keeps how the page looks, for the thread to go on from. */
   readonly leave: () => void;
-  /** Has what was written since go on in the field of the thread. */
-  readonly writeOn: () => void;
+  /** Has what was written since go on in the field of the thread, and calls `onThere` once it is there. */
+  readonly writeOn: (onThere: () => void) => void;
 }
 
 /** Shows a thread that was started in place of the page that it was started from. */
@@ -33,28 +34,37 @@ export const handOverTo = Effect.fnUntraced(function* (
   yield* threads.ahead(started.id);
   const isLeft = field.current === null;
   if (isWithoutTabs && !isLeft) {
-    const { promise: gone, resolve } = Promise.withResolvers<void>();
+    const gone = Promise.withResolvers<void>();
+    const written = Promise.withResolvers<void>();
     let isOpened = false;
     onGone.current = () => {
       if (isOpened) {
         leave();
       }
-      writeOn();
-      resolve();
+      writeOn(written.resolve);
+      gone.resolve();
     };
     yield* onStarted(started, () => {
       isOpened = true;
     });
-    yield* Effect.timeoutOption(
-      Effect.promise(() => gone),
+    const left = yield* Effect.timeoutOption(
+      Effect.promise(() => gone.promise),
       LONGEST_LEAVE,
     );
+    if (Option.isSome(left)) {
+      // The draft has it until then, and goes after this.
+      yield* Effect.promise(() => written.promise);
+    }
     return;
   }
   if (!isLeft) {
     yield* Effect.timeoutOption(threads.readyAhead(started.id) ?? Effect.void, LONGEST_LEAVE);
     leave();
   }
-  writeOn();
+  yield* Effect.callback<void>((resume) => {
+    writeOn(() => {
+      resume(Effect.void);
+    });
+  });
   yield* onStarted(started, () => undefined);
 });

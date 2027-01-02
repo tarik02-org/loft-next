@@ -77,7 +77,11 @@ const startAgain =
     return Effect.gen(function* () {
       setStarting(id, { title: firstWords(left), isStarted: false });
       const thread = yield* start({ ...wanted, newId });
-      writeOn(own(), thread);
+      yield* Effect.callback<void>((resume) => {
+        writeOn(own(), thread, () => {
+          resume(Effect.void);
+        });
+      });
       store.set(placeOf(THREAD, id), undefined);
     }).pipe(
       onFailed(() => {

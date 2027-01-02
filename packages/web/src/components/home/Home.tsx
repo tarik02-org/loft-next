@@ -238,8 +238,8 @@ function StartPage({
       leave: () => {
         leaveFor(sent, started);
       },
-      writeOn: () => {
-        writeOn(written, started);
+      writeOn: (onThere) => {
+        writeOn(written, started, onThere);
       },
     });
 
