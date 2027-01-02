@@ -43,7 +43,8 @@ it("asks for a thread again that had no answer as the page was loaded anew, and 
   app.server.answer("threads.start", (asked) => app.begin("Chart the reef", asked));
   await app.until("its row", () => app.besides("Chart the reef") !== undefined);
   app.besides("Chart the reef")?.click();
-  await app.until("the start page", () => document.querySelector("main [data-start]") !== null);
+  // The address and the row lead there before the page does, and until then the field is that of another draft.
+  await app.until("its page", () => document.querySelector("main [data-start] > [inert]") !== null);
   await app.write("And the lagoon");
   app.server.giveNow("threads.start");
   await app.until("that it is started", () => unstarted().length === 0);
