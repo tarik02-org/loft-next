@@ -154,4 +154,10 @@ it("is there until the note of it is, whichever the server tells first", () => {
   const putBack = makeShown();
   putBack([SPOKEN], SAID);
   expect(notes(putBack([SPOKEN], null))).toEqual([]);
+
+  // No agent has one that is held, so no note of it comes.
+  const held = waiting(message("held", true));
+  const rest = makeShown();
+  rest([SPOKEN], { ...SAID, carrier: "held" }, held);
+  expect(notes(rest([SPOKEN], null, held))).toEqual([]);
 });

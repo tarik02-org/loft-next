@@ -38,7 +38,8 @@ export function makePendingNote() {
   return (said: PendingInstructions | null | undefined, { turns, sent, expanded }: Now): PendingRow | undefined => {
     if (said === null) {
       // The agent may have taken them with their message a moment ago, which the thread tells by itself.
-      read = last?.above !== undefined && sent.some(({ id }) => id === last?.above) ? read : undefined;
+      const isOnItsWay = last?.row.isPending === false && sent.some(({ id }) => id === last?.above);
+      read = isOnItsWay ? read : undefined;
     } else if (said !== undefined && said !== read?.pending) {
       // The same once more after a note of them came is not what that note was of.
       const isSame = last !== undefined && said.text === last.row.text;

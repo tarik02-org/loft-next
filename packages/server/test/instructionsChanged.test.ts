@@ -13,8 +13,9 @@ import { Threads } from "../src/threads/Threads.ts";
 import { makeGateway, profile, provide, startWith } from "./support/kits/modelKit.ts";
 import { quiet, say, start, thread, zone } from "./support/loft/acting.ts";
 import { LoftThatStops, onServer, restart } from "./support/loft/loftTest.ts";
-import { texts } from "./support/plain.ts";
+import { call, texts } from "./support/plain.ts";
 import { configure, saveSettings, saveZone } from "./support/saidSettings.ts";
+import { linkTo } from "./support/threads.ts";
 
 layer(LoftThatStops(), { excludeTestServices: true, timeout: "2 minutes" })((it) => {
   it.effect(
@@ -395,6 +396,23 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "2 minutes" })((it)
           yield* runner.wake(created.id);
           yield* quiet(created.id, 0);
           expect(yield* instructionNotes(created.id)).toHaveLength(1);
+
+          // So it is where a note that woke nobody went with the message: the engine has lost both.
+          const noted = yield* projects.make({ name: "Noted", parentId: null, zoneId: z.id, settings: {} });
+          const asker = yield* thread([], noted.id);
+          const other = yield* thread([], noted.id);
+          yield* say(other.id, "?");
+          yield* say(asker.id, call("tell_thread", { thread: linkTo(other.id), message: "High tide", wake: false }));
+          yield* configure(noted.id, { settings: { instructions: "Use a map." } });
+          const together = (yield* say(other.id, "Plan the crossing")).filter(({ content }) => content._tag === "User");
+          yield* threads.edit(other.id, {
+            position: together.at(-1)?.position ?? 0,
+            message: { text: "?", attachmentIds: [] },
+          });
+          yield* runner.wake(other.id);
+          const again = texts(yield* quiet(other.id, 0)).at(-1) ?? "";
+          expect(again.split("Use a map.").length - 1).toBe(1);
+          expect(yield* instructionNotes(other.id)).toHaveLength(1);
 
           // Clear all instructions -> pending has cleared: true; next turn delivers a cleared note.
           yield* configure(parentB.id, { settings: {} });
