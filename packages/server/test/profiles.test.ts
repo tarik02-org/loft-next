@@ -36,6 +36,21 @@ it.effect("takes only options that the engine has", () =>
   }),
 );
 
+it.effect("keeps what a profile is for, and gives no agent one that is for something else", () =>
+  Effect.gen(function* () {
+    const { profiles, settings } = yield* makeModelsHere;
+    const order = { name: "Dictation", asks: "speech", models: [ModelId.make("pier/one")] } as const;
+    const { id } = yield* profiles.create(order);
+    const agent = yield* profiles.create(profileOf());
+    expect((yield* profiles.list).map((one) => one.id)).toEqual([agent.id]);
+    expect(yield* profiles.all).toHaveLength(2);
+    expect(yield* Effect.flip(profiles.update(id, profileOf()))).toMatchObject({ reason: { _tag: "Invalid" } });
+    expect(yield* Effect.flip(profiles.update(agent.id, order))).toMatchObject({ reason: { _tag: "Invalid" } });
+    const plain = { settings: yield* settings, effort: null } as const;
+    expect(yield* Effect.flip(profiles.choose({ profile: id }, plain))).toMatchObject({ _tag: "NotFound" });
+  }),
+);
+
 it.effect("gives all that a profile says, whatever else was wanted, and nothing of one that is gone", () =>
   Effect.gen(function* () {
     const { profiles, settings } = yield* makeModelsHere;

@@ -158,6 +158,7 @@ Generators.add({
 A plugin is asked for models that hear and are spoken to in one of its protocols, and for all of `openai-transcriptions`, which do nothing else. A service with a way of its own, such as ElevenLabs, needs a word in `Protocol` of `domain`, and to be named in `SpeechModelsLive.ts`.
 
 - **Ask once**, as with images.
+- **Say why it failed** in the `kind` of `NotMade`, as far as the service told. The next model of a profile is only asked after a failure of the provider, and limits count for threads too. `makePaidOnce` reads that from the answer.
 - **`names`** may come up, the likeliest first. Pass on as many as the service takes.
 - **`instructions`** are the person's own. They count more than rules of the plugin.
 - **What was said is data.** A model that hears must not answer it.

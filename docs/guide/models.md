@@ -78,6 +78,8 @@ Use **Add target** to add another model or the model and settings of another pro
 
 If a provider fails, Loft tries another target of that profile first. For example, give “Careful” two powerful models and “Cheap and quick” two small ones. Neither uses the backups for the whole project unless both its models are unavailable.
 
+A profile can also be for [writing down speech](#what-writes-down-speech): choose **Transcribe** when you make it. It then has a name, where it can be used, and its models in order.
+
 ## Limit how many threads work at once
 
 Several threads can share one account, and use it up together. Open the menu of a provider in **Settings → Models** and choose **Limits…** to say how many may work with it at a time, or with one of its models. There is no limit at first.
@@ -135,10 +137,12 @@ For now this works with OpenAI, and with gateways and services that make images 
 
 ## What writes down speech
 
-When you [speak instead of typing](threads.md#speak-instead-of-typing), a model writes it down. Choose it in **Settings → General** under **What writes down speech**, for everywhere, a zone or a project:
+When you [speak instead of typing](threads.md#speak-instead-of-typing), a model writes it down. Press the microphone with the right button, or open the list of models and go to **Transcribe**. The thread keeps what you choose, and a new one begins with what you used last. To have new threads begin with the same one everywhere, in a zone or a project, choose it in **Settings → General** under **What writes down speech**.
 
 - **Models that hear**, such as GPT-6.3 Astra, know names from what is around them and leave out hesitations. They take a few seconds.
 - **Services for transcripts**, such as `gpt-transcribe`, are faster and write down every word.
+
+**For a backup, make a profile.** If its first model fails because of its provider, the next one gets the same recording, and you don't have to say it again. A recording only goes to models that you have chosen. If none of them can, Loft says why for each, and you can try again.
 
 If you choose none, Loft only takes a model from the thread's own provider, so no other company hears you. If that one has none, the microphone leads you to the choice. Without any model that can, there is no microphone.
 

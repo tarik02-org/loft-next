@@ -1,7 +1,7 @@
 import { EngineId } from "@loft/domain/Engine";
 import { ModelId } from "@loft/domain/Model";
 import { ProfileId } from "@loft/domain/Profile";
-import type { SaveProfile } from "@loft/domain/Profile";
+import type { SaveModelOrder, SaveProfile } from "@loft/domain/Profile";
 import { expect, layer } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import type * as Layer from "effect/Layer";
@@ -69,6 +69,22 @@ export const profileStoreContract = <E, R>(
         const plain = profileOf();
         yield* change(id, plain);
         expect(yield* get(id)).toEqual({ ...plain, id });
+      }),
+    );
+
+    it.effect("has models in order for what needs no agent", () =>
+      Effect.gen(function* () {
+        const { add, get, change } = yield* profiles;
+        const dictation: SaveModelOrder = {
+          name: "Dictation",
+          asks: "speech",
+          models: [ModelId.make("pier/two"), ModelId.make("pier/one")],
+        };
+        const id = yield* add(dictation);
+        expect(yield* get(id)).toEqual({ ...dictation, id });
+        const other: SaveModelOrder = { ...dictation, name: "Notes", models: [ModelId.make("pier/one")] };
+        yield* change(id, other);
+        expect(yield* get(id)).toEqual({ ...other, id });
       }),
     );
 

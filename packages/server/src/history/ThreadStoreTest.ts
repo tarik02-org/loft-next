@@ -263,6 +263,7 @@ export const ThreadStoreTest = Layer.unwrap(
         }),
 
       setTitle: (id, title) => set(id, () => ({ title })),
+      setSpeechModel: (id, speechModel) => set(id, () => ({ speechModel })),
       setUnread: (id, unread) => set(id, () => ({ unread })),
       lockFailovers: () => Effect.void,
       setPendingFailover: (id, pendingFailover) => set(id, () => ({ pendingFailover })),

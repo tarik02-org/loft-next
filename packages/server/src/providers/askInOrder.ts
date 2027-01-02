@@ -50,7 +50,7 @@ export const makeAskInOrder = Effect.fn("makeAskInOrder")(function* () {
     models: ReadonlyArray<One>,
     ask: (model: One) => Effect.Effect<A, NotMade>,
   ): Effect.fn.Return<A, NotMade> {
-    const [unwell, well] = yield* Effect.partition(models, (model) =>
+    const [well, unwell] = yield* Effect.partition(models, (model) =>
       Effect.flatMap(health.blocked(model.id), (issue) =>
         issue === undefined ? Effect.succeed(model) : Effect.fail(model),
       ),

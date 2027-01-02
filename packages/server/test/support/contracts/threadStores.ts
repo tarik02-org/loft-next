@@ -99,10 +99,12 @@ export const threadStoresContract = <E>(
         });
         yield* store.setTitle(id, "Tides");
         yield* store.setSettings(id, null);
+        yield* store.setSpeechModel(id, ModelId.make("demo/hears"));
         const later = yield* store.get(id);
         expect(later?.title).toBe("Tides");
         expect(later?.settings).toBeUndefined();
         expect(later?.isQuiet).toBe(true);
+        expect(later?.speechModel).toBe("demo/hears");
         expect((yield* store.some([id, NOBODY])).map((one) => one.id)).toEqual([id]);
         expect(yield* store.get(NOBODY)).toBeUndefined();
         expect(yield* store.get(ThreadId.make("no ID"))).toBeUndefined();

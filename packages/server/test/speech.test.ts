@@ -12,16 +12,20 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as RpcTest from "effect/rpc/RpcTest";
+import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 import { expect, layer } from "@effect/vitest";
 
 import { Catalog } from "../src/catalog/Catalog.ts";
 import { Attachments } from "../src/files/Attachments.ts";
+import { Profiles } from "../src/profiles/Profiles.ts";
+import { ProviderHealth } from "../src/providers/ProviderHealth.ts";
 import { Providers } from "../src/providers/Providers.ts";
 import { speechRpcs } from "../src/speech/rpcs.ts";
+import { Speech } from "../src/speech/Speech.ts";
 import { Threads } from "../src/threads/Threads.ts";
 import { SAID } from "./support/fakes/modelApis.ts";
-import { provide } from "./support/kits/modelKit.ts";
+import { provide, startWith } from "./support/kits/modelKit.ts";
 import { attach, thread, zone } from "./support/loft/acting.ts";
 import { LoftTest } from "./support/loft/loftTest.ts";
 import { configure, saveSettings } from "./support/saidSettings.ts";
@@ -137,6 +141,71 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       expect(yield* isThere(attachmentId)).toBe(true);
       expect(yield* write("whisper-large-v3-turbo")).toMatchObject({ text: SAID });
       expect(yield* Effect.flip(write("whisper-large-v3-turbo"))).toMatchObject({ reason: "Gone" });
+    }),
+  );
+
+  it.effect("gives the same recording to the next model of a profile, and says what each said where none could", () =>
+    Effect.gen(function* () {
+      const { apis, name, model } = yield* gateway("whisper-large-v3-turbo", "whisper-large-v3");
+      const { id: threadId } = yield* thread();
+      const { id: chosen } = yield* (yield* Profiles).create({
+        name: `Dictation ${name}`,
+        asks: "speech",
+        models: [model("whisper-large-v3-turbo"), model("whisper-large-v3")],
+      });
+      yield* (yield* Threads).update(threadId, { speechModel: { profile: chosen } });
+      const askedOf = () => apis.asked.map(({ model: one }) => one);
+      const limited = { status: 429, body: '{"error":{"message":"Too many today"}}' };
+
+      apis.failing.push({ status: 500, body: "" }, { status: 503, body: "" });
+      expect((yield* speak({ _tag: "Thread", threadId })).written).toMatchObject({
+        failure: {
+          reason: "Failed",
+          detail: expect.stringMatching(
+            /^whisper-large-v3-turbo from .*status 500\nwhisper-large-v3 from .*status 503$/,
+          ),
+        },
+      });
+      apis.failing.push(limited);
+      expect((yield* speak({ _tag: "Thread", threadId })).written).toMatchObject({
+        success: { text: SAID, model: model("whisper-large-v3") },
+      });
+      expect(askedOf()).toEqual([1, 2].flatMap(() => ["whisper-large-v3-turbo", "whisper-large-v3"]));
+      expect(yield* (yield* ProviderHealth).blocked(model("whisper-large-v3-turbo"))).toMatchObject({
+        reason: "rate_limit",
+      });
+
+      apis.transcript = { text: " " };
+      expect((yield* speak({ _tag: "Thread", threadId })).written).toMatchObject({
+        failure: { detail: expect.stringContaining("heard no words") },
+      });
+      expect(askedOf().slice(4)).toEqual(["whisper-large-v3"]);
+    }),
+  );
+
+  it.effect("leaves a thread on the same model alone where a dictation is too slow", () =>
+    Effect.gen(function* () {
+      const { apis, model } = yield* gateway("gpt-6.3-astra");
+      const astra = model("gpt-6.3-astra");
+      const { projectId } = yield* thread();
+      const heard = yield* Deferred.make<void>();
+      yield* Effect.addFinalizer(() => Deferred.succeed(heard, undefined));
+      apis.hearing = Deferred.await(heard);
+      const slow = Effect.gen(function* () {
+        const at = { _tag: "Project", projectId } as const;
+        const recording = { mimeType: "audio/webm", bytes: new Uint8Array([1, 2, 3]) } as const;
+        const asking = yield* Effect.forkChild(
+          Effect.flip((yield* Speech).write({ recording, seconds: 10, at, model: astra })),
+        );
+        yield* waitUntil("the service to be asked", (count) => count === 1)(Effect.sync(() => apis.asked.length));
+        yield* TestClock.adjust("21 seconds");
+        return yield* Fiber.join(asking);
+      }).pipe(Effect.provide(TestClock.layer()));
+      expect((yield* slow).detail).toBe("GPT-6.3 Astra didn't answer within 20 seconds");
+      expect(yield* (yield* ProviderHealth).blocked(astra)).toBeUndefined();
+
+      const { items } = yield* startWith(astra);
+      expect(items.at(-1)?.content).toMatchObject({ _tag: "Assistant" });
     }),
   );
 

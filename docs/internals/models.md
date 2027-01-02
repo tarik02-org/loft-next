@@ -67,6 +67,8 @@ A profile's primary model and ordered `targets` come before the place's backup p
 
 Each field comes from the nearest place that sets it. Only offered, permitted profiles count. Only a switch in an existing thread needs explicit permission to change harnesses and uses the ordinary handoff. Switching to a profile writes the choice itself; a temporary provider route still keeps `threads.instead_of`. A turn that runs out of choices fails with its attempts. Messages that reached no provider stay in the inbox.
 
+**What needs no agent** has its own way through several models, as no session, handoff or thread is part of it. `modelOrders.ts` in `domain` says which models a choice means in a place: one, or those of a `ModelOrder`, a profile without a harness. `askInOrder.ts` asks them one after the other, and knows neither places nor what it asks for. A model that isn't well is asked last, and is well again once it answers. What threads and these share is `ProviderHealth`. Only what the provider says plainly of itself counts there: a limit, an overload, or a refused key. A model that was slow, out of reach or answered nonsense only loses this one request, as threads may get on with it. A key that gets 403 may be good for other models, so that counts for nobody either.
+
 ## Turns at once
 
 `provider_limits` says how many turns may be at work at a provider, and with single models of it. It belongs to the provider and not to a place, as it guards an account that all places share. `turn_slots` has a row for each turn where a limit may count. `TurnSlot.ts` in `domain` has the rule, and `agent/TurnSlotsLive.ts` keeps the rows.
@@ -123,14 +125,15 @@ How a model is asked is its protocol, and a plugin that adds to `Generators` kno
 - **Services for transcripts**, which do nothing else. No catalog knows them, so `named.ts` goes by the name, and their protocol is `openai-transcriptions`.
 - **Models that hear**: those that take audio and also run agents. They are asked in their own protocol, and leave out hesitations by themselves.
 
-1. What the person chose for the place, or nothing. As with images, nothing takes the place of a model that may not be used.
-2. Otherwise only a model of the thread's own provider, as with [small jobs](#questions-beside-threads). So nobody else hears what is said. One that hears comes first.
+1. What the person chose for the thread, kept in `threads.speech_model`. For a place where it is turned off, that doesn't count.
+2. What the settings say there, then what they used last in another thread. As with images, nothing takes the place of a model that may not be used.
+3. Otherwise only a model of the thread's own provider, as with [small jobs](#questions-beside-threads). So nobody else hears what is said. One that hears comes first.
 
 **Compared on 2026-12-30** with Ukrainian speech: GPT-6.3 Astra had 3 to 4% of the words wrong in 3.5 seconds, and `gpt-4o-transcribe` behind codex-lb 19% in 0.8 seconds. Of names in English among Ukrainian words, which a synthetic voice said, Astra had 14 of 17 right, all 17 once they went along as hints, and the other 3 of 17. That gateway passes on no hints.
 
 **Names are what goes wrong**, so they go along: branches, the project, the thread and its repositories, 1500 characters at most (`namesFor.ts`). What is missing there, a person adds to the instructions for dictation, which also say what to do with the words. One field is enough, as a model that hears reads both in one request. In a service's `prompt` they come first, where they count least. Branches are those that somebody asked for last, as looking would wake a sandbox. Of the draft, 300 characters before the caret go along, without what is evidently a secret.
 
-**Loft pays once.** The request goes on when its connection breaks, and whoever asks with the same `newId` within ten minutes gets the same answer. After a failure only the person asks again. What it took is counted for the thread, by the price of the model's tokens. That is right for GPT-6.3 Astra, where audio costs as much as text, and a little low where a provider takes more for audio.
+**Loft pays once.** The request goes on when its connection breaks, and whoever asks with the same `newId` within ten minutes gets the same answer. Once all models of a profile have failed, only the person asks again. Each has 15 seconds and half as long as the recording, 4 minutes at most. One that heard no words has done its work, so nobody else is asked. What it took is counted for the thread, by the price of the model's tokens. That is right for GPT-6.3 Astra, where audio costs as much as text, and a little low where a provider takes more for audio.
 
 `plugins/speech` sends the recording as the browser made it, which needs no `ffmpeg`. WebM, Ogg, MP4, MP3 and WAV all worked through `/audio/transcriptions` and `/responses`. In `/chat/completions`, OpenAI's own documentation only knows WAV and MP3, and Google's own protocol is left out because it takes no WebM. Of OpenAI's services, only `gpt-transcribe` stays after 2027-02-26, and takes names as `keywords`. The others are only used where somebody chooses them. `gpt-live-transcribe` takes no files, so it isn't offered.
 
