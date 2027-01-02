@@ -1,0 +1,31 @@
+export W=$HOME/w; mkdir -p $W; cd $W; sudo chmod 666 /dev/kvm
+T=$GITHUB_WORKSPACE/.github/trial; 
+IMAGE=ghcr.io/tarik02/containers/sandbox-generic:nightly-20270102-5ad5a89
+t() { local what=$1 from=$(date +%s.%N) code; shift; "$@" > $W/out.txt 2>&1; code=$?; printf 'T %-58s %6.1f s%s\n' "$what" $(echo "$(date +%s.%N)-$from" | bc) "$([ $code = 0 ] || echo " FAILED $code: $(grep -v '^$' $W/out.txt | tail -6 | cut -c1-500)")"; return $code; }
+size() { echo "S $1: $(du -B1000000 --apparent-size $2 | cut -f1) MB, on the drive $(du -B1000000 $2 | cut -f1) MB"; }
+home() { # <name> <version>
+  mkdir -p $W/$1/bin $W/$1/lib; curl -sSfL https://github.com/superradcompany/microsandbox/releases/download/v$2/microsandbox-linux-x86_64.tar.gz | tar xz -C $W/$1
+  mv $W/$1/msb $W/$1/bin/; mv $W/$1/libkrunfw* $W/$1/lib/; ( cd $W/$1/lib; f=$(ls libkrunfw.so.*.*.* | head -1); ln -sf $f libkrunfw.so.5; ln -sf $f libkrunfw.so ); }
+use() { export MSB_HOME=$W/$1; M=$MSB_HOME/bin/msb; $M --version; }
+x() { local box=$1; shift; timeout -k 5 900 $M exec $box -- bash -lc "$*" < /dev/null; }
+LET_GO='sync; echo 3 > /proc/sys/vm/drop_caches; echo 1 > /proc/sys/vm/compact_memory'
+asleep() { # <box> <file>, as Loft Microsandbox does
+  timeout 60 $M exec -u root $1 -- bash -c "$LET_GO" < /dev/null || return 1; sleep 10; $M pause $1 -q || return 1
+  $M snap create --full --sandbox $1 -f ${3:---plain-tar} -q -o $2 || return 1; $M remove -f $1 -q; }
+awake() { # <box> <file> [options]
+  local box=$1 file=$(realpath $2); shift 2; $M create --from-snapshot $file --name $box -q "$@" && $M exec $box -- true < /dev/null; }
+cpu() { echo "CPU $(lscpu | grep -E '^Model name|^CPU family|^Model:|^Stepping' | sed 's/.*: *//' | paste -sd' '), tsc $(dmesg 2>/dev/null | grep -o 'tsc: Detected.*' | head -1)"; grep -o -w -E 'avx2|avx512f|amx_tile|sha_ni|vaes|erms|fsrm|tsc_scale|tsc_scaling|xsaves|pku|user_shstk' /proc/cpuinfo | sort -u | paste -sd' '; }
+folders() { # <file> <folder>: reads a folder out of it on the host
+  local open=$W/open D i=0; sudo umount $W/up 2>/dev/null; rm -rf $open; mkdir -p $open $W/up
+  case $1 in *.zst) t "unpack the disk of the file" bash -o pipefail -c "zstd -dc $1 | tar x -C $open --wildcards '*/layers/*' '*.json'";; *) t "unpack the disk of the file" tar xf $1 -C $open --wildcards '*/layers/*' '*.json';; esac
+  D=$(find $open -path '*/layers/*' -type f); for f in $D; do echo "layer $(basename $f) $(du -m $f | cut -f1) MB, $(file -b $f | cut -c1-110)"; done
+  jq -c '.. | .layers? // empty' $(find $open -name snapshot.json) | head -3 | cut -c1-1500
+  if [ $(echo "$D" | wc -l) = 1 ]; then sudo mount -o loop,noload,ro $D $W/up; else
+    local before=; for f in $(jq -r '[.. | .layers? // empty | arrays][0][] | (.path // .file // .id // .layer_id // .layer // .)' $(find $open -name snapshot.json) | xargs -n1 basename); do
+      f=$(echo "$D" | grep -F "$f" | head -1); [ -n "$f" ] || continue; echo "then $(basename $f)"
+      if [ -n "$before" ]; then qemu-img rebase -u -F $([ "$(head -c 3 $before | tr -d "\0")" = QFI ] && echo qcow2 || echo raw) -b $before $f; fi; before=$f; done
+    for f in $D; do [ "$(head -c 3 $f | tr -d '\0')" = QFI ] && qemu-img info $f | grep -iE 'backing|virtual' ; done; sudo modprobe nbd; sudo qemu-nbd -d /dev/nbd0 >/dev/null; sudo qemu-nbd -r -c /dev/nbd0 $before; sleep 2; sudo mount -o noload,ro /dev/nbd0 $W/up; fi
+  sudo ls $W/up $W/up/upper $W/up/upper/home/agent | paste -sd' '
+  sudo python3 $T/look.py $W/up/upper$2 | sha256sum
+  t "pack the folder there" sudo bash -o pipefail -c "tar -cf - -C $W/up/upper$2 . | zstd -T0 -1 -q > $W/host.zst"; size "folder, zstd -1, by the host" $W/host.zst
+  sudo umount $W/up; sudo qemu-nbd -d /dev/nbd0 >/dev/null 2>&1; rm -rf $open; }

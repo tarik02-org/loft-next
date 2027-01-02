@@ -1,0 +1,87 @@
+set -uo pipefail; . $(dirname $0)/lib.txt; cpu; nproc; free -m | sed -n 2p
+sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -hT / | tail -1
+home a 0.8.7; use a; IMAGE2=ghcr.io/tarik02/containers/sandbox-generic:pr-6
+t "pull" $M pull $IMAGE -q; t "pull another" $M pull $IMAGE2 -q; du -sh $MSB_HOME/cache
+root() { local box=$1; shift; timeout -k 5 600 $M exec -u root $box -- bash -c "$*" < /dev/null; }
+made() { local name=$1 image=${3:-$IMAGE}; $M create $image --name $name -c 2 -m 4G --root-disk 16G -q ${2:-} && $M exec $name -- true < /dev/null; }
+BIND='mkdir -p /data/work && chown $(stat -c %u:%g /home/agent) /data/work && install -d -o $(stat -c %u /home/agent) -g $(stat -c %g /home/agent) /home/agent/work && mount --bind /data/work /home/agent/work'
+bound() { root $1 "$BIND"; }
+LOOK='python3 /tmp/look.py ~/work | sha256sum'
+disks() { case $1 in *.zst) zstd -dc $1;; *) cat $1;; esac | tar tv | grep '/layers/' | awk '{print "   ",$3,$6}'; }
+asleep() { # <box> <file> [flush]
+  timeout 60 $M exec -u root $1 -- bash -c "$LET_GO" < /dev/null; sleep 10; $M pause $1 -q ${3:+--guest-flush $3} || return 1
+  $M snap create --full --sandbox $1 -f --plain-tar -q -o $2 || return 1; $M remove -f $1 -q; }
+only() { python3 $T/pass.py 'layers/.*\.raw$'; }
+
+echo "== 0 a disk of somebody else, by --mount-disk"
+truncate -s 2G own.raw; mkfs.ext4 -q own.raw
+t "make one with it" made own "--mount-disk $W/own.raw:/data:fstype=ext4"; root own 'df -h /data | tail -1; mount | grep /data'
+t "put to sleep" asleep own own.msb; $M remove -f own -q
+
+echo "== 1 speed"
+bench() { # <box>
+  $M copy $T/look.py $1:/tmp/look.py; x $1 'df -h ~/work | tail -1; pnpm --version'
+  t "$1 clone" x $1 'cd ~/work && git clone -q https://github.com/tarik02-org/loft'
+  t "$1 install, from the net" x $1 'cd ~/work/loft && pnpm install --frozen-lockfile'
+  x $1 'cd ~/work/loft && echo "  store $(pnpm store path)"; f=$(find node_modules/.pnpm/typescript*/ -name package.json -size +1k | head -1); echo "  links of a file: $(stat -c %h $f)"; du -sm ~/work ~/.local/share/pnpm 2>/dev/null | paste -sd" "'
+  for n in 1 2; do
+    x $1 'cd ~/work/loft && rm -rf node_modules packages/*/node_modules plugins/*/node_modules; sync'; root $1 'echo 3 > /proc/sys/vm/drop_caches'
+    t "$1 install, offline, $n" x $1 'cd ~/work/loft && pnpm install --frozen-lockfile --offline'
+  done
+  for n in 1 2; do t "$1 typecheck, $n" x $1 'cd ~/work/loft && pnpm exec tsrs -b --force'; done
+  root $1 'sync; echo 3 > /proc/sys/vm/drop_caches'; t "$1 git status, cold" x $1 'cd ~/work/loft && git status -s'
+  t "$1 git status, 20 times" x $1 'cd ~/work/loft && for i in $(seq 20); do git status -s; done'
+}
+t "make plain" made plain; x plain 'mkdir -p ~/work'; bench plain
+t "make disk" made disk "--mount-named d1:/data:kind=disk,size=32G"; t "bind" bound disk; bench disk
+t "disk, install offline with the store elsewhere" x disk 'cd ~/work/loft && rm -rf node_modules packages/*/node_modules plugins/*/node_modules && pnpm install --frozen-lockfile --store-dir ~/store && pnpm exec true; rm -rf node_modules packages/*/node_modules plugins/*/node_modules; pnpm install --frozen-lockfile --offline --store-dir ~/store; du -sm ~/store ~/work | paste -sd" "'
+x disk 'cd ~/work/loft && rm -rf node_modules packages/*/node_modules plugins/*/node_modules && pnpm install --frozen-lockfile --offline | tail -1; rm -rf ~/store; du -sm ~/work; ls -A ~/work'
+
+echo "== 2 to sleep"
+x disk 'cd ~/work/loft && (setsid -f node -e "let n=0;setInterval(()=>require(\"fs\").writeFileSync(\"/tmp/alive\",String(++n)),200)" > /dev/null 2>&1)'
+t "plain to sleep" asleep plain plain.msb; size "plain" plain.msb; disks plain.msb; t "plain, zstd -1" zstd -q -f -T0 -1 plain.msb -o plain.zst; size "plain, zstd -1" plain.zst; rm -f plain.msb plain.zst
+LINES=$(x disk 'python3 /tmp/look.py ~/work | wc -l'); x disk "git -C ~/work/loft -c user.name=a -c user.email=a@a commit -q --allow-empty -m last; git -C ~/work/loft log -1 --format=%H; $LOOK"; echo "$LINES entries"
+t "disk to sleep, flushed" asleep disk disk.msb required; size "disk" disk.msb; disks disk.msb; find $MSB_HOME/volumes -name disk.raw -exec du -m {} +
+t "disk, zstd -1" zstd -q -f -T0 -1 disk.msb -o disk.zst; size "disk, zstd -1" disk.zst
+
+echo "== 3 packed on the host, of the file of a sleeping one"
+t "its data disk out of the plain file, zstd -1" bash -o pipefail -c "python3 $T/pass.py 'layers/.*\.raw$' < disk.msb | zstd -q -T0 -1 > data.1"; cat out.txt; size "data, zstd -1" data.1
+t "its data disk out of the packed file, zstd -3" bash -o pipefail -c "zstd -dc disk.zst | python3 $T/pass.py 'layers/.*\.raw$' | zstd -q -T0 -3 > data.3"; size "data, zstd -3" data.3
+back() { rm -rf back; mkdir back; zstd -dc $1 | tar xS -C back && mv $(find back -type f) $2; }
+t "back to a disk" back data.3 data.raw; size "disk" data.raw
+cp --sparse=always data.raw check.raw; e2fsck -fn check.raw 2>&1 | tail -4; e2fsck -fp check.raw; mkdir -p m; sudo mount -o loop check.raw m; sudo python3 $T/look.py m/work | sha256sum; sudo git -c safe.directory='*' -C m/work/loft log -1 --format=%H; df -m m | tail -1; sudo umount m
+used() { rm -f used.raw; e2image -ra $1 used.raw > /dev/null 2>&1; size "only its blocks in use" used.raw; zstd -q -f -T0 -3 used.raw -o used.zst; size "only its blocks in use, zstd -3" used.zst; rm -f used.*; }
+used check.raw; rm -f check.raw
+
+echo "== 4 another image, and another version"
+fresh() { # <box> <volume> <image>
+  $M volume create $2 --kind disk --size 32G -q 2>/dev/null || $M volume create $2 --kind disk --size 32G
+  back data.3 $MSB_HOME/volumes/$2/disk.raw && made $1 "--mount-named $2:/data" $3 && bound $1 && x $1 'git -C ~/work/loft status -s | head -3'; }
+t "a new one of another image, until a command ran" fresh two d2 $IMAGE2; x two 'which zstd; git -C ~/work/loft log -1 --format=%H; cd ~/work/loft && pnpm exec tsrs -b && echo typechecked'; $M copy $T/look.py two:/tmp/look.py; x two "$LOOK"; root two 'dmesg | grep -i ext4 | tail -3'
+$M remove -f two -q; home b 0.9.0-rc.2; use b; $M pull $IMAGE2 -q; t "in 0.9.0-rc.2" fresh two d2 $IMAGE2; x two 'git -C ~/work/loft log -1 --format=%H'; $M copy $T/look.py two:/tmp/look.py; x two "$LOOK"
+t "0.9.0-rc.2 to sleep" asleep two two.msb required; disks two.msb; t "0.9.0-rc.2 awake" awake two two.msb -v /data; x two 'ls ~/work'; $M remove -f two -q; rm -rf two.msb $W/b; use a
+
+echo "== 5 awake, and again"
+t "awake without a word of the disk" awake disk disk.msb; $M remove -f disk -q 2>/dev/null
+$M volume rm d1; t "awake" awake disk disk.zst -v /data; x disk "a=\$(cat /tmp/alive); sleep 1; echo \"program goes on: \$a \$(cat /tmp/alive)\"; ls ~/work; $LOOK"; $M volume ls
+for n in 1 2 3; do x disk 'head -c 1000000000 /dev/urandom > ~/work/much; sync; rm ~/work/much; sync'; t "to sleep, $n" asleep disk disk.msb required; size "file, $n" disk.msb; disks disk.msb; t "awake" awake disk disk.msb -v /data || break; done
+x disk 'cd ~/work/loft && rm -rf node_modules packages/*/node_modules plugins/*/node_modules && pnpm install --frozen-lockfile --offline | tail -1; sync'; root disk 'fstrim -v /data; lsblk -D | head -5'
+t "to sleep, after much was made and removed" asleep disk disk.msb required; disks disk.msb; cat disk.msb | only 2>/dev/null | zstd -q -T0 -3 > data.much; size "data, zstd -3" data.much
+back data.much much.raw; used much.raw; size "before" much.raw
+
+echo "== 6 trimmed"
+echo '{"runtime":{"block_writeback":{"mode":"off"}}}' > $MSB_HOME/config.json
+$M volume create d3 --kind disk --size 32G; cp --sparse=always much.raw $MSB_HOME/volumes/d3/disk.raw; t "one without a limit" made trim "--mount-named d3:/data"; bound trim; t "fstrim" root trim 'fstrim -v /data'; cat out.txt; size "disk" $MSB_HOME/volumes/d3/disk.raw
+t "to sleep" asleep trim trim.msb required; disks trim.msb; only < trim.msb 2>/dev/null | zstd -q -T0 -3 > data.trim; size "data, zstd -3" data.trim
+t "awake" awake trim trim.msb -v /data; x trim 'head -c 1000000000 /dev/urandom > ~/work/much; sync; rm ~/work/much; sync'; root trim 'fstrim -v /data'; $M remove -f trim -q
+echo "-- larger"; truncate -s 48G much.raw; e2fsck -fp much.raw; resize2fs much.raw 2>&1 | tail -1; $M volume create d4 --kind disk --size 48G; cp --sparse=always much.raw $MSB_HOME/volumes/d4/disk.raw; t "a larger one" made large "--mount-named d4:/data"; root large 'df -h /data | tail -1'; $M remove -f large -q
+rm -f *.raw *.msb data.*; $M volume rm d3 d4 d2
+
+echo "== 7 small"
+t "make" made small "--mount-named s1:/data:kind=disk,size=32G"; bound small; x small 'cd ~/work && git clone -q --depth 1 https://github.com/sindresorhus/p-limit'
+t "to sleep" asleep small small.msb required; t "packed" bash -o pipefail -c "python3 $T/pass.py 'layers/.*\.raw$' < small.msb | zstd -q -T0 -3 > data.3"; size "small data" data.3; t "a new one until a command ran" fresh two d2 $IMAGE2; $M remove -f two -q
+
+echo "== 8 an owned one"
+t "make" made owned "--mount-owned /data:kind=disk,size=32G"; bound owned; x owned 'head -c 1500000000 /dev/urandom > ~/work/a; sync'
+for n in 1 2 3; do t "to sleep, $n" asleep owned owned.msb required; size "file, $n" owned.msb; disks owned.msb; t "awake" awake owned owned.msb || break; x owned "head -c 300000000 /dev/urandom > ~/work/b$n; sync; ls ~/work | paste -sd' '"; done
+df -h / | tail -1
