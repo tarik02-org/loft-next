@@ -21,10 +21,8 @@ function Go($name, $exe, $arguments, $runs) {
 }
 "PSModulePath of pwsh: $env:PSModulePath"
 Go "first install" "77ce6f0" "/S" $false
-Go "old to old, as from PowerShell 7" "b705b3d" "--updated","/S" $false
 $env:PSModulePath = [Environment]::GetEnvironmentVariable("PSModulePath","Machine")
 "PSModulePath of everybody: $env:PSModulePath"
-Go "old to old, as from the Explorer" "77ce6f0" "--updated","/S" $false
 Go "old to old, as from the Explorer, app runs" "b705b3d" "--updated","/S" $true
 Go "old to new" "new" "--updated","/S","--force-run" $false
 Go "new to new" "new" "--updated","/S" $false

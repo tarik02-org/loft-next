@@ -4,38 +4,28 @@ on:
     branches: ["try-desktop-updates-*"]
 permissions:
   contents: read
-  actions: read
 jobs:
-  certificate:
-    runs-on: ubuntu-26.04-arm
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: ./.github/actions/setup
-        with:
-          tools: node npm:pnpm github:indygreg/apple-platform-rs
-          packages: --prod --ignore-scripts --filter @loft/ci...
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: files-desktop-mac
-          path: release
-          run-id: 53346224680
-          github-token: ${{ github.token }}
-      - run: bash probe/certificate.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: certified
-          path: certified
-          compression-level: 0
-          retention-days: 1
-  mac:
-    needs: certificate
-    runs-on: macos-26
+  server:
+    uses: ./.github/workflows/server.yml
+    with:
+      preview: "9001"
+    permissions:
+      contents: read
+      packages: read
+  files:
+    needs: server
+    uses: ./.github/workflows/files.yml
+    with:
+      version: 0.0.0-pr.9001.one
+  win:
+    needs: files
+    runs-on: windows-2025
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: certified
-          path: certified
-      - run: bash probe/mac.sh 2>&1
+          name: files-desktop-win
+          path: release
+      - run: pwsh -File probe/win.ps1
+        shell: pwsh
