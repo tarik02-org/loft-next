@@ -9,9 +9,13 @@ it("says when something was, by the day that it is where the person is", () => {
   // It is Sunday there already.
   expect(timeNow(now)).toBe("Sunday 2027-01-03 00:10, Europe/Kyiv");
   expect(
-    ["2027-01-02T22:09:50Z", "2027-01-02T22:05:00Z", "2027-01-02T21:55:00Z", "2027-01-01T20:00:00Z", "2026-12-19T10:00:00Z"].map(
-      (time) => whenOf(at(time), now),
-    ),
+    [
+      "2027-01-02T22:09:50Z",
+      "2027-01-02T22:05:00Z",
+      "2027-01-02T21:55:00Z",
+      "2027-01-01T20:00:00Z",
+      "2026-12-19T10:00:00Z",
+    ].map((time) => whenOf(at(time), now)),
   ).toEqual([
     "today, Sunday 2027-01-03 00:09, just now",
     "today, Sunday 2027-01-03 00:05, 5 minutes ago",

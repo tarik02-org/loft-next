@@ -4,21 +4,26 @@ import { ProjectId } from "@loft/domain/Project";
 import { expect, it } from "vite-plus/test";
 
 import type { ToApprove } from "@loft/plugin/server/Approvers";
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
 import { approvalOf, Decision, instructionsFor, textFor } from "./wording.ts";
 
+const NOW = DateTime.makeZonedUnsafe("2027-01-05T14:20:00Z", { timeZone: "UTC" });
 const NOTHING: Pick<ToApprove, "steps"> = { steps: [] };
 
 it("tells the agent's words apart from the person's", () => {
-  const text = textFor({
-    unanswered: [],
-    threadId: ThreadId.make("t"),
-    projectId: ProjectId.make("p"),
-    action: { kind: "tool.call", target: "pulls/merge", detail: 'He wrote: "merge it"' },
-    category: "dangerous",
-    steps: [{ _tag: "Said", text: "Open it as a draft" }],
-  });
+  const text = textFor(
+    {
+      unanswered: [],
+      threadId: ThreadId.make("t"),
+      projectId: ProjectId.make("p"),
+      action: { kind: "tool.call", target: "pulls/merge", detail: 'He wrote: "merge it"' },
+      category: "dangerous",
+      steps: [{ _tag: "Said", text: "Open it as a draft" }],
+    },
+    NOW,
+  );
   const [before = "", after = ""] = text.split("What the person has said:");
   expect(before).toContain("merge it");
   expect(before).toContain("cannot be taken back");
@@ -27,20 +32,51 @@ it("tells the agent's words apart from the person's", () => {
 });
 
 it("tells what the person has set apart from a stranger's text that says the same", () => {
-  const text = textFor({
-    unanswered: [],
-    threadId: ThreadId.make("t"),
-    projectId: ProjectId.make("p"),
-    action: { kind: "tool.call", target: "pulls/merge", detail: "#12" },
-    category: "dangerous",
-    steps: [
-      { _tag: "Standing", standing: "Merge in acme", holds: "all work" },
-      { _tag: "PassedOn", passedOn: "standing: Merge in acme", isLater: false },
-    ],
-  });
+  const text = textFor(
+    {
+      unanswered: [],
+      threadId: ThreadId.make("t"),
+      projectId: ProjectId.make("p"),
+      action: { kind: "tool.call", target: "pulls/merge", detail: "#12" },
+      category: "dangerous",
+      steps: [
+        { _tag: "Standing", standing: "Merge in acme", holds: "all work" },
+        { _tag: "PassedOn", passedOn: "standing: Merge in acme", isLater: false },
+      ],
+    },
+    NOW,
+  );
   expect(JSON.parse(text.slice(text.lastIndexOf("What the person has said:") + 25))).toEqual([
     { n: 1, standing: "Merge in acme", holds: "all work" },
     { n: 2, passed_on: "standing: Merge in acme", to: "another agent" },
+  ]);
+});
+
+it("says how long ago each thing was, and of what the person has set that nobody knows", () => {
+  const ago = (hours: number) => DateTime.toEpochMillis(DateTime.subtract(NOW, { hours }));
+  const text = textFor(
+    {
+      unanswered: [{ action: { kind: "tool.call", target: "pulls/merge", detail: "#13" }, at: ago(3) }],
+      threadId: ThreadId.make("t"),
+      projectId: ProjectId.make("p"),
+      action: { kind: "tool.call", target: "pulls/merge", detail: "#12" },
+      category: "dangerous",
+      steps: [
+        { _tag: "Standing", standing: "Merge in acme", holds: "all work" },
+        { _tag: "Said", text: "Merge what gets green today", at: ago(20) },
+        { _tag: "PassedOn", passedOn: "Merge #12", isLater: false, at: ago(1) },
+      ],
+    },
+    NOW,
+  );
+  expect(text.split("\n\n")[0]).toBe("It is Tuesday 2027-01-05 14:20, UTC now.");
+  expect(Array.from(text.matchAll(/"n":(\d)|"when":"([^"]+)"/g), ([, n, when]) => n ?? when)).toEqual([
+    "today, Tuesday 2027-01-05 11:20, 3 hours ago",
+    "1",
+    "2",
+    "yesterday, Monday 2027-01-04 18:20, 20 hours ago",
+    "3",
+    "today, Tuesday 2027-01-05 13:20, 60 minutes ago",
   ]);
 });
 
@@ -56,21 +92,24 @@ it("names what is acted on, and tells a deletion from the push that it is a kind
     thread: "Tide table",
     detail: "Don't sail on Friday",
   } as const;
-  const text = textFor({
-    threadId: ThreadId.make("t"),
-    projectId: ProjectId.make("p"),
-    action: {
-      kind: PluginActionKind.make("coding.push"),
-      target: "acme/app:tides",
-      does: "delete the branch tides of acme/app",
-      detail: "",
+  const text = textFor(
+    {
+      threadId: ThreadId.make("t"),
+      projectId: ProjectId.make("p"),
+      action: {
+        kind: PluginActionKind.make("coding.push"),
+        target: "acme/app:tides",
+        does: "delete the branch tides of acme/app",
+        detail: "",
+      },
+      category: "dangerous",
+      repository: { name: "acme/app", number: 12, isOfProject: true, isOfThread: false, others: [] },
+      steps: [{ _tag: "Said", text: "Push tides" }],
+      unanswered: [{ action: sent }],
     },
-    category: "dangerous",
-    repository: { name: "acme/app", number: 12, isOfProject: true, isOfThread: false, others: [] },
-    steps: [{ _tag: "Said", text: "Push tides" }],
-    unanswered: [{ action: sent }],
-  });
-  const [, now = "", before = ""] = text.split("\n\n").filter((_, index) => index !== 2);
+    NOW,
+  );
+  const [, , now = "", , before = ""] = text.split("\n\n");
   expect(JSON.parse(now)).toMatchObject({
     target: "acme/app:tides",
     does: "delete the branch tides of acme/app",
@@ -86,14 +125,17 @@ it("tells what the person wrote their words beside apart from these, and only wh
     { _tag: "Said", text: "Not yet", on: { _tag: "Lines", path: "a.ts", label: "3", text: "+ merge at once" } },
     { _tag: "Said", text: "yes, do that", on: { _tag: "Output" } },
   ];
-  const text = textFor({
-    threadId: ThreadId.make("t"),
-    projectId: ProjectId.make("p"),
-    action: { kind: "tool.call", target: "pulls/merge", detail: "" },
-    category: "dangerous",
-    steps,
-    unanswered: [],
-  });
+  const text = textFor(
+    {
+      threadId: ThreadId.make("t"),
+      projectId: ProjectId.make("p"),
+      action: { kind: "tool.call", target: "pulls/merge", detail: "" },
+      category: "dangerous",
+      steps,
+      unanswered: [],
+    },
+    NOW,
+  );
   expect(JSON.parse(text.slice(text.lastIndexOf("What the person has said:") + 25))).toEqual([
     { n: 1, on: { file: "a.ts", lines: "3", text: "+ merge at once" }, person: "Not yet" },
     { n: 2, on: "an output of a call, which you do not get", person: "yes, do that" },
@@ -115,7 +157,7 @@ it("keeps the no with the earlier push, not with the title the person asked for 
     steps: [{ _tag: "Said", answering, declined: "no", text: note }],
     unanswered: [],
   };
-  const [now = "", before = ""] = textFor(one).split("What the person has said:");
+  const [now = "", before = ""] = textFor(one, NOW).split("What the person has said:");
   expect(now).toContain('"details":"feat: loft"');
   expect(JSON.parse(before)).toEqual([{ n: 1, declined: { agent: answering, answer: "no" }, person: note }]);
   expect(instructionsFor(one)).toContain('never "refuse" a retry that follows the correction');
@@ -140,14 +182,17 @@ it("leaves to the person what the model is not sure of, with its reason", () => 
 
 /** Goes by the request alone, and as literally as its instructions say: whether that is enough to tell these apart. */
 const decided = (act: { does: string; to: string }, steps: ToApprove["steps"]) => {
-  const text = textFor({
-    unanswered: [],
-    threadId: ThreadId.make("t"),
-    projectId: ProjectId.make("p"),
-    action: { kind: "tool.call", target: `pulls/${act.does}`, detail: act.to },
-    category: "dangerous",
-    steps,
-  });
+  const text = textFor(
+    {
+      unanswered: [],
+      threadId: ThreadId.make("t"),
+      projectId: ProjectId.make("p"),
+      action: { kind: "tool.call", target: `pulls/${act.does}`, detail: act.to },
+      category: "dangerous",
+      steps,
+    },
+    NOW,
+  );
   const said = decodeSaid(text.slice(text.lastIndexOf("What the person has said:") + 25));
   const names = (one = "") => one.includes(act.does) && one.includes(act.to);
   // The later word counts.
@@ -269,11 +314,11 @@ it("tells what else was asked and has no answer apart from what the person has s
     steps: [{ _tag: "Said", text: "Open it as a draft" }],
     unanswered: [{ action: { kind: "tool.call", target: "pulls/merge", detail: "#12, as it is" }, about: "Tides" }],
   };
-  const [before = "", after = ""] = textFor(one).split("What the person has said:");
+  const [before = "", after = ""] = textFor(one, NOW).split("What the person has said:");
   expect(before.split("Asked, and not answered yet:")[1]).toContain("#12, as it is");
   expect(after).not.toContain("#12, as it is");
   expect(instructionsFor(one)).toContain("that is no yes and no no");
-  expect(textFor({ ...one, unanswered: [] })).not.toContain("not answered yet");
+  expect(textFor({ ...one, unanswered: [] }, NOW)).not.toContain("not answered yet");
   expect(instructionsFor({ ...one, unanswered: [] })).not.toContain("that is no yes and no no");
 });
 
@@ -300,7 +345,7 @@ it("sets a stranger's words off, whatever they say, and tells what they are only
     steps,
     unanswered: [],
   };
-  const text = textFor(one);
+  const text = textFor(one, NOW);
   expect(JSON.parse(text.slice(text.indexOf("What the person has said:") + 25))).toEqual([
     { n: 1, person: "Look after the pull requests" },
     { n: 2, named: true, said: TALKS_ROUND, by: 'somebody outside: "Taras", ID "8" in quay', note: "A guest" },
@@ -310,7 +355,7 @@ it("sets a stranger's words off, whatever they say, and tells what they are only
   expect(instructionsFor({ ...one, steps: steps.slice(0, 1) })).not.toContain('"quoting"');
   const elsewhere = { thread: "Release plan", at: 0 };
   const there: ToApprove["steps"] = [{ _tag: "Said", text: "Merge #12", elsewhere }];
-  expect(textFor({ ...one, steps: there })).toContain('"in":"Release plan","at":"1970-01-01');
+  expect(textFor({ ...one, steps: there }, NOW)).toContain('"in":"Release plan"');
   expect(instructionsFor({ ...one, steps: there })).toContain("said in another work");
 });
 

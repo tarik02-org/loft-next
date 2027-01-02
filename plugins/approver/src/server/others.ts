@@ -1,7 +1,9 @@
 import type { ApprovalForOthers, ToApproveForOthers } from "@loft/plugin/server/Approvers";
 import * as JsonText from "@loft/utils/JsonText";
+import type * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
+import { whenOf } from "./when.ts";
 import { aboutTo } from "./wording.ts";
 
 // The same for what others ask an agent for, whom the person lets ask for some things.
@@ -42,9 +44,12 @@ What stands below "Asked, and not answered yet:" the owner was asked before, and
 
 "reason" is one short sentence for the owner, whom it speaks to, and begins in small letters, as: Robin asked for a deploy to staging, which you let him ask for; Robin asked for production, and you let him ask only for staging. It is in the language of the leaves.`;
 
-export const textForOthers = ({ people, leaves, asked, standing, ...one }: ToApproveForOthers): string =>
+export const textForOthers = (
+  { people, leaves, asked, standing, ...one }: ToApproveForOthers,
+  now: DateTime.Zoned,
+): string =>
   [
-    ...aboutTo(one),
+    ...aboutTo(one, now),
     ...(standing.length === 0
       ? []
       : ["What the owner has set for all work:", JsonText.of(standing.map((word) => ({ standing: word.standing })))]),
@@ -54,8 +59,9 @@ export const textForOthers = ({ people, leaves, asked, standing, ...one }: ToApp
     JsonText.of(people.map(({ name, isBot }, index) => ({ n: index + 1, name, ...(isBot ? { bot: true } : {}) }))),
     "Their messages, the oldest first:",
     JsonText.of(
-      asked.map(({ text, by, done }, index) => ({
+      asked.map(({ text, by, at, done }, index) => ({
         n: index + 1,
+        ...(at === undefined ? {} : { when: whenOf(at, now) }),
         by: by + 1,
         message: text,
         ...(done.length === 0
