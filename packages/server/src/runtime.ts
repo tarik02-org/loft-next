@@ -118,6 +118,7 @@ import { UsagesLive } from "./usage/UsagesLive.ts";
 import { DraftsLive } from "./drafts/DraftsLive.ts";
 import { ViewsLive } from "./views/ViewsLive.ts";
 import { OwnTlsLive } from "./secrets/OwnTlsLive.ts";
+import { DatabaseReachLive } from "./http/DatabaseReach.ts";
 import { StoppingLive } from "./site/Stopping.ts";
 import { DeveloperModeLive } from "./updates/DeveloperModeLive.ts";
 import { OwnAppLive } from "./updates/OwnAppLive.ts";
@@ -275,5 +276,10 @@ export const ServicesLive = (options: ServicesOptions = {}) =>
       ),
     ),
     Layer.provideMerge(Layer.provideMerge(EquipmentLive, RoomsLive)),
-    Layer.provideMerge(Layer.provideMerge(LeavingLive, Layer.mergeAll(ChangesLive, StoppingLive, PluginRegistryLive))),
+    Layer.provideMerge(
+      Layer.provideMerge(
+        LeavingLive,
+        Layer.mergeAll(ChangesLive, Layer.provideMerge(DatabaseReachLive, StoppingLive), PluginRegistryLive),
+      ),
+    ),
   );

@@ -137,7 +137,7 @@ For an external action, use a stable operation ID and the recipient's idempotenc
 
 ### When a runner goes away
 
-Only the inbox and other Loft records are durable. Effect Cluster stores shard ownership in PostgreSQL, but not a second copy of the requests. Its socket reconnects independently of calls. `cluster/transport.ts` lets Sharding try up to three remote sends, 750 ms apart, if the destination rejected the request before dispatch. After a lost reply only listed reads, a thread wake and the session operations below can be sent again. Never repeat a launch or restart a partially delivered RPC stream. Watches start fresh subscriptions from a snapshot.
+Only the inbox and other Loft records are durable. Effect Cluster stores shard ownership in PostgreSQL, but not a second copy of the requests. Its socket reconnects independently of calls. `cluster/transport.ts` lets Sharding try up to three remote sends, 750 ms apart, if the destination rejected the request before dispatch. The log says once that a neighbor can't be reached, and once that it is back. After a lost reply only listed reads, a thread wake and the session operations below can be sent again. Never repeat a launch or restart a partially delivered RPC stream. Watches start fresh subscriptions from a snapshot.
 
 For Loft Link and Microsandbox, losing a runner connection need not break a live session. Each direction has its own sequence of batches, with one request outstanding. The owner keeps the last result, including a failure. If a reply is lost, the same request joins the work in progress or gets that result again. Asking for the next batch acknowledges the last one. A gap, a stale sequence or a missing session fails the request.
 

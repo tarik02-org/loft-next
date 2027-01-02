@@ -4,15 +4,19 @@ import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { expect, layer } from "@effect/vitest";
 import { DatabaseTest } from "@loft/database/testing/DatabaseTest";
 import { makeSequence } from "@loft/plugin/server/Programs";
+import { RunnerUnavailable } from "effect/cluster/ClusterError";
 import * as Entity from "effect/cluster/Entity";
+import * as MessageStorage from "effect/cluster/MessageStorage";
 import * as RunnerAddress from "effect/cluster/RunnerAddress";
 import * as Runners from "effect/cluster/Runners";
 import * as Sharding from "effect/cluster/Sharding";
+import * as ShardingConfig from "effect/cluster/ShardingConfig";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -22,7 +26,7 @@ import { tlsFiles } from "../../test/support/clusterTls.ts";
 import { makeDropConnection } from "../../test/support/dropConnection.ts";
 import { joiningRunner } from "../../test/support/joiningRunner.ts";
 import { freePort } from "../../test/support/localServer.ts";
-import { makeServer, transport } from "./transport.ts";
+import { makeNoting, makeServer, transport } from "./transport.ts";
 
 layer(NodeServices.layer, { excludeTestServices: true })((it) => {
   it.effect("only accepts runners with a trusted client certificate", () =>
@@ -141,6 +145,8 @@ const dropReply = (method: "run" | "servers" | "connect" | "streamWrite", losses
     return { result, calls, frames, writes };
   });
 
+const nobody = Runners.layerNoop.pipe(Layer.provide([MessageStorage.layerNoop, ShardingConfig.layer()]));
+
 layer(Layer.merge(DatabaseTest, NodeServices.layer), { excludeTestServices: true })((it) => {
   it.effect("does not repeat a program request after losing the runner connection before the reply", () =>
     Effect.gen(function* () {
@@ -218,4 +224,25 @@ layer(Layer.merge(DatabaseTest, NodeServices.layer), { excludeTestServices: true
       yield* second.runners.ping(first.address);
     }),
   );
+
+  it.effect("says once that a neighbor is gone, and once that it is back", () => {
+    const said: Array<unknown> = [];
+    const logger = Logger.make(({ message }) => {
+      said.push(...[message].flat().filter((part) => typeof part === "string"));
+    });
+    return Effect.gen(function* () {
+      const address = new RunnerAddress.RunnerAddress({ host: "loft-b", port: 5400 });
+      const lost = Effect.fail(new RunnerUnavailable({ address }));
+      let answer: Effect.Effect<void, RunnerUnavailable> = Effect.void;
+      const { ping } = makeNoting()({
+        ...Context.get(yield* Layer.build(nobody), Runners.Runners),
+        ping: () => answer,
+      });
+      for (const next of [Effect.void, lost, lost, lost, Effect.void, Effect.void, lost]) {
+        answer = next;
+        yield* Effect.exit(ping(address));
+      }
+      expect(said).toEqual(["A neighbor cannot be reached", "A neighbor is back", "A neighbor cannot be reached"]);
+    }).pipe(Effect.provideService(Logger.CurrentLoggers, new Set([logger])));
+  });
 });

@@ -1364,6 +1364,9 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.3(effect@4.2.3)(vitest@5.1.2)
+      '@loft/client':
+        specifier: workspace:^
+        version: link:../client
       '@loft/plugin-build':
         specifier: workspace:^
         version: link:../plugin-build
