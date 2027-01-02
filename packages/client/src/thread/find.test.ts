@@ -60,7 +60,7 @@ it("leads to the questions that are there in the place of their call", () => {
 });
 
 it("leads to the files that an agent ended with, as its call has no row", () => {
-  const end = { _tag: "ToolResult" as const, callId: CallId.make("end"), name: "finish", text: "", isError: false };
+  const end = { _tag: "ToolResult" as const, callId: CallId.make("end"), name: "status", text: "", isError: false };
   const all = [userAt(1, "go"), itemAt(2, says("", [])), itemAt(3, { ...end, along: { attachments: [] } })];
   expect(anchorOf({ ...inputOf(), turns: [turnOf(all)] }, call(3, "end"))).toBe("3:files");
 });

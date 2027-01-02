@@ -1,6 +1,6 @@
 import type { CallId } from "@loft/domain/CallId";
 import type { ModelId } from "@loft/domain/Model";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { endsQuietly, isNothingToTell } from "@loft/domain/quietEnd";
 import { repliesIn, toAgentsOf } from "@loft/domain/replies";
 import type * as Thread from "@loft/domain/Thread";
@@ -131,7 +131,7 @@ export function shownTurn(
   for (const [offset, item] of items.entries()) {
     const { position, createdAt: at, content } = item;
     const goesOn = isSaying;
-    isSaying = content._tag === "Assistant" && content.toolCalls.every(({ name }) => name === FINISH_TOOL);
+    isSaying = content._tag === "Assistant" && content.toolCalls.every(({ name }) => name === STATUS_TOOL);
     const id = RowId.item(position);
     const isFirst = position === first;
     const note = (label: string, text?: string, folds = false) => {
@@ -207,7 +207,7 @@ export function shownTurn(
       case "ToolResult":
         if (content.attachments !== undefined) {
           entries.push({ _tag: "Files", id: RowId.part(id, "files"), along: { attachments: content.attachments } });
-        } else if (content.name === FINISH_TOOL && content.along !== undefined) {
+        } else if (content.name === STATUS_TOOL && content.along !== undefined) {
           entries.push({ _tag: "Files", id: RowId.part(id, "files"), along: content.along });
         }
         if (content.cards !== undefined) {

@@ -139,7 +139,7 @@ layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, fakeTrackerPlugin, cod
       yield* say(id, call("tell_thread", { thread: linkTo(other.id), message: watch }));
       const next = yield* settled(other.id, first.at(-1)?.position ?? 0);
       expect(next.findLast(({ content }) => content._tag === "ToolResult")?.content).toMatchObject({
-        name: "finish",
+        name: "status",
         isError: true,
         text: expect.stringContaining("acme/app#12"),
       });

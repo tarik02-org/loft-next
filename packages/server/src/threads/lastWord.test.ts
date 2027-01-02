@@ -39,7 +39,7 @@ it("gives what an answer both quotes and hands on once, with the files that were
         _tag: "Assistant",
         text: "So it is",
         thinking: "",
-        toolCalls: [{ callId, name: "finish", arguments: { status: "completed" } }],
+        toolCalls: [{ callId, name: "status", arguments: { state: "done" } }],
         error: null,
         citations: [quoted("a", "there"), quoted("b", "only there")],
       },
@@ -50,7 +50,7 @@ it("gives what an answer both quotes and hands on once, with the files that were
       content: {
         _tag: "ToolResult",
         callId,
-        name: "finish",
+        name: "status",
         text: "",
         isError: false,
         along: { citations: [quoted("a", "copy"), quoted("c", "other")], attachments: [file("copy"), file("other")] },

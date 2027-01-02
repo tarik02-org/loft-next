@@ -5,7 +5,7 @@ import * as Layer from "effect/Layer";
 import { call, until } from "@loft/engine/testing/kit";
 import { PIXEL } from "@loft/domain/testing/pixel";
 import { ModelId } from "@loft/domain/Model";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { stays, waitFor, waitUntil } from "@loft/domain/testing/waiting";
 import { EngineFailed } from "@loft/engine/Engine";
 import type { EngineEvent } from "@loft/engine/Engine";
@@ -323,7 +323,7 @@ describe.skipIf(!hasProgram)("a stop", () => {
         Effect.gen(function* () {
           const kept = makeKept();
           const finish = Tool.make({
-            name: FINISH_TOOL,
+            name: STATUS_TOOL,
             description: "Ends",
             input: Schema.Struct({ answer: Schema.String }),
             run: () => Effect.succeed("The answer is given."),
@@ -334,7 +334,7 @@ describe.skipIf(!hasProgram)("a stop", () => {
             kept.lives.flatMap(({ partial }) =>
               (partial?.toolCalls ?? []).map(({ arguments: given }) => given["answer"]),
             );
-          yield* submit(call(FINISH_TOOL, { answer }));
+          yield* submit(call(STATUS_TOOL, { answer }));
           yield* until("the beginning of the answer", () => answers().some((one) => typeof one === "string"));
           const seen = answers();
           yield* goesOn;
@@ -342,7 +342,7 @@ describe.skipIf(!hasProgram)("a stop", () => {
           return seen;
         }),
       );
-      expect(answer.startsWith(String(partials.at(-1)))).toBe(true);
+      expect(partials.at(-1)).toMatch(/^The tide is high\. /);
       expect(partials.at(-1)).not.toBe(answer);
     }),
   );

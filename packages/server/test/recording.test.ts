@@ -76,7 +76,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
     Effect.gen(function* () {
       const { sink, heard, told } = yield* followed;
       yield* sink.live(calling("say", { text: "It is at postgres://tide:half-of-a-pass" }));
-      yield* sink.live(calling("finish", { answer: "It is done" }));
+      yield* sink.live(calling("status", { answer: "It is done" }));
       yield* told("live I look\n\nIt is done");
       expect(heard).toContain("live I look");
       expect(heard.join()).not.toContain("half-of-a-pass");

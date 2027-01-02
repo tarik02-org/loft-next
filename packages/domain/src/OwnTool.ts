@@ -23,7 +23,6 @@ export const OwnTool = Schema.Literals([
   "equip",
   "find_login",
   "find_settings",
-  "finish",
   "folder",
   "generate_image",
   "goes_by",
@@ -51,6 +50,7 @@ export const OwnTool = Schema.Literals([
   "start_options",
   "start_project",
   "start_thread",
+  "status",
   "stop_thread",
   "subscribe_to_event",
   "tell_thread",
@@ -70,8 +70,8 @@ export const SHOW_TOOL = "show_credentials" satisfies OwnTool;
 /** With which an agent looks at a call that it went on without, or stops it. */
 export const LEFT_TOOL = "left_call" satisfies OwnTool;
 
-/** With which an agent that another one gave work says that it is over. */
-export const FINISH_TOOL = "finish" satisfies OwnTool;
+/** With which an agent ends its turn, and says how things stand. */
+export const STATUS_TOOL = "status" satisfies OwnTool;
 /** With which an agent says something to the person in the middle of its work. */
 export const SAY_TOOL = "say" satisfies OwnTool;
 /**
@@ -79,7 +79,7 @@ export const SAY_TOOL = "say" satisfies OwnTool;
  * the arguments any more: it is read, found and quoted as anything else that the agent says.
  */
 export const SPOKEN_ARGUMENTS: ReadonlyMap<string, string> = new Map([
-  [FINISH_TOOL, "answer"],
+  [STATUS_TOOL, "answer"],
   [SAY_TOOL, "text"],
 ]);
 
@@ -119,7 +119,6 @@ const READ_ARGUMENTS = {
   equip: Schema.Struct({ what: Text }),
   find_login: Schema.Struct({ site: optional }),
   find_settings: Schema.Struct({ words: optional }),
-  finish: Schema.Struct({ status: Schema.Literals(["completed", "blocked"]), answer: optional, files }),
   folder: Schema.Struct({ at: optional, do: Schema.Literals(["add", "main", "remove"]), path: Text }),
   generate_image: Schema.Struct({
     title: Text,
@@ -151,6 +150,7 @@ const READ_ARGUMENTS = {
   start_options: Schema.Struct({ project: optional, model: optional }),
   start_project: Schema.Struct({ name: Text, task: Text, ...work }),
   start_thread: Schema.Struct({ title: Text, task: Text, files, ...work }),
+  status: Schema.Struct({ state: Schema.Literals(["done", "waiting", "blocked"]), answer: optional, files }),
   stop_thread: Schema.Struct({ thread: Text }),
   subscribe_to_event: Schema.Struct({ server: Text, event: Text }),
   tell_thread: Schema.Struct({ thread: Text, message: optional, files }),

@@ -62,21 +62,22 @@ it("shows what comes in beside what was said, and nothing twice", () => {
   expect(buffer.partial()).toEqual(said("", { thinking: "Hm." }));
 });
 
+const ending = (given: object) => said("", { toolCalls: [{ callId: "c1", name: "status", arguments: given }] });
+
 it("shows what the agent says with a call while it is written, and of other calls nothing until they are whole", () => {
   const buffer = makeAnswerBuffer();
   const begins = (name: string) => buffer.blockBegins({ type: "tool_use", id: "c1", name: `mcp__loft__${name}` });
-  const shown = (given: object) => said("", { toolCalls: [{ callId: "c1", name: "finish", arguments: given }] });
-  begins("finish");
+  begins("status");
   expect(buffer.partial()).toBeNull();
   buffer.grows({ input: '{"status":"completed","answer":"The ti' });
-  expect(buffer.partial()).toEqual(shown({ status: "completed", answer: "The ti" }));
+  expect(buffer.partial()).toEqual(ending({ state: "done", answer: "The ti" }));
   buffer.grows({ input: "de\\" });
-  expect(buffer.partial()).toEqual(shown({ status: "completed", answer: "The tide" }));
+  expect(buffer.partial()).toEqual(ending({ state: "done", answer: "The tide" }));
   buffer.grows({ input: 'n is high"}' });
-  expect(buffer.partial()).toEqual(shown({ status: "completed", answer: "The tide\n is high" }));
+  expect(buffer.partial()).toEqual(ending({ state: "done", answer: "The tide\n is high" }));
   buffer.line(line("1", "a", [call("c1")]));
   expect(buffer.partial()).toBeNull();
-  begins("finish");
+  begins("status");
   buffer.grows({ input: "no JSON" });
   expect(buffer.partial()).toBeNull();
   begins("echo");

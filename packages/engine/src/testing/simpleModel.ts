@@ -1,5 +1,5 @@
 import { takeApart } from "@loft/domain/messageTags";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import type * as Thread from "@loft/domain/Thread";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -31,11 +31,11 @@ export const roundsOf = (entries: ReadonlyArray<Entry>): number =>
 export const nextStep = (
   entries: ReadonlyArray<Entry>,
   effort: SessionSettings["effort"] | undefined,
-  /** Whether it has `finish`: then its answers are given with that. */
+  /** Whether it has `status`: then its answers are given with that. */
   finishes: boolean,
 ): Step => {
   const answer = (text: string): Step =>
-    finishes ? { _tag: "Call", name: FINISH_TOOL, arguments: { status: "completed", answer: text } } : said(text);
+    finishes ? { _tag: "Call", name: STATUS_TOOL, arguments: { state: "done", answer: text } } : said(text);
   const last = entries.at(-1);
   // The next step comes after the results of those before.
   const next = (entries.findLast(isAsked)?.text ?? "").split(THEN)[roundsOf(entries)];

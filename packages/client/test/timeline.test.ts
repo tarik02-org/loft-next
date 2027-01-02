@@ -600,13 +600,13 @@ it("shows of a subagent that it only waits, also once it was told that it does s
 });
 
 it("shows what an agent finished with as its answer, and the call only if it was not taken", () => {
-  const finish = { callId: CallId.make("f"), name: "finish", arguments: { status: "completed" } };
+  const finish = { callId: CallId.make("f"), name: "status", arguments: { state: "done" } };
   const items = [userAt(1, "go"), itemAt(2, says("It is lit.", [finish]))];
   expect(rowsFor([...items, resultAt(3, "f")]).map(brief)).toEqual(["user: go", "answer: It is lit."]);
   const refused = itemAt(3, {
     _tag: "ToolResult",
     callId: finish.callId,
-    name: "finish",
+    name: "status",
     text: "Not yet",
     isError: true,
   });

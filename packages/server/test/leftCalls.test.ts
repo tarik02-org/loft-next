@@ -398,7 +398,7 @@ layer(
         yield* Effect.addFinalizer(() => Effect.orDie(make(made.go)));
         const command = { at: made.env.name, command: untilMade(made.go) };
         const background = { ...command, background: true, silent: true };
-        const answer = { status: "completed", answer: "Try the preview" };
+        const answer = { state: "done", answer: "Try the preview" };
         const task = [
           call("bash", {
             ...background,
@@ -407,13 +407,13 @@ layer(
           }),
           call("bash", { ...background, description: "Build" }),
           call("codemode", { background: true, code: `// Check\nreturn await tools.bash(${JSON.stringify(command)})` }),
-          call("finish", { ...answer, keep_running: ["call-1", "call-3"] }),
+          call("status", { ...answer, keep_running: ["call-1", "call-3"] }),
         ].join("\nthen ");
         yield* say(made.id, call("delegate", { title: "Preview", task }));
         const [child] = yield* childrenOf(made.id);
         const { id } = yield* Effect.fromNullishOr(child);
         const refused = (yield* rested(id)).findLast(({ content }) => content._tag === "ToolResult")?.content;
-        expect(refused).toMatchObject({ name: "finish", isError: true, text: expect.stringContaining("Build") });
+        expect(refused).toMatchObject({ name: "status", isError: true, text: expect.stringContaining("Build") });
         expect(refused).toMatchObject({ text: expect.stringContaining("Check") });
         expect(refused).toMatchObject({ text: expect.stringContaining("keep_running") });
         expect(refused).toMatchObject({ text: expect.stringContaining("call-2") });
@@ -426,7 +426,7 @@ layer(
           [
             call("left_call", { call: "call-2", do: "stop" }),
             call("left_call", { call: "call-3", do: "stop" }),
-            call("finish", { ...answer, keep_running: ["call-1"] }),
+            call("status", { ...answer, keep_running: ["call-1"] }),
           ].join("\nthen "),
         );
         expect(reportsIn(yield* quiet(made.id, 1))).toMatchObject([{ state: "done", text: answer.answer }]);
@@ -451,7 +451,7 @@ layer(
             background: true,
           }),
           call("tell_thread", { thread: linkTo(made.id), message: "Here is the preview" }),
-          call("finish", { status: "completed", answer: "Preview ready", keep_running: ["call-1"] }),
+          call("status", { state: "done", answer: "Preview ready", keep_running: ["call-1"] }),
         ].join("\nthen ");
         yield* say(made.id, call("delegate", { title: "Preview", task }));
         const threads = yield* Threads;
@@ -460,7 +460,7 @@ layer(
         yield* linesIn(made.began, 1);
         const results = (yield* rested(id)).flatMap(({ content }) => (content._tag === "ToolResult" ? [content] : []));
         expect(results.find(({ name }) => name === "tell_thread")).toMatchObject({ isError: false });
-        expect(results.find(({ name }) => name === "finish")).toMatchObject({ isError: false });
+        expect(results.find(({ name }) => name === "status")).toMatchObject({ isError: false });
         expect(reportsIn(yield* quiet(made.id, 1))).toMatchObject([{ state: "done", text: "Preview ready" }]);
         expect(yield* liveIn(id)).toHaveLength(1);
 
@@ -490,7 +490,7 @@ layer(
           ),
         ).toEqual([
           ["bash", "goesOn"],
-          ["finish", true],
+          ["status", true],
         ]);
         expect(outcomesIn(seen.items)).toMatchObject([{ state: "done", text: "so far\ntested" }]);
       }),

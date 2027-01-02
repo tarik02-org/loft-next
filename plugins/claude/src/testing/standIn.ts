@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import * as JsonText from "@loft/utils/JsonText";
 import { createServer } from "@loft/utils/adapters/NodeHttp";
 import * as Deferred from "effect/Deferred";
@@ -17,7 +17,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 // Speaks as Anthropic's API does, with a stand-in for a model: `! tool {json}` calls a tool, and several such lines
 // call several at once, but one behind `then ` waits for those above it; `$ command` runs it; `?` is answered with all messages that it was given, `end?` with the end of what the last tool answered,
 // `images?` with how many it sees, `effort?` with how hard it is to think, `refuse?` with an error; anything else with
-// itself, word by word. `% words` before calls is a block of thinking. Where it has `finish`, it gives its answers with that, but not `= words`, which are said alone.
+// itself, word by word. `% words` before calls is a block of thinking. Where it has `status`, it gives its answers with that, but not `= words`, which are said alone.
 
 const Block = Schema.Struct({
   type: Schema.String,
@@ -135,7 +135,7 @@ const finished = (answer: Answer | Refusal, { messages, tools = [] }: typeof Ask
     .flatMap(blocksOf)
     .some((block) => block.is_error === true);
   const isAlone = messages.flatMap(saidIn).at(-1)?.startsWith(ALONE) === true;
-  const has = tools.some(({ name }) => name.endsWith(`__loft__${FINISH_TOOL}`));
+  const has = tools.some(({ name }) => name.endsWith(`__loft__${STATUS_TOOL}`));
   return !has ||
     "status" in answer ||
     answer.calls.length > 0 ||
@@ -143,7 +143,7 @@ const finished = (answer: Answer | Refusal, { messages, tools = [] }: typeof Ask
     isAlone ||
     answer.text.includes("<summary>")
     ? answer
-    : { text: "", calls: [{ name: FINISH_TOOL, input: { status: "completed", answer: answer.text } }] };
+    : { text: "", calls: [{ name: STATUS_TOOL, input: { state: "done", answer: answer.text } }] };
 };
 
 export interface Refusal {

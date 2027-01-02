@@ -614,7 +614,7 @@ layer(
         const reports = reportsIn(yield* quiet(parentId, 2));
         const words = (yield* itemsOf(threadId)).map(({ content }) => content);
         const finish = words.findLast((one) => one._tag === "Assistant");
-        expect(finish).toMatchObject({ toolCalls: [{ name: "finish" }] });
+        expect(finish).toMatchObject({ toolCalls: [{ name: "status" }] });
         expect(reports).toMatchObject([failure, { threadId, state: "done", text: finish?.text }]);
         expect(reports[1]).not.toHaveProperty("isThread");
         if (when === "before") {

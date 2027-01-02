@@ -1,5 +1,4 @@
 import { CallId } from "@loft/domain/CallId";
-import { SPOKEN_ARGUMENTS } from "@loft/domain/OwnTool";
 import type * as Thread from "@loft/domain/Thread";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -36,6 +35,9 @@ interface Coming {
 }
 const NOTHING: Coming = { text: "", thinking: "", input: "" };
 
+/** With these calls the agent speaks itself, and a note before one would say the same once more. */
+const SPEAKS: ReadonlySet<string> = new Set(["say", "status"]);
+
 /** What a piece adds to it. */
 interface Growth {
   readonly text?: string | undefined;
@@ -68,7 +70,7 @@ const wordsIn = (blocks: ReadonlyArray<Block>, [next]: ReadonlyArray<Thread.Tool
   const text = blocks.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
   const thoughts = blocks.flatMap((block) => (block.type === "thinking" ? [block.thinking] : []));
   const lastTwo = blocks.slice(-2).filter(({ type }) => type === "thinking");
-  const hasNote = lastTwo.length === 2 && next !== undefined && !SPOKEN_ARGUMENTS.has(next.name);
+  const hasNote = lastTwo.length === 2 && next !== undefined && !SPEAKS.has(next.name);
   const note = hasNote ? (thoughts.pop() ?? "") : "";
   return { text: [text, note].filter((words) => words !== "").join("\n\n"), thinking: thoughts.join("") };
 };
@@ -107,7 +109,7 @@ export const makeAnswerBuffer = () => {
     blockBegins: (block: Begun): void => {
       const name = block.type === "tool_use" ? ownName(block.name) : "";
       coming =
-        block.type === "tool_use" && SPOKEN_ARGUMENTS.has(name)
+        block.type === "tool_use" && SPEAKS.has(name)
           ? { ...NOTHING, call: { callId: CallId.make(block.id), name } }
           : NOTHING;
     },

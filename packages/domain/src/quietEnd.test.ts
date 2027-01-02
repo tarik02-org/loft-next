@@ -48,7 +48,7 @@ const calling = (name: string) => ({
   toolCalls: [{ callId: CallId.make("a"), name, arguments: {} }],
 });
 it("takes it also from an agent that finishes with it, and not beside another call", () => {
-  expect([isNothingToTell(calling("finish")), isNothingToTell(calling("bash"))]).toEqual([true, false]);
+  expect([isNothingToTell(calling("status")), isNothingToTell(calling("bash"))]).toEqual([true, false]);
 });
 
 const outcome = (state: OutcomeItem["state"]): ItemContent => ({

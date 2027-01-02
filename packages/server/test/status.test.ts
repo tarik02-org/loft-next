@@ -75,7 +75,7 @@ layer(
         // It is what the agent says there, and not hidden in a call.
         expect(items[1]?.content).toMatchObject({
           text: expect.stringContaining("The tide"),
-          toolCalls: [{ name: "finish", arguments: { status: "completed" } }],
+          toolCalls: [{ name: "status", arguments: { state: "done" } }],
         });
         expect(reports).toMatchObject([{ state: "done", text: expect.stringContaining("The tide") }]);
       }),
@@ -86,7 +86,7 @@ layer(
     Effect.gen(function* () {
       const { asker, id } = yield* onServer(listening);
       const refused = (yield* onServer(itemsOf(id))).findLast(({ content }) => content._tag === "ToolResult")?.content;
-      expect(refused).toMatchObject({ name: "finish", isError: true, text: expect.stringContaining("test fails") });
+      expect(refused).toMatchObject({ name: "status", isError: true, text: expect.stringContaining("test fails") });
       yield* restart({ plugins: [claudePlugin] });
       yield* onServer(
         Effect.gen(function* () {

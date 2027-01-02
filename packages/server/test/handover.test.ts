@@ -88,7 +88,7 @@ const answerAfter = Effect.fnUntraced(function* (id: ThreadId, position: number)
   const looked = Effect.gen(function* () {
     // A subagent gives its answer with a call, whose result comes behind that.
     const last = (yield* itemsOf(id, position)).findLast(
-      ({ content }) => content._tag !== "ToolResult" || content.name !== "finish",
+      ({ content }) => content._tag !== "ToolResult" || content.name !== "status",
     )?.content;
     const { state } = yield* threads.get(id);
     return state !== "running" && last?._tag === "Assistant" ? last.text : undefined;

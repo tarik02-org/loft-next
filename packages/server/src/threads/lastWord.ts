@@ -1,7 +1,7 @@
 import { labelOf } from "@loft/domain/Citation";
 import type { Along, Citation } from "@loft/domain/Citation";
 import { mentionsIn } from "@loft/domain/Mention";
-import { FINISH_TOOL, ownCall } from "@loft/domain/OwnTool";
+import { STATUS_TOOL, ownCall } from "@loft/domain/OwnTool";
 import { isNothingToTell } from "@loft/domain/quietEnd";
 import { agentName, answerIn, withoutAnswers } from "@loft/domain/replies";
 import * as Thread from "@loft/domain/Thread";
@@ -71,7 +71,7 @@ export function finishedIn(items: ReadonlyArray<Thread.Item>): LastWord | undefi
   const last = items.slice(since).map(({ content }) => content);
   const taken = new Map(
     last.flatMap((content) =>
-      content._tag === "ToolResult" && content.name === FINISH_TOOL && !content.isError
+      content._tag === "ToolResult" && content.name === STATUS_TOOL && !content.isError
         ? [[content.callId, content.along] as const]
         : [],
     ),
@@ -80,9 +80,9 @@ export function finishedIn(items: ReadonlyArray<Thread.Item>): LastWord | undefi
     const calls = content._tag === "Assistant" ? content.toolCalls.filter(({ callId }) => taken.has(callId)) : [];
     const ended = calls.at(-1);
     const call = ended === undefined ? undefined : ownCall(ended.name, ended.arguments);
-    if (content._tag === "Assistant" && ended !== undefined && call?.tool === "finish") {
+    if (content._tag === "Assistant" && ended !== undefined && call?.tool === "status") {
       return {
-        state: call.given.status === "blocked" ? "blocked" : "done",
+        state: call.given.state === "blocked" ? "blocked" : "done",
         text: content.nothing === true ? NOTHING_TOLD : content.text,
         ...handedIn(content.citations, taken.get(ended.callId)),
       };

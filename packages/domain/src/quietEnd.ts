@@ -1,4 +1,4 @@
-import { FINISH_TOOL } from "./OwnTool.ts";
+import { STATUS_TOOL } from "./OwnTool.ts";
 import { toAgentsOf } from "./replies.ts";
 import { writerOf } from "./Speaker.ts";
 import { isSilence } from "./Thread.ts";
@@ -39,13 +39,13 @@ export const isNothingToTell = (answer: ItemContent | undefined): boolean =>
   answer?._tag === "Assistant" &&
   answer.nothing === true &&
   answer.error === null &&
-  answer.toolCalls.every(({ name }) => name === FINISH_TOOL);
+  answer.toolCalls.every(({ name }) => name === STATUS_TOOL);
 
 const isAnswer = (content: ItemContent): content is AssistantItem =>
   content._tag === "Assistant" &&
   content.error === null &&
   content.stopped !== true &&
-  content.toolCalls.every(({ name }) => name === FINISH_TOOL);
+  content.toolCalls.every(({ name }) => name === STATUS_TOOL);
 
 /** Whether all that it says is for agents that asked. */
 export const isForAgents = (answer: ItemContent | undefined): boolean =>

@@ -2,7 +2,7 @@ import { ZoneId } from "@loft/domain/Zone";
 import { ask } from "@loft/database/Store";
 import { WithoutDatabase } from "@loft/database/testing/WithoutDatabase";
 import { CallId } from "@loft/domain/CallId";
-import { FINISH_TOOL } from "@loft/domain/OwnTool";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { ProjectId } from "@loft/domain/Project";
 import { layerOfThread, resolve } from "@loft/domain/Settings";
 import type { Layer as Said, Settings } from "@loft/domain/Settings";
@@ -315,7 +315,7 @@ export const makeThreadsOver = (stores: Context.Context<Stores>, project: Effect
         text: string,
         status: "blocked" | "completed" = "completed",
       ) {
-        const call = { callId: CallId.make("finish"), name: FINISH_TOOL };
+        const call = { callId: CallId.make("finish"), name: STATUS_TOOL };
         const toolCalls = [{ ...call, arguments: { status } }];
         yield* write(id, { _tag: "Assistant", text, thinking: "", toolCalls, error: null });
         yield* write(id, { _tag: "ToolResult", ...call, text: "The answer is given.", isError: false });
