@@ -1,5 +1,5 @@
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
-import { makeMarks, rangesWithin } from "@loft/ui/findRanges";
+import { makeMarks, rangesInText } from "@loft/ui/findRanges";
 import { unfoldAround } from "@loft/ui/linePlaces";
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { RefObject } from "react";
@@ -10,19 +10,19 @@ const pageIn = (root: Element | null) => root?.querySelector("[data-anchored-scr
 
 interface OnPage {
   readonly range: Range;
-  /** The `data-anchor` of the row it is in, and which one that is, from 0 on. */
+  /** The `data-anchor` of the row it is in. */
   readonly anchor: string;
-  readonly row: number;
+  /** Which one of all texts on the page it is in, from 0 on. */
+  readonly text: number;
 }
 const NONE: ReadonlyArray<OnPage> = [];
 
-const rowsIn = (page: Element) => [...page.querySelectorAll<HTMLElement>("[data-anchor]")];
+const textsIn = (page: Element) => [...page.querySelectorAll("[data-find='']")];
 
 function look(page: Element, phrase: string): ReadonlyArray<OnPage> {
-  const rows = new Map<Element, number>(rowsIn(page).map((row, index) => [row, index]));
-  return rangesWithin(page, [phrase]).map((range) => {
-    const row = range.startContainer.parentElement?.closest<HTMLElement>("[data-anchor]") ?? undefined;
-    return { range, anchor: row?.dataset["anchor"] ?? "", row: row === undefined ? 0 : (rows.get(row) ?? 0) };
+  return textsIn(page).flatMap((element, text) => {
+    const anchor = element.closest<HTMLElement>("[data-anchor]")?.dataset["anchor"] ?? "";
+    return rangesInText(element, [phrase]).map((range) => ({ range, anchor, text }));
   });
 }
 
@@ -73,8 +73,14 @@ export function useFindOnPage({ label, root, scroll, isOff = false }: FindOption
   /** By the number among all that match. */
   const looking = useLooking<number>(() => {
     const page = pageIn(root.current);
-    const anchor = scroll.current?.firstInSight();
-    return page === undefined ? 0 : rowsIn(page).findIndex(({ dataset }) => dataset["anchor"] === anchor);
+    if (page === undefined) {
+      return 0;
+    }
+    const top = page.getBoundingClientRect().top;
+    return textsIn(page).findIndex((element) => {
+      const { bottom, height } = element.getBoundingClientRect();
+      return height > 0 && bottom > top;
+    });
   });
   const [marks] = useState(makeMarks);
   const { phrase, chosen, from } = looking;
@@ -84,7 +90,7 @@ export function useFindOnPage({ label, root, scroll, isOff = false }: FindOption
       ? Math.min(chosen.one, matches.length - 1)
       : Math.max(
           0,
-          matches.findIndex(({ row }) => row >= from),
+          matches.findIndex(({ text }) => text >= from),
         );
   const current = matches[number];
 
@@ -137,7 +143,7 @@ export function useFindOnPage({ label, root, scroll, isOff = false }: FindOption
       phrase,
       total: phrase === "" ? undefined : matches.length,
       number: current === undefined ? undefined : number,
-      at: current?.row,
+      at: current?.text,
       beside: (by) => (number + by + matches.length) % matches.length,
       start: isOff ? undefined : start,
     }),

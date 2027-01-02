@@ -75,7 +75,7 @@ let waiting: ReadonlyArray<{ readonly id: number; readonly name: string; readonl
 
 let app: Awaited<ReturnType<typeof openApp>>;
 beforeAll(async () => {
-  app = await openApp(["behind", "wait", "off", "branch", "comment", "files", "fork", "versions"], (server) => {
+  app = await openApp(["behind", "wait", "off", "branch", "comment", "files", "fork", "versions", "find"], (server) => {
     server.answer("plugins.watch", () => [[coding]]);
     server.answerFor("coding", CodingRpcs, {
       hosts: () => [[forge]],
@@ -268,6 +268,38 @@ it("edits, reacts to and deletes a comment of one's own, and asks before it is g
   await app.press("Delete");
   await app.until("its end", () => told.length === 3);
   expect(told.at(-1)).toEqual(["deleteComment", "comment:1"]);
+});
+
+it("finds words in the description and the comments, and unfolds those that were folded", async () => {
+  const resolved = { ...mine, id: "comment:3", body: "The **neap** tide" };
+  await show(
+    "find",
+    pullOf(9, {
+      title: "Know the neap tide",
+      entries: [
+        { _tag: "Said", comment: { ...mine, body: "Neither a neap nor a spring tide" } },
+        {
+          _tag: "Discussion",
+          id: "discussion",
+          path: "tides.ts",
+          line: 1,
+          side: "new",
+          isResolved: true,
+          isOutdated: false,
+          comments: [resolved],
+        },
+      ],
+    }),
+  );
+  await app.button("1 resolved thread");
+  app.key("f", { ctrlKey: true });
+  const field = await app.fill("Find in the overview", "neap tide");
+  await app.sees("1/2");
+  app.key("Enter", { on: field });
+  await app.sees("2/2");
+  await app.until("the folded one", () => menuOf(resolved)?.closest("[hidden]") === null);
+  expect(app.marked("current")).toEqual(["neap tide"]);
+  app.key("Escape", { on: field });
 });
 
 it("says that there are new commits, and shows them only once the person wants to", async () => {
