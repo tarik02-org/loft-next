@@ -84,7 +84,7 @@ export const makeTranscribe = Effect.fn("makeTranscribe")(function* ({
       Effect.catchTag("NotWritten", ({ reason, detail }) =>
         Tool.failed(
           reason === "NoModel"
-            ? `${detail}. The person chooses one in the list of models, under Transcribe.`
+            ? `${detail}. The person chooses that in Settings → General, under “What writes down speech”.`
             : `Nothing was written down. ${detail}`,
         ),
       ),

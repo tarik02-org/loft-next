@@ -75,6 +75,8 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const unknown = yield* listen("shout");
       expect(unknown).toContain("no model that writes down speech “shout”");
       expect(unknown).toContain("Careful listening");
+      // The same name at a provider that is not there.
+      expect(yield* listen("stand/whisper-large-v3-turbo")).toContain("There is no model that writes down speech");
       expect(apis.asked).toHaveLength(2);
     }),
   );
@@ -109,7 +111,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       yield* files.write(projectId, "/workspace/talk.ogg", SOUND);
       expect(yield* refused("/workspace/talk.ogg")).toMatchObject({
         isError: true,
-        text: expect.stringContaining("turned off here"),
+        text: "Writing down speech is turned off here. The person chooses that in Settings → General, under “What writes down speech”.",
       });
       expect(apis.asked).toEqual([]);
     }),

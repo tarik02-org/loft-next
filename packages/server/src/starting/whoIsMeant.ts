@@ -68,10 +68,10 @@ export const called = <One>(
 };
 
 const MOST_NAMED = 12;
-export const listed = (names: ReadonlyArray<string>): string =>
+export const listed = (names: ReadonlyArray<string>, rest = "which `start_options` finds"): string =>
   names.length <= MOST_NAMED
     ? names.join(", ")
-    : `${names.slice(0, MOST_NAMED).join(", ")} and ${names.length - MOST_NAMED} more, which \`start_options\` finds`;
+    : `${names.slice(0, MOST_NAMED).join(", ")} and ${names.length - MOST_NAMED} more, ${rest}`;
 
 /** The one that is meant, or what it could be. */
 const theOne = <One>(
@@ -81,10 +81,13 @@ const theOne = <One>(
     found,
     all,
     nameOf,
+    rest,
   }: {
     readonly found: ReadonlyArray<One>;
     readonly all: ReadonlyArray<One>;
     readonly nameOf: (one: One) => string;
+    /** How to find those that are too many to name. */
+    readonly rest?: string;
   },
 ): Effect.Effect<One, Tool.ToolFailure> => {
   const [first] = found;
@@ -95,7 +98,7 @@ const theOne = <One>(
   return Tool.failed(
     [
       first === undefined ? `There is no ${what} “${said}” to choose.` : `“${said}” is not one ${what} alone.`,
-      could.length === 0 ? "There is none." : `Choose from: ${listed(could.map(nameOf))}`,
+      could.length === 0 ? "There is none." : `Choose from: ${listed(could.map(nameOf), rest)}`,
     ].join(" "),
   );
 };
@@ -121,9 +124,18 @@ export const speechChoiceNamed = (said: string, { models, orders }: SpeechOffers
       ...orders.map(({ id, name }) => ({ names: [name], name, chosen: { profile: id } })),
       ...models.map((model) => ({ names: namesOfModel(model), name: model.id, chosen: model.id })),
     ];
-  const found = called(said, all, ({ names }) => names);
+  const isWhole = (name: string) => SearchWords.fold(name) === SearchWords.fold(said.trim());
+  // With a provider, no other one may hear it instead.
+  const found = called(said, all, ({ names }) => names).filter(
+    ({ names }) => !said.includes("/") || names.some(isWhole),
+  );
   return Effect.map(
-    theOne(said, "model that writes down speech", { found, all, nameOf: ({ name }) => name }),
+    theOne(said, "model that writes down speech", {
+      found,
+      all,
+      nameOf: ({ name }) => name,
+      rest: "of which a longer part of the name finds one",
+    }),
     ({ chosen }) => chosen,
   );
 };
