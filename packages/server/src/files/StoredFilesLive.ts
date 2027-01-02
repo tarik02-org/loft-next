@@ -119,7 +119,7 @@ export const makeStoredFileQueries = Effect.fn("makeStoredFileQueries")(function
     wholeIn: (storage: StorageId, but: ReadonlyArray<StoredFileId>) =>
       asFiles(
         files(sql`
-          storage_id = ${uuid(storage)} AND fingerprint IS NOT NULL AND id <> ALL(${uuids(but)}::text[]::uuid[])
+          storage_id = ${uuid(storage)} AND fingerprint IS NOT NULL AND id <> ALL(${uuids(but)}::uuid[])
           LIMIT ${SOME}
         `),
       ),

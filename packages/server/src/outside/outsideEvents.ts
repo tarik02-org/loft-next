@@ -83,7 +83,7 @@ export const makeEndedTurnQueries = Effect.fn("makeEndedTurnQueries")(function* 
               SELECT ${micros("u.ended_at")} AS at, u.branch_id || '/' || u.ordinal AS key, b.thread_id, u.branch_id,
                 u.first_position, u.state = 'failed' AS has_failed
               FROM turns u JOIN branches b ON b.id = u.branch_id JOIN threads t ON t.id = b.thread_id
-              WHERE t.project_id = ANY(${uuids(projectIds)}::text[]::uuid[])
+              WHERE t.project_id = ANY(${uuids(projectIds)}::uuid[])
                 AND ${threadId === undefined ? sql`t.parent_id IS NULL` : sql`t.id = ${uuid(threadId)}`}
                 AND u.ended_at IS NOT NULL
                 AND u.ended_at >= to_timestamp(${at}::bigint / 1000000)

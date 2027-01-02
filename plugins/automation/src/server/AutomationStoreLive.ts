@@ -290,7 +290,7 @@ export const makeAutomationStore = Effect.fn("makeAutomationStore")(function* ()
   const follow = Effect.fn("AutomationStore.follow")(function* (threadIds: ReadonlyArray<ThreadId>, to: ProjectId) {
     yield* sql`
       UPDATE plugin_automation.automations SET project_id = ${to}
-      WHERE thread_id = ANY(${uuids(threadIds)}::text[]::uuid[])
+      WHERE thread_id = ANY(${uuids(threadIds)}::uuid[])
     `;
   });
 
@@ -315,7 +315,7 @@ export const makeAutomationStore = Effect.fn("makeAutomationStore")(function* ()
   const countIn = Effect.fn("AutomationStore.countIn")((ids: ReadonlyArray<ProjectId>) =>
     sql`
       SELECT project_id::text AS "projectId", count(*)::int AS count FROM plugin_automation.automations
-      WHERE project_id = ANY(${uuids(ids)}::text[]::uuid[]) GROUP BY 1
+      WHERE project_id = ANY(${uuids(ids)}::uuid[]) GROUP BY 1
     `.pipe(asCounted),
   );
 

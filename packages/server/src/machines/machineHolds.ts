@@ -34,7 +34,7 @@ export const makeMachineHolds = Effect.fn("makeMachineHolds")(function* () {
       return false;
     }
     const active = yield* ask(
-      sql`SELECT 1 FROM threads WHERE state = 'running' AND project_id = ANY(${uuids(projects)}::text[]::uuid[]) LIMIT 1`,
+      sql`SELECT 1 FROM threads WHERE state = 'running' AND project_id = ANY(${uuids(projects)}::uuid[]) LIMIT 1`,
     );
     return active.length > 0;
   });

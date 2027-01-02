@@ -98,7 +98,7 @@ export const makeSplitRows = Effect.fn("makeSplitRows")(function* () {
    * is copied, and holds for both.
    */
   const sayEnvironments = ({ from, threadIds }: Split) => {
-    const isLeaving = (id: Statement.Fragment) => sql`(${id} = ANY(${uuids(threadIds)}::text[]::uuid[]))`;
+    const isLeaving = (id: Statement.Fragment) => sql`(${id} = ANY(${uuids(threadIds)}::uuid[]))`;
     return sql`
       INSERT INTO thread_equipment (thread_id, ref, is_here, by, zones)
       SELECT begun, ref, true, by, zones FROM (
@@ -152,7 +152,7 @@ export const makeSplitRows = Effect.fn("makeSplitRows")(function* () {
     /** Within the transaction, after `hold`. */
     split: Effect.fn("SplitRows.split")(function* (split: Split) {
       const { from, to, threadIds } = split;
-      const these = sql`ANY(${uuids(threadIds)}::text[]::uuid[])`;
+      const these = sql`ANY(${uuids(threadIds)}::uuid[])`;
       yield* sql`
         UPDATE projects n SET settles_only_by_hand = o.settles_only_by_hand, touched_at = o.touched_at,
           reopened_at = o.reopened_at

@@ -14,16 +14,13 @@ const asSizes = rows(Schema.Struct({ context: Schema.Int }));
  * nobody knows the size until the model has answered again.
  */
 export const makeContextSize = (sql: SqlClient.SqlClient) => {
-  const { lineOf, visible } = makeLines(sql);
+  const { lineOf, lastOf } = makeLines(sql);
   return (id: Thread.ThreadId): Effect.Effect<number | null> =>
     sql`
       WITH RECURSIVE ${lineOf({ threadId: id })}
-      SELECT o.context FROM ${visible(sql`turns`, sql`o.first_position`)}
-      WHERE o.context IS NOT NULL AND coalesce((
-        SELECT o.kind <> 'Compaction' FROM ${visible(sql`items`, sql`o.position`)}
-        WHERE o.kind IN ('Assistant', 'Compaction') ORDER BY o.position DESC LIMIT 1
-      ), false)
-      ORDER BY o.first_position DESC LIMIT 1
+      SELECT t.context FROM (${lastOf(sql`items`, sql`o.position`, sql`o.kind IN ('Assistant', 'Compaction')`)}) i
+      CROSS JOIN (${lastOf(sql`turns`, sql`o.first_position`, sql`o.context IS NOT NULL`)}) t
+      WHERE i.kind <> 'Compaction'
     `.pipe(
       asSizes,
       query,

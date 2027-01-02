@@ -68,6 +68,14 @@ export function draftOf(
   };
 }
 
+/** One that is to be sent anew: the files of what it quotes come along by themselves then. */
+export function draftAgain(...[at, content, given]: Parameters<typeof draftOf>): MessageDraft {
+  const { files, ...draft } = draftOf(at, content, given);
+  const quoted = new Set((content.citations ?? []).flatMap((one) => (one.files ?? []).map(({ id }) => id)));
+
+  return { ...draft, files: files.filter(({ id }) => !quoted.has(id)) };
+}
+
 /** What is said while a version is shown that has nothing yet of what makes it one. */
 export function untakenSaid({ isOfSummary, isWholeEmpty, shown }: Thread.Versions) {
   // Beside a summary, a version without anything is none to choose: the note of the summary leads there.

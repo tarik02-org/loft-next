@@ -61,7 +61,7 @@ export const makeDraftQueries = Effect.fn("makeDraftQueries")(function* () {
     locked: (ids: ReadonlyArray<DraftId>) =>
       sql`
         SELECT id::text, kind, CASE WHEN removed_at IS NULL THEN value END AS value, others FROM drafts
-        WHERE id = ANY(${uuids(ids)}::text[]::uuid[]) ORDER BY id FOR UPDATE
+        WHERE id = ANY(${uuids(ids)}::uuid[]) ORDER BY id FOR UPDATE
       `.pipe(asDrafts),
     /** Also one that was removed. */
     put: Effect.fn("Drafts.put")(function* ({

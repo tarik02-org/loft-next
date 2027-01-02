@@ -58,6 +58,7 @@ import { SaidByHand } from "./SaidByHand.ts";
 import { escalationOf, fingerprintOf } from "./escalation.ts";
 import { CallMark } from "./callMark.ts";
 import { makeLateLeaves } from "./lateLeaves.ts";
+import { withoutForwardedOutput } from "./outputs.ts";
 import { Patience } from "./patience.ts";
 import { makeRecent } from "./recent.ts";
 import { stillOpen, wentOn } from "./unanswered.ts";
@@ -577,6 +578,8 @@ export const makeAccess = Effect.fn("makeAccess")(function* () {
 
         const whole = asked.filter(({ isPartOf }) => isPartOf !== true);
         const named = whole.length === 0 ? asked : whole;
+        const detail = Arr.dedupe(named.map((one) => one.detail)).join("\n\n");
+        const toApprover = withoutForwardedOutput(detail, first.forwards);
         const action = {
           kind: first.kind,
           target: named.map(({ target }) => target).join(", "),
@@ -587,7 +590,8 @@ export const makeAccess = Effect.fn("makeAccess")(function* () {
             ? { does: named.flatMap(({ does }) => does ?? []).join(" and ") }
             : {}),
           ...(first.thread === undefined ? {} : { thread: first.thread }),
-          detail: Arr.dedupe(named.map(({ detail }) => detail)).join("\n\n"),
+          detail,
+          ...(toApprover === detail ? {} : { toApprover }),
         };
         const what = `${action.kind} on ${action.target}`;
         const abouts = named.flatMap(({ about }) => (about === undefined ? [] : [about]));

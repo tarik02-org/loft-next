@@ -17,6 +17,17 @@ None is required. For a server, you mostly set `LOFT_ORIGIN`, and sometimes `LOF
 | `LOFT_LOCAL_ENVIRONMENT` | `false`             | Lets agents work [on the server itself](sandboxes.md#agents-on-the-server-itself). It is on for Loft on your own computer                             |
 | `LOFT_KEY_IS_LOST`       | `false`             | For one start, if [`secrets.key` is lost](backup.md#restore)                                                                                          |
 
+## PostgreSQL behind a pooler
+
+Loft connects with `jit = off` and `random_page_cost = 1.1`, which fit its many small questions. A pooler such as PgBouncer may refuse connections that bring settings. Loft then connects without them, says so in its log, and is slower. Set them for its user in PostgreSQL instead, here `loft`:
+
+```sql
+ALTER ROLE loft SET jit = off;
+ALTER ROLE loft SET random_page_cost = 1.1;
+```
+
+The pooler has to keep a session per connection (`pool_mode = session`).
+
 ## Several servers
 
 Each server accepts HTTP requests and runs threads. They use the same PostgreSQL database, not the same data directory. Without `LOFT_CLUSTER_PORT` Loft runs as before, including on the built-in database.

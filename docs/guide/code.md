@@ -25,7 +25,7 @@ Agents clone, pull and push with your account, too. They don't need a token for 
 
 ## Changes
 
-The tab **Changes** shows what is different in the project's repositories: uncommitted, or on the whole branch.
+The tab **Changes** shows what is different in the project's repositories: uncommitted, or on the whole branch. With several repositories, the button under the message field lists them, those with changes first.
 
 To comment on a line, use the **+** at its number. Drag over several numbers to take them together. To comment on a file as a whole, press the speech bubble beside its name: that works for renamed and deleted files, too. In a picture, press the place that you mean: a numbered pin stays there, and leads to what was said. Your comments go to the agent with your next message.
 

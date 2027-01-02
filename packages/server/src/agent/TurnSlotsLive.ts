@@ -77,7 +77,7 @@ export const makeTurnSlots = Effect.fn("makeTurnSlots")(function* () {
     const { all, limitsOf } = yield* counted;
     const given = givenSlots(all, limitsOf);
     if (given.length > 0) {
-      yield* sql`UPDATE turn_slots SET state = 'works' WHERE thread_id = ANY(${uuids(given)}::text[]::uuid[])`;
+      yield* sql`UPDATE turn_slots SET state = 'works' WHERE thread_id = ANY(${uuids(given)}::uuid[])`;
     }
   });
   const stateOf = Effect.fnUntraced(function* (id: ThreadId) {

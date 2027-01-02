@@ -26,6 +26,7 @@ import { Ceilings } from "../threads/Ceilings.ts";
 import { Threads } from "../threads/Threads.ts";
 import type { OnCard } from "./RequestStore.ts";
 import { Requests } from "./Requests.ts";
+import { withoutOutputLabels } from "./outputs.ts";
 import { cardWord, personsWords, wordsTo } from "./personsWords.ts";
 
 const MOST_WORDS = 12;
@@ -104,7 +105,7 @@ const cut = (step: Step): Step => {
         heard: Excerpt.start(withPlainMentions(step.heard), step.isNamed === true ? LONGEST_WORD : LONGEST_AROUND),
       };
     case "Said": {
-      const { text, answering, quoting } = step;
+      const { text, answering, quoting, on } = step;
       return {
         ...step,
         text: Excerpt.start(text, LONGEST_WORD),
@@ -112,6 +113,9 @@ const cut = (step: Step): Step => {
         ...(quoting === undefined
           ? {}
           : { quoting: { ...quoting, heard: Excerpt.start(withPlainMentions(quoting.heard), LONGEST_BEFORE) } }),
+        ...(on?._tag === "Lines" && on.text !== undefined
+          ? { on: { ...on, text: Excerpt.start(on.text, LONGEST_BEFORE) } }
+          : {}),
       };
     }
   }
@@ -122,7 +126,10 @@ const lengthOf = (step: Step): number =>
     ? step.passedOn.length
     : step._tag === "Heard"
       ? step.heard.length
-      : step.text.length + (step.answering?.length ?? 0) + (step.quoting?.heard.length ?? 0);
+      : step.text.length +
+        (step.answering?.length ?? 0) +
+        (step.quoting?.heard.length ?? 0) +
+        (step.on?._tag === "Lines" ? (step.on.text?.length ?? 0) : 0);
 
 const inOrder = (all: ReadonlyArray<Placed>): ReadonlyArray<Placed> =>
   [...new Map(all.map((one) => [one.id, one])).values()].toSorted((one, other) => one.at - other.at);
@@ -264,7 +271,9 @@ export const makeStepsBack = Effect.fn("makeStepsBack")(function* (
     if (content._tag === "User") {
       const words = personsWords(
         content,
-        isWithBefore ? after.map((one) => (one.content._tag === "Assistant" ? one.content.text : "")) : undefined,
+        isWithBefore
+          ? after.map((one) => (one.content._tag === "Assistant" ? withoutOutputLabels(one.content) : ""))
+          : undefined,
       );
       if (words.length === 0) {
         return [];
@@ -318,12 +327,14 @@ export const makeStepsBack = Effect.fn("makeStepsBack")(function* (
   ): Effect.fn.Return<ReadonlyArray<Placed & Heard>> {
     const said = { _tag: "Heard" as const, at: createdAt, id: `heard ${threadId} ${position}`, in: threadId };
     if (content._tag === "Assistant" || content._tag === "Report") {
-      return content.text.trim() === "" ? [] : [{ ...said, heard: content.text, by: "agent" }];
+      const heard = withoutOutputLabels(content);
+      return heard.trim() === "" ? [] : [{ ...said, heard, by: "agent" }];
     }
     if (content._tag !== "User" || content.isPersons === true || content.text === "") {
       return [];
     }
-    const { text: heard, writer } = content;
+    const { writer } = content;
+    const heard = withoutOutputLabels(content);
     const by = writerOf(content);
     if (by === "person") {
       return [];
@@ -373,7 +384,13 @@ export const makeStepsBack = Effect.fn("makeStepsBack")(function* (
         continue;
       }
       result.push({
-        step: { _tag: "PassedOn", passedOn: content.text, isLater, at: sentAt, id: `${id} ${position}` },
+        step: {
+          _tag: "PassedOn",
+          passedOn: withoutOutputLabels(content),
+          isLater,
+          at: sentAt,
+          id: `${id} ${position}`,
+        },
         origin,
         brought: (content.citations ?? []).flatMap(placeOfCited),
         isOver: Effect.flatMap(leaves, (call) =>

@@ -20,6 +20,7 @@ import { makeAskedByOthers } from "./askedByOthers.ts";
 import { makeRecent } from "./recent.ts";
 import { Requests } from "./Requests.ts";
 import { standingIn } from "./standing.ts";
+import { forApprover } from "./outputs.ts";
 import { makeStepsBack, MOST_BROUGHT, nameOf, placeOfCited, placeOfPersons } from "./stepsBack.ts";
 
 const LONGEST = "10 seconds";
@@ -188,9 +189,13 @@ export const makeApproving = Effect.fn("makeApproving")(function* () {
     if (isNewlyNamed) {
       looked.add(look);
     }
-    const unanswered = open.map(({ action, about }) => (about === null ? { action } : { action, about }));
+    const unanswered = open.map(({ action, about }) =>
+      Object.assign({ action: forApprover(action) }, about === null ? {} : { about }),
+    );
     const steps = [...standing.map(({ word }) => word), ...back.steps];
-    const decided = yield* Effect.suspend(() => decide({ ...one, steps, unanswered })).pipe(orAsk(plugin));
+    const decided = yield* Effect.suspend(() =>
+      decide({ ...one, action: forApprover(one.action), steps, unanswered }),
+    ).pipe(orAsk(plugin));
     if (decided._tag === "Ask") {
       return { name: title, approval: decided, by: undefined, standing: undefined };
     }

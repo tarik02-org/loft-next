@@ -6,10 +6,10 @@ import type { Zone, ZoneId } from "@loft/domain/Zone";
 export function zoneLeft(
   zones: ReadonlyArray<Pick<Zone, "id" | "name">>,
   from: ZoneId,
-  to: Pick<Project, "name" | "zoneId">,
+  to: ZoneId,
 ): string | undefined {
   const nameOf = (zoneId: ZoneId) => zones.find(({ id }) => id === zoneId)?.name ?? "";
-  return from === to.zoneId ? undefined : `This moves it from the zone ${nameOf(from)} to ${nameOf(to.zoneId)}.`;
+  return from === to ? undefined : `This moves it from the zone ${nameOf(from)} to ${nameOf(to)}.`;
 }
 
 /** Projects that a new thread is begun in: not one that is only the place of a thread, and is called as that is. */
