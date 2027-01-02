@@ -6,6 +6,8 @@ import { citedBelow, replaceMentions } from "@loft/domain/Mention";
 import type { ItemPlace, Match } from "@loft/domain/Search";
 import type * as Thread from "@loft/domain/Thread";
 import * as SearchWords from "@loft/utils/SearchWords";
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
 
@@ -69,8 +71,18 @@ interface ShownPlace {
   readonly texts: Array<Shown>;
 }
 
-/** So that a long thread keeps nobody else waiting. */
-const AT_ONCE = 200;
+const MOST_AT_ONCE = Duration.toMillis("10 millis");
+
+/** So that a long thread keeps nobody else waiting, and ends when nobody waits for it. */
+const makeGivingWay = Effect.fn("makeGivingWay")(function* () {
+  let since = yield* Clock.currentTimeMillis;
+  return Effect.fnUntraced(function* () {
+    if ((yield* Clock.currentTimeMillis) - since >= MOST_AT_ONCE) {
+      yield* Effect.yieldNow;
+      since = yield* Clock.currentTimeMillis;
+    }
+  });
+});
 
 /** A thread as it is shown, which is read once, and then only what is new. */
 export const makeShownThread = Effect.fnUntraced(function* (
@@ -169,12 +181,12 @@ export const makeShownThread = Effect.fnUntraced(function* (
   };
 
   const catchUp = Effect.gen(function* () {
-    for (const [index, item] of (yield* itemsAfter(last)).entries()) {
+    const items = yield* itemsAfter(last);
+    const giveWay = yield* makeGivingWay();
+    for (const item of items) {
       read(item);
       last = item.position;
-      if (index % AT_ONCE === AT_ONCE - 1) {
-        yield* Effect.yieldNow;
-      }
+      yield* giveWay();
     }
   });
 
@@ -182,17 +194,16 @@ export const makeShownThread = Effect.fnUntraced(function* (
     /** Where a folded phrase is, and how often. */
     matches: Effect.fnUntraced(function* (phrase: string, notes: NotesOfCalls = new Map()) {
       yield* Semaphore.withPermits(reading, 1)(catchUp);
+      const giveWay = yield* makeGivingWay();
       const found: Array<Match> = [];
-      for (const [index, { place, texts: shown }] of places.entries()) {
+      for (const { place, texts: shown } of places) {
         // These may change without a new item, and are few.
         const beside = place._tag === "Call" ? texts(...(notes.get(place.callId) ?? [])) : [];
         const count = [...shown, ...beside].reduce((sum, countOf) => sum + countOf(phrase), 0);
         if (count > 0) {
           found.push({ place, count });
         }
-        if (index % AT_ONCE === AT_ONCE - 1) {
-          yield* Effect.yieldNow;
-        }
+        yield* giveWay();
       }
       return found;
     }),

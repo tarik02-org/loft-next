@@ -1,6 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import { CallId } from "@loft/domain/CallId";
+import { clockWith } from "@loft/domain/testing/clockWith";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 
 import { makeShownThread } from "./shown.ts";
 
@@ -57,5 +60,35 @@ it.effect("finds what an agent said with a call as its words, and nothing of the
     ];
     const thread = yield* makeShownThread((after) => Effect.succeed(items.filter(({ position }) => position > after)));
     expect(yield* thread.matches("it is")).toEqual([{ place: { _tag: "Text", position: 1 }, count: 1 }]);
+  }),
+);
+
+it.effect("lets others go on while it looks through a long thread, and ends when nobody waits for it", () =>
+  Effect.gen(function* () {
+    const items = Array.from({ length: 100 }, (_, index) => ({
+      position: index + 1,
+      content: { _tag: "Compaction", summary: "*Tide*" } as const,
+    }));
+    const thread = yield* makeShownThread((after) => Effect.succeed(items.filter(({ position }) => position > after)));
+    // Each look at the clock takes a while, as what stands between two of them does.
+    let now = 0;
+    const clock = clockWith(Clock.Clock.defaultValue(), { now: () => (now += 5) });
+    const search = Effect.provideService(thread.matches("tide"), Clock.Clock, clock);
+
+    const looking = yield* Effect.forkChild(search);
+    let turns = 0;
+    while (looking.pollUnsafe() === undefined) {
+      turns += 1;
+      yield* Effect.yieldNow;
+    }
+    expect(turns).toBeGreaterThan(20);
+    expect(yield* Fiber.join(looking)).toHaveLength(100);
+
+    const left = yield* Effect.forkChild(search);
+    yield* Effect.yieldNow;
+    yield* Fiber.interrupt(left);
+    const end = now;
+    yield* Effect.yieldNow;
+    expect(now).toBe(end);
   }),
 );
