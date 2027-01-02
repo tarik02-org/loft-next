@@ -7,8 +7,9 @@ import type { ProjectId } from "@loft/domain/Project";
 import type { SendMessage, ThreadId } from "@loft/domain/Thread";
 import type { ZoneId } from "@loft/domain/Zone";
 import { ArrowDownLeftIcon, BookmarkIcon, FilesIcon, PencilIcon } from "lucide-react";
-import { useCallback, useContext, useImperativeHandle, useRef, useState } from "react";
+import { useCallback, useContext, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import type { DragEvent, ReactNode, Ref } from "react";
+import { useStore } from "zustand";
 
 import { Banners } from "@loft/ui/Banners";
 import type { Banner } from "@loft/ui/Banners";
@@ -33,7 +34,7 @@ import { useShortcuts, withKeys } from "@loft/client/commands/context";
 import { useCommands } from "@loft/client/commands/offers";
 import type { CapturedFile } from "@loft/plugin/client/Capture";
 import { carriedIn, isCarrying } from "@loft/plugin/kit/carried";
-import { composers } from "@loft/client/message/composers";
+import { composers, wantedComment } from "@loft/client/message/composers";
 import { TOASTS } from "#/message/telling.ts";
 import type { DraftSecret, MessageDraft } from "@loft/client/message/drafts";
 import { startOf } from "@loft/client/message/drafts";
@@ -83,7 +84,7 @@ interface SentDraft {
 }
 
 export interface ComposerProps {
-  readonly ref?: Ref<Pick<EditorHandle, "element">>;
+  readonly ref?: Ref<Pick<EditorHandle, "element" | "focus" | "focusNow">>;
   /** What the message is kept by until it is sent. */
   readonly draft: string;
   /** What was written of it elsewhere, where `draft` is a part of something larger that is kept as one. */
@@ -162,7 +163,15 @@ function Fields({
   const { labelOf } = useShortcuts();
   const editor = useRef<EditorHandle>(null);
   const { release } = useTickets();
-  useImperativeHandle(ref, () => ({ element: () => editor.current?.element() }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      element: () => editor.current?.element(),
+      focus: (at) => editor.current?.focus(at),
+      focusNow: () => editor.current?.focusNow(),
+    }),
+    [],
+  );
   const {
     draft: kept,
     files,
@@ -212,6 +221,16 @@ function Fields({
     }
   }, [panel]);
   const isInFront = useInFront();
+  const wanted = useStore(wantedComment.store, (all) => citations.findLast(({ key }) => all.has(key))?.key);
+  if (wanted !== undefined && isInFront && fresh !== wanted) {
+    setFresh(wanted);
+  }
+  useLayoutEffect(() => {
+    if (wanted !== undefined && isInFront) {
+      lastComment.current = wanted;
+      wantedComment.done(wanted);
+    }
+  }, [wanted, isInFront]);
   const isHere = useIsHere();
   const handle = useComposerHandle({
     draft: kept,
@@ -322,9 +341,9 @@ function Fields({
     isThere: () => body.current !== null,
   });
   /** On a phone it lies over the conversation, and is one line until somebody writes. */
-  const isFloating = useIsPhone() && threadId !== undefined;
+  const isFloating = useIsPhone() && !isPage;
   const [isWithin, setIsWithin] = useState(false);
-  const quoted: ReadonlyArray<CitationField> = citedBlocks(citations, lineComments).map(
+  const quoted: ReadonlyArray<CitationField> = citedBlocks(citations, lineComments, zoneId).map(
     ({ of, label, comment, draw }) => ({
       key: of.key,
       label,

@@ -1165,3 +1165,46 @@ it.live("batches item and part inserts without re-sending payloads per row", () 
     }),
   ),
 );
+
+it.live("has an agent go on once after its server ended in an answer, and again once it has got further", () =>
+  run(
+    Effect.gen(function* () {
+      const id = yield* begin;
+      const history = yield* History;
+      const session = yield* sessionOf(id);
+      const restart = { _tag: "Restart", calls: [], said: [] } as const;
+      let names = 0;
+      const cutOff = Effect.suspend(() => {
+        names += 1;
+        return history.record(session, [
+          item(`half ${names}`, answer("half an", { stopped: true })),
+          { _tag: "Ended", state: "failed", reason: "It stopped", isCutOff: true },
+        ]);
+      });
+      const shown = Effect.map(itemsOf(id), (all) =>
+        all.map(({ content }) => (content._tag === "Failure" ? (content.goesOn ?? "waits") : content._tag)),
+      );
+
+      yield* history.record(session, [yield* sent(id, { _tag: "User", text: "tea" })]);
+      yield* cutOff;
+      // What the model does not know is not kept: it writes all of it anew.
+      expect(yield* shown).toEqual(["User", true]);
+      yield* history.record(session, [yield* sent(id, restart)]);
+      yield* cutOff;
+      expect((yield* shown).slice(2)).toEqual(["Restart", "Assistant", "waits"]);
+      yield* history.record(session, [
+        yield* sent(id, { ...restart, after: "failed" }),
+        item("call", answer("", { toolCalls: [{ callId: CallId.make("c"), name: "boil", arguments: {} }] })),
+        item("result", { _tag: "ToolResult", callId: CallId.make("c"), name: "boil", text: "hot", isError: false }),
+      ]);
+      yield* cutOff;
+      expect((yield* shown).slice(5)).toEqual(["Restart", "Assistant", "ToolResult", true]);
+
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`INSERT INTO thread_orders (thread_id, what, created_at) VALUES (${id}, '{"_tag":"Stopped"}', ${yield* now})`;
+      yield* history.record(session, [yield* sent(id, { _tag: "User", text: "more" })]);
+      yield* cutOff;
+      expect((yield* shown).slice(9)).toEqual(["User", "Assistant", "waits"]);
+    }),
+  ),
+);

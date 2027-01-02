@@ -84,7 +84,7 @@ const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
  */
 export const uuid = (id: string | null): string | null => (id !== null && UUID.test(id) ? id : null);
 
-/** The same for `= ANY(${uuids(ids)}::text[]::uuid[])`. */
+/** The same for `= ANY(${uuids(ids)}::uuid[])`. By way of `::text[]`, PostgreSQL would turn them into IDs anew for each row. */
 export const uuids = (ids: Iterable<string>): ReadonlyArray<string> => [...ids].filter((id) => UUID.test(id));
 
 /**

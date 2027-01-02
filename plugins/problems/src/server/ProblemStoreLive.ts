@@ -93,7 +93,7 @@ export const makeProblemStore = Effect.fn("makeProblemStore")(function* () {
     sql`
       SELECT r.project_id::text AS "projectId", p.zone_id::text AS "zoneId", count(*)::int AS count
       FROM plugin_problems.reports r JOIN plugin_problems.problems p ON p.id = r.problem_id
-      WHERE r.project_id = ANY(${uuids(ids)}::text[]::uuid[]) GROUP BY r.project_id, p.zone_id
+      WHERE r.project_id = ANY(${uuids(ids)}::uuid[]) GROUP BY r.project_id, p.zone_id
     `.pipe(asKept),
   );
 

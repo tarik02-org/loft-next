@@ -50,12 +50,12 @@ export const makeMemoryStore = Effect.fn("makeMemoryStore")(function* () {
       return sql`true`;
     }
     const { zone } = reach;
-    const ofProjects = sql`(m.scope = 'Project' AND m.project_id = ANY(${uuids(projectIdsOf(reach))}::text[]::uuid[]))`;
+    const ofProjects = sql`(m.scope = 'Project' AND m.project_id = ANY(${uuids(projectIdsOf(reach))}::uuid[]))`;
     return sql`(m.scope = 'Global' OR (m.zone_id = ${uuid(zone.id)} AND (
           m.scope = 'Zone'
           OR ${ofProjects}
           OR (m.scope = 'Repository' AND m.repository = ANY(${zone.allRepositories}::text[]))
-          OR (m.scope = 'Environment' AND m.environment_id = ANY(${uuids(zone.environments.map(({ id }) => id))}::text[]::uuid[]))
+          OR (m.scope = 'Environment' AND m.environment_id = ANY(${uuids(zone.environments.map(({ id }) => id))}::uuid[]))
         )))`;
   };
 
@@ -73,7 +73,7 @@ export const makeMemoryStore = Effect.fn("makeMemoryStore")(function* () {
       FROM plugin_memory.memories m WHERE ${within(reach)} AND ${
         ids === undefined && names === undefined
           ? sql`true`
-          : sql`(m.id = ANY(${uuids(ids ?? [])}::text[]::uuid[]) OR m.name = ANY(${names ?? []}::text[]))`
+          : sql`(m.id = ANY(${uuids(ids ?? [])}::uuid[]) OR m.name = ANY(${names ?? []}::text[]))`
       }
       ORDER BY m.pinned DESC, greatest(m.changed_at, m.last_read_at) DESC, m.name, m.id ${locking}
     `;
@@ -140,7 +140,7 @@ export const makeMemoryStore = Effect.fn("makeMemoryStore")(function* () {
 
   const noteRead: MemoryStore["Service"]["noteRead"] = Effect.fn("MemoryStore.noteRead")(function* (ids) {
     yield* sql`
-      UPDATE plugin_memory.memories SET last_read_at = ${yield* now}, read_count = read_count + 1 WHERE id = ANY(${uuids(ids)}::text[]::uuid[])
+      UPDATE plugin_memory.memories SET last_read_at = ${yield* now}, read_count = read_count + 1 WHERE id = ANY(${uuids(ids)}::uuid[])
     `;
   });
 
@@ -159,7 +159,7 @@ export const makeMemoryStore = Effect.fn("makeMemoryStore")(function* () {
     const renamed = steps.flatMap(({ memoryId, before, after }) =>
       before !== null && after !== null && before.name !== after.name ? [memoryId] : [],
     );
-    yield* sql`UPDATE plugin_memory.memories SET name = id::text WHERE id = ANY(${uuids(renamed)}::text[]::uuid[])`;
+    yield* sql`UPDATE plugin_memory.memories SET name = id::text WHERE id = ANY(${uuids(renamed)}::uuid[])`;
     yield* Effect.forEach(
       steps.toSorted((one, other) => rank(one) - rank(other)),
       (step) => writeStep(step, by),
@@ -208,7 +208,7 @@ export const makeMemoryStore = Effect.fn("makeMemoryStore")(function* () {
   const ofProjects = Effect.fn("MemoryStore.ofProjects")((ids: ReadonlyArray<ProjectId>) =>
     sql`
       SELECT project_id::text AS "projectId", zone_id::text AS "zoneId", count(*)::int AS count FROM plugin_memory.memories
-      WHERE project_id = ANY(${uuids(ids)}::text[]::uuid[]) GROUP BY project_id, zone_id ORDER BY 1, 2
+      WHERE project_id = ANY(${uuids(ids)}::uuid[]) GROUP BY project_id, zone_id ORDER BY 1, 2
     `.pipe(asKept),
   );
 

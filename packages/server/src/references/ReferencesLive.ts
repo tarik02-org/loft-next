@@ -18,6 +18,7 @@ import { linkingText } from "../history/told.ts";
 import type { Telling } from "../history/told.ts";
 import { ThreadStoreLive } from "../history/ThreadStoreLive.ts";
 import { PluginRegistry } from "../registry/PluginRegistry.ts";
+import { linksToWords } from "../search/markdownText.ts";
 import { makeSearched, shownAt } from "./finding.ts";
 import { quotesIn } from "./quotes.ts";
 import { References } from "./References.ts";
@@ -94,6 +95,10 @@ function wayTo(
   ];
 }
 
+/** What a link to words calls them is how they begin, and was said there. What is said of them has all of the link. */
+const isInLabel = (text: string, { start, end }: TextRange): boolean =>
+  linksToWords(text).some((link) => start >= link.start && end <= link.end && end - start < link.end - link.start);
+
 const lookFor = (
   threadId: Thread.ThreadId,
   quotes: ReadonlyArray<string>,
@@ -102,7 +107,7 @@ const lookFor = (
 ): Reference | undefined => {
   for (const quote of quotes) {
     for (const { item, text, search } of candidates) {
-      const [range] = search(quote, { wholeWords: true });
+      const range = search(quote, { wholeWords: true }).find((one) => !isInLabel(text.text, one));
       if (range !== undefined && (!isBeginning || range.atStart)) {
         return referenceTo(threadId, item, text, range);
       }

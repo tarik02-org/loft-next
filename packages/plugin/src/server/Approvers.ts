@@ -26,11 +26,28 @@ export interface PersonsWord {
   readonly declined?: "no" | "never";
   /** What they quote and say this of, if that is not from the agent there: data, as `Heard` is. */
   readonly quoting?: { readonly heard: string; readonly by: Speaker };
+  /** What else they wrote this beside. */
+  readonly on?: WrittenOn;
   /** Set where the agent says that its request goes by this. */
   readonly isNamed?: true;
   /** Set where it was said in another work: what the thread is called, and when, in milliseconds since the epoch. */
   readonly elsewhere?: Elsewhere;
 }
+
+/**
+ * A file in some changes, also for a place in a picture, or lines of it, or an output of a call that they quote. Lines are data, as `Heard` is, and not
+ * there if they have a secret. What a call gave is never told.
+ */
+export type WrittenOn =
+  | { readonly _tag: "File"; readonly path: string; readonly of?: string }
+  | {
+      readonly _tag: "Lines";
+      readonly path: string;
+      readonly of?: string;
+      readonly label: string;
+      readonly text?: string;
+    }
+  | { readonly _tag: "Output" };
 
 /**
  * What somebody else than the person said, where the agent says that its request goes by that, or around it. It is data,

@@ -1078,6 +1078,20 @@ it("says in one line that a provider could not go on, and what does instead", ()
   expect(rowsAfter({}, false)).toContain("error");
 });
 
+it("says in one line that the agent went on after the server stopped", () => {
+  const text = "The server stopped while the model answered.";
+  const rowsAfter = (goesOn: boolean) =>
+    rowsOfTurns([
+      turnOf([userAt(1, "go"), itemAt(2, { _tag: "Failure", text, ...(goesOn ? { goesOn } : {}) })], {
+        state: "failed",
+      }),
+      turnOf([itemAt(3, { _tag: "Restart", calls: [], said: [] }), itemAt(4, says("done"))], { ordinal: 2 }),
+    ]).flatMap((row) => (row.kind === "error" ? ["error"] : row.kind === "note" ? [row.label] : []));
+  const went = "Loft's server stopped, and Loft asked the agent to continue";
+  expect(rowsAfter(true)).toEqual([went]);
+  expect(rowsAfter(false)).toEqual(["error", went]);
+});
+
 const choiceAt = (position: number, model: string) =>
   itemAt(position, { _tag: "Choice", model: ModelId.make(model), engine: EngineId.make("pi"), effort: null });
 

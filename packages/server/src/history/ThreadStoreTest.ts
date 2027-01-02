@@ -229,6 +229,7 @@ export const ThreadStoreTest = Layer.unwrap(
           state === "running" && !isWoken ? { updatedAt: now, closedAt: null } : {},
         ),
 
+      hasLeftStop: () => Effect.succeed(false),
       takePositions: (id, count) =>
         Effect.sync(() => {
           const [row] = change(

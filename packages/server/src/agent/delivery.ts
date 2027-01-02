@@ -24,7 +24,7 @@ import { canJoin, isOfSame, placesIn, outsidersIn, saidTo } from "../history/Mar
 import type { Mark } from "../history/Mark.ts";
 import { MarkStore } from "../history/MarkStore.ts";
 import type { WaitingMessage } from "../history/ThreadInbox.ts";
-import { pending, ThreadInbox } from "../history/ThreadInbox.ts";
+import { pending, ThreadInbox, triedKey } from "../history/ThreadInbox.ts";
 import { aroundMessage, canWake, isFromOutside, isNewWord } from "../history/throttled.ts";
 import { renderSayFirst } from "../history/render/automation.ts";
 import { boundaryOf, renderMessage } from "../history/render/message.ts";
@@ -37,6 +37,7 @@ import { Providers } from "../providers/Providers.ts";
 import { Skills } from "../skills/Skills.ts";
 import { Threads } from "../threads/Threads.ts";
 import { workingWith } from "../threads/workingWith.ts";
+import { isAfterEnd, STOPPED_AGAIN } from "../history/stoppedAgain.ts";
 import type { AgentSession } from "./AgentSessions.ts";
 import { describeComputers } from "./computersTold.ts";
 import { describeMade } from "./createEnvironmentTool.ts";
@@ -118,6 +119,9 @@ export const makeDelivery = Effect.fn("makeDelivery")(function* () {
   const services = yield* Effect.context<
     Access | ComputerStore | Engines | Machines | MachineTemplates | Projects | Threads
   >();
+
+  /** What this process has asked itself, which may try again with another session. */
+  const askedHere = new Set<string>();
 
   const prepareNow = Effect.fnUntraced(function* (id: Thread.ThreadId, session: Preparable) {
     const thread = yield* threads.meta(id);
@@ -334,6 +338,20 @@ export const makeDelivery = Effect.fn("makeDelivery")(function* () {
         yield* session.lease.check;
         if (isStopped()) {
           return false;
+        }
+        if (isAfterEnd(message) && !askedHere.has(messageId)) {
+          // Some engines say only after the model was asked that they have a message. Without this nobody would know of a
+          // request that has ended the server by then, and it would be made again and again.
+          if (!(yield* write(inbox.withhold(id, triedKey(messageId))))) {
+            yield* write(
+              Effect.andThen(
+                inbox.discard(messageId),
+                Effect.andThen(history.giveUp(id), history.note(id, { _tag: "Failure", text: STOPPED_AGAIN })),
+              ),
+            );
+            return false;
+          }
+          askedHere.add(messageId);
         }
         yield* session.submit({
           id: messageId,

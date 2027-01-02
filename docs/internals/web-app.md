@@ -18,7 +18,7 @@ How the app is served, loaded and kept up to date, and how it asks the server. H
 
 All requests go over one WebSocket, `/api/rpc`, with Effect RPC. Each area has a group in `domain/src/*Rpcs.ts`. Plugins share the connection, each with an RPC server of its own behind it, so one that hangs doesn't disturb the others. Each terminal has a socket of its own. Plain HTTP is left for cookies, files, webhooks and OAuth.
 
-**Sent again.** If the connection breaks before an answer, nobody knows whether the server did it. The app sends it again for half a minute. `sentAgain.ts` says for each request why that does no harm. What makes something carries an ID from the app, so it's made once. A new request doesn't compile until it says so.
+**Sent again.** If the connection breaks before an answer, nobody knows whether the server did it. The app sends it again for half a minute. `sentAgain.ts` says for each request why that does no harm. What makes something carries an ID from the app, so it's made once. A new request doesn't compile until it says so. The same goes for `DatabaseAway`, which the server answers if it lost its database before or after the commit. All other errors are told at once, as are those of a request that only reads.
 
 **Changes are told.** `changes.watch` names what changed, and the app reads those lists again. See [Database](database.md#how-changes-are-heard).
 

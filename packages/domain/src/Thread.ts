@@ -233,18 +233,15 @@ export const SendMessage = Schema.Struct({
   credentials: Schema.optionalKey(Schema.Array(SentCredential)),
   /** Has the conversation summed up before its agent gets the message. */
   sumUpFirst: Schema.optionalKey(Schema.Literal(true)),
-  /** Places in threads, as `fragmentId` writes them, whose words it hands on with the files there. */
-  forwards: Schema.optionalKey(Schema.Array(Schema.String)),
 }).check(
   Schema.makeFilter(
-    ({ text, attachmentIds, captures = [], lineComments = [], folders = [], credentials = [], forwards = [] }) =>
+    ({ text, attachmentIds, captures = [], lineComments = [], folders = [], credentials = [] }) =>
       text.trim() !== "" ||
       attachmentIds.length > 0 ||
       captures.length > 0 ||
       lineComments.length > 0 ||
       folders.length > 0 ||
       credentials.length > 0 ||
-      forwards.length > 0 ||
       "Say something",
   ),
 );
@@ -782,6 +779,8 @@ export type HandoverItem = typeof HandoverItem.Type;
 /** Why nothing goes on, where no answer says it. */
 export const FailureItem = Schema.TaggedStruct("Failure", {
   isFailover: Schema.optionalKey(Schema.Literal(true)),
+  /** Loft has the agent go on by itself, which the next message says: there is nothing to do about it. */
+  goesOn: Schema.optionalKey(Schema.Literal(true)),
   text: Schema.String,
   /** Set where the reason is that a limit is reached. */
   ...failing,

@@ -10,6 +10,7 @@ import * as Excerpt from "@loft/utils/Excerpt";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { forwardedLine } from "../access/outputs.ts";
 import { Attachments } from "../files/Attachments.ts";
 import { References } from "../references/References.ts";
 import { linksToWords } from "../search/markdownText.ts";
@@ -43,9 +44,6 @@ interface Given {
 
 const CUT = /(?:…|\.\.\.)$/;
 
-/** How much of each a person sees who is asked whether it may be sent. */
-const LONGEST_SHOWN = 1000;
-
 interface Looked extends Pick<HandedOn, "citations" | "lines"> {
   readonly attachments: ReadonlyArray<{ readonly name: string }>;
 }
@@ -53,13 +51,7 @@ interface Looked extends Pick<HandedOn, "citations" | "lines"> {
 export const shownWith = (message: string, { lines, citations, attachments }: Looked): string =>
   [
     message,
-    ...citations.map(({ words, way = [] }, index) => {
-      const shown = words === "" ? (lines[index]?.label ?? "") : Excerpt.counted(words, LONGEST_SHOWN);
-      const comments = way.flatMap(({ comment = "" }) =>
-        comment === "" ? [] : [`, and beside it: “${Excerpt.counted(comment, LONGEST_SHOWN)}”`],
-      );
-      return `Forwarded: “${shown}”${comments.join("")}`;
-    }),
+    ...citations.map((one, index) => forwardedLine(one, lines[index]?.label ?? "")),
     ...(attachments.length === 0 ? [] : [`Files: ${attachments.map(({ name }) => name).join(", ")}`]),
   ].join("\n\n");
 

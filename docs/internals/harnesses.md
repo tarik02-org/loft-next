@@ -67,11 +67,22 @@ The server can be killed at any point. What the next one does:
 | It stopped                              | Then                                                                 |
 | --------------------------------------- | -------------------------------------------------------------------- |
 | before a message was submitted          | it is in the inbox, and is submitted                                 |
-| while a model answered                  | the harness asks again, or a `Restart` message tells the agent       |
+| while a model answered                  | a `Restart` message asks the agent to go on, [once](#once)           |
 | while a `resumable` call ran            | the call runs again under its ID. A command is found in its terminal |
 | while another call ran                  | the agent is told that nobody knows how far it got                   |
 | between the harness's record and Loft's | the harness tells it again, with the same `nativeId`                 |
 | after the last item                     | the thread becomes idle                                              |
+
+### Once
+
+A request can be what ends the server, and each one costs money. So Loft asks for an answer that was cut off once more and no oftener, and then the thread waits for **Continue**. If a command or an answer came in between, the next crash counts anew. Nobody counts in memory: what the thread has since the last `Restart` says it, so a crash or another server changes nothing.
+
+- **Pi** ends such a run with `isCutOff`. `goesOnFrom` in `history/recording.ts` writes `goesOn` on that failure, and leaves the cut-off text out. `threads/fallingBack.ts` posts the `Restart`.
+- **Other harnesses** go through `agent/recovery.ts`. They may say late that they took a message in. So `agent/delivery.ts` notes each `Restart` before it submits it, and a second server that finds the note gives up.
+- **Stop** counts, also if the server died before it could obey: `agent/leftStops.ts`.
+- What may have run isn't run again. The table above holds for the turn that goes on, too.
+
+### A planned stop
 
 A server that is _told_ to stop does better: it asks each session to `pause`, waits for answers that are being written, and gives the threads to the next one. It also waits for calls that no other server can go on with, such as an edit or a non-repeatable call to a plugin or MCP server. They say `CallNeedsEnd` after permission and before the change. A harness without `pause` has `callsEnd` for these alone. Reads, idempotent calls and those that find their work by call ID can start over without holding up the next server.
 

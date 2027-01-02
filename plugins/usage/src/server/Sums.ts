@@ -89,7 +89,7 @@ export const makeSums = Effect.fn("makeSums")(function* () {
   const passedOn: Sums["Service"]["passedOn"] = Effect.fn("Sums.passedOn")(function* (from, to) {
     yield* query(sql`
       WITH gone AS (
-        DELETE FROM plugin_usage.by_quarter WHERE project_id = ANY(${uuids(from)}::text[]::uuid[]) RETURNING *
+        DELETE FROM plugin_usage.by_quarter WHERE project_id = ANY(${uuids(from)}::uuid[]) RETURNING *
       )
       ${add(sql`
         SELECT quarter, ${to}::uuid, model, sum(input), sum(output), sum(cache_read), sum(cache_write), sum(cost),
@@ -141,8 +141,8 @@ export const makeSums = Effect.fn("makeSums")(function* () {
       SELECT (${last.map(DateTime.formatIsoDate)}::text[])[nth] AS day, "projectId", model, input, output, "cacheRead",
         "cacheWrite", cost, unpriced
       FROM (
-        SELECT width_bucket(quarter, ${last.map(DateTime.formatIso)}::text[]::timestamptz[]) AS nth,
-          CASE WHEN project_id = ANY(${uuids(shared)}::text[]::uuid[]) THEN project_id::text END AS "projectId", model,
+        SELECT width_bucket(quarter, ${last.map(DateTime.formatIso)}::timestamptz[]) AS nth,
+          CASE WHEN project_id = ANY(${uuids(shared)}::uuid[]) THEN project_id::text END AS "projectId", model,
           sum(input)::float8 AS input, sum(output)::float8 AS output, sum(cache_read)::float8 AS "cacheRead",
           sum(cache_write)::float8 AS "cacheWrite", sum(cost) AS cost, sum(unpriced)::float8 AS unpriced
         FROM plugin_usage.by_quarter WHERE quarter >= ${timeOf(DateTime.toEpochMillis(last[0]))}

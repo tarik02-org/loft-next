@@ -11,8 +11,8 @@ const zones = [
 ];
 
 it("says where words leave their zone, and nothing where they stay", () => {
-  expect(zoneLeft(zones, work, { name: "Garden", zoneId: home })).toBe("This moves it from the zone Work to Home.");
-  expect(zoneLeft(zones, work, { name: "Tides", zoneId: work })).toBeUndefined();
+  expect(zoneLeft(zones, work, home)).toBe("This moves it from the zone Work to Home.");
+  expect(zoneLeft(zones, work, work)).toBeUndefined();
 });
 
 const project = (id: string, name: string, parentId: string | null = null) => ({

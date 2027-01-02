@@ -9,12 +9,16 @@ import * as Effect from "effect/Effect";
 import { isOfOthers } from "./Mark.ts";
 import { ItemStore } from "./ItemStore.ts";
 import type { NewItem } from "./store.ts";
+import { isAfterEnd } from "./stoppedAgain.ts";
 import { SessionStore } from "./SessionStore.ts";
 import { TellingStore } from "./TellingStore.ts";
 import { aroundMessage, canWake, isFromOutside, isNewWord, isThrottled, staysInPlace } from "./throttled.ts";
 import { ThreadInbox } from "./ThreadInbox.ts";
 import { ThreadStore } from "./ThreadStore.ts";
 import { makeTurnCursors } from "./turnCursor.ts";
+
+/** What an agent hears, and what it does. */
+const STEPS = ["User", "Report", "Outcome", "Wake", "Restart", "Assistant", "ToolResult"] as const;
 
 const inferredFailure = (reason: string, stopped: boolean, limit: Thread.Limit | undefined) =>
   providerFailure(reason, undefined, stopped ? "cancelled" : limit === undefined ? undefined : "rate_limit");
@@ -27,6 +31,16 @@ export const makeRecording = Effect.fn("makeRecording")(function* () {
   const sessions = yield* SessionStore;
   const tellings = yield* TellingStore;
   const inbox = yield* ThreadInbox;
+
+  /**
+   * Whether the agent goes on by itself where its server ended in the middle of an answer. Once, until it gets any
+   * further: a request that ends each server would be paid for again and again. Nor if a person has stopped it: the
+   * order for that may be gone before the thread is at rest.
+   */
+  const goesOnFrom = Effect.fnUntraced(function* (threadId: Thread.ThreadId) {
+    const [last] = yield* items.read({ threadId }, { kinds: STEPS, most: { count: 1, from: "end" } });
+    return !isAfterEnd(last?.content) && !(yield* threads.hasLeftStop(threadId));
+  });
 
   return Effect.fnUntraced(function* (sessionId: EngineSessionId, events: ReadonlyArray<EngineEvent>) {
     const session = yield* sessions.telling(sessionId);
@@ -59,6 +73,8 @@ export const makeRecording = Effect.fn("makeRecording")(function* () {
       known.set(nativeId, own);
       return own;
     };
+    const goesOn =
+      events.some((event) => event._tag === "Ended" && event.isCutOff === true) && (yield* goesOnFrom(threadId));
     for (const event of events) {
       if ("nativeId" in event && known.has(event.nativeId)) {
         continue;
@@ -116,6 +132,11 @@ export const makeRecording = Effect.fn("makeRecording")(function* () {
         case "Item": {
           yield* turn.work(next(), "other");
           const { content, nativeId } = event;
+          if (goesOn && content._tag === "Assistant" && content.stopped === true) {
+            // The model does not know it, and writes all of the answer anew.
+            yield* turn.use(event.used);
+            break;
+          }
           if (content._tag === "Assistant" && content.error !== null && content.failureKind === undefined) {
             const failure = inferredFailure(content.error, content.stopped === true, content.limit);
             add({ ...content, ...failure }, nativeId);
@@ -155,6 +176,7 @@ export const makeRecording = Effect.fn("makeRecording")(function* () {
               ...(retryAfter === undefined ? {} : { retryAfter }),
               ...(limit === undefined ? {} : { limit }),
               ...(isUnable === undefined ? {} : { isUnable }),
+              ...(goesOn ? { goesOn } : {}),
             });
           }
           turn.end(state, next() - 1);

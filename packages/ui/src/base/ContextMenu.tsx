@@ -30,7 +30,8 @@ export interface MenuAction {
   readonly disabled?: boolean;
   /** For one that is on or off. */
   readonly isChecked?: boolean;
-  readonly onSelect: () => void;
+  /** Hears of what was pressed, for what opens beside that. */
+  readonly onSelect: (pressed?: { readonly currentTarget: Element }) => void;
 }
 interface Submenu {
   readonly label: string;

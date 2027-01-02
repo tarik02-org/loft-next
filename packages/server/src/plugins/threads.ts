@@ -145,9 +145,7 @@ export const makePluginThreads = Effect.fn("makePluginThreads")(function* () {
         }
       }),
       line: (ids) =>
-        line(
-          sql`b.is_current AND ${ids === undefined ? sql`true` : sql`b.thread_id = ANY(${uuids(ids)}::text[]::uuid[])`}`,
-        ),
+        line(sql`b.is_current AND ${ids === undefined ? sql`true` : sql`b.thread_id = ANY(${uuids(ids)}::uuid[])`}`),
       isShown: (position) => isShown(position),
       zones: sql`(
         SELECT b.id AS branch_id, p.zone_id FROM branches b

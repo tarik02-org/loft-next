@@ -14,6 +14,8 @@ export const Checkout = Schema.Struct({
   environmentId: EnvironmentId,
   /** What the environment is called. */
   environment: Schema.String,
+  /** Whether commands begin in it there. */
+  isMain: Schema.Boolean,
 });
 export type Checkout = typeof Checkout.Type;
 

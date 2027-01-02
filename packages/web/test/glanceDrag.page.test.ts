@@ -91,6 +91,7 @@ const checkout = (id: string, path: string) => ({
   path,
   environmentId: builder,
   environment: "builder",
+  isMain: true,
 });
 const item = (kind: ItemRef["kind"], number: number): ItemRef => ({
   accountId: AccountId.make("mira"),

@@ -4,14 +4,17 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
 import { compareMigrations, NotAlone, runMigrations } from "@loft/database/migrating";
 import { rows } from "@loft/database/Store";
 import { postgresOptions } from "@loft/database/statements";
 import { unwatched } from "@loft/database/unwatched";
 import { runUpgrades } from "@loft/database/upgrades";
 import { isOwnBuild } from "@loft/domain/Update";
+import * as ErrorText from "@loft/utils/ErrorText";
 
 import { CHANNEL, LEAVING } from "../changes/watchedTables.ts";
 import { clustered } from "../cluster/config.ts";
@@ -211,6 +214,30 @@ const migrated = <E, R>(client: Layer.Layer<SqlClient.SqlClient, E, R>) =>
     client,
   );
 
+/** As PgBouncer says it. */
+const isRefusal = (error: SqlError.SqlError) =>
+  ErrorText.causesOf(error).some(({ message }) => message.includes("unsupported startup parameter"));
+
+/** With `settings`, which have to be, and with those for the planner, unless a pooler refuses connections that bring any. */
+const postgres = (url: Redacted.Redacted, settings: Readonly<Record<string, string>>) => {
+  const { startupParameters, ...options } = postgresOptions(url);
+  return PgClient.layerFrom(
+    PgClient.make({ ...options, startupParameters: { ...startupParameters, ...settings } }).pipe(
+      // It connects only now.
+      Effect.tap((sql) => sql`SELECT 1`),
+      // BOUNDARY: a pooler says it as any other failure to connect.
+      Effect.catchIf(isRefusal, () =>
+        Effect.andThen(
+          Effect.logWarning(
+            "The pooler before PostgreSQL refuses the settings Loft connects with. Set jit to off and random_page_cost to 1.1 for its user there, or many questions take longer",
+          ),
+          PgClient.make({ ...options, startupParameters: settings }),
+        ),
+      ),
+    ),
+  );
+};
+
 /** PostgreSQL at `LOFT_DATABASE_URL`; without it, a PGlite database in the data directory. */
 export const DatabaseLive = Layer.unwrap(
   Effect.gen(function* () {
@@ -240,11 +267,8 @@ export const DatabaseLive = Layer.unwrap(
         ),
       onSome: (value) =>
         migrated(
-          PgClient.layer({
-            ...postgresOptions(value),
-            // A frozen process must not pin a lease row beyond recovery.
-            ...(isClustered ? { startupParameters: { idle_in_transaction_session_timeout: "30s" } } : {}),
-          }),
+          // What one that is frozen or cut off has locked would hold up the others, whose connections all wait for it.
+          postgres(value, isClustered ? { idle_in_transaction_session_timeout: "10s" } : {}),
         ),
     });
   }),

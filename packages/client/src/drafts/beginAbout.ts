@@ -1,6 +1,7 @@
 import { documentOf } from "@loft/domain/documentOf";
 import { renderMention } from "@loft/domain/Mention";
 import type { Mention } from "@loft/domain/Mention";
+import type { ProjectId } from "@loft/domain/Project";
 import type { Thread } from "@loft/domain/Thread";
 import type { ZoneId } from "@loft/domain/Zone";
 import { isIn } from "@loft/domain/Zones";
@@ -50,15 +51,31 @@ export function beginAbout(
 
 const about = (mention: Mention): MessageDraft => ({ document: documentOf(`${renderMention(mention)} `), files: [] });
 
+/** Begins one more thread in a project, whose message quotes something already, and answers with the ID of its draft. */
+export function beginQuoting(
+  store: ListedStore,
+  projectId: ProjectId,
+  citations: NonNullable<MessageDraft["citations"]>,
+): string {
+  const id = crypto.randomUUID();
+  const parts = threadDraft(store, id, { at: projectId, isBeside: true });
+  parts.set(draftAt(MESSAGE), { document: null, files: [], citations } satisfies MessageDraft);
+  return id;
+}
+
 /** Wait for the whole project view: the copy on the device has no drafts. */
-export function addMention({ id, projectId }: Thread, tab: string, mention: Mention) {
+export function addToMessage({ id, projectId }: Thread, tab: string, added: MessageDraft) {
   withViews(
     projectId,
     (store) => {
       // Show the reply without discarding the draft of a message being edited.
       store.set({ tab, key: EDITING }, undefined);
-      changeMessage({ store, name: draftIn(id) }, (written) => withWritten(written, about(mention)));
+      changeMessage({ store, name: draftIn(id) }, (written) => withWritten(written, added));
     },
     "whole",
   );
 }
+
+export const addMention = (thread: Thread, tab: string, mention: Mention) => {
+  addToMessage(thread, tab, about(mention));
+};

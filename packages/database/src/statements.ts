@@ -78,14 +78,37 @@ export const partOf =
   (effect: Effect.Effect<A, E, R>): Effect.Effect<A | B, E | F, R | Q> =>
     Effect.flatMap(InTransaction, (isIn): Effect.Effect<A | B, E | F, R | Q> => (isIn ? effect : whole(effect)));
 
-/** Large rows, such as Pi's history with images or long tool outputs, exceed `@effect/sql-pg`'s 16 MiB default. */
-export const postgresOptions = (url: Redacted.Redacted) => ({ url, maxMessageSize: 256 * 1024 * 1024 });
+/**
+ * What PostgreSQL takes for granted fits long reports on slow disks. Loft asks small things: compiling a statement takes
+ * longer than most of them, and where it guesses too many rows, it reads a whole table in place of an index.
+ */
+const PLANNING = { jit: "off", random_page_cost: "1.1" };
 
-/** Whether what failed, or what made it fail, was that the database is away for now. */
+/** Large rows, such as Pi's history with images or long tool outputs, exceed `@effect/sql-pg`'s 16 MiB default. */
+export const postgresOptions = (url: Redacted.Redacted) => ({
+  url,
+  maxMessageSize: 256 * 1024 * 1024,
+  startupParameters: PLANNING,
+});
+
+/** PostgreSQL is told to stop, has crashed, or is only just starting. */
+const ENDING = /^57P0[123]$/;
+const reasonOf = (error: unknown) => ErrorText.causesOf(error).find(SqlError.isSqlError)?.reason;
+
+/** Whether the connection to the database was lost or not made: what was asked may be done or not. */
+export function isUnreachable(error: unknown): boolean {
+  const reason = reasonOf(error);
+  return (
+    // The driver closes the connection on a row it cannot parse. Waiting will not make that row any smaller.
+    (reason?._tag === "ConnectionError" && !Predicate.isTagged(reason.cause, "PgProtocolParseError")) ||
+    (Predicate.hasProperty(reason?.cause, "code") && ENDING.test(String(reason.cause.code)))
+  );
+}
+
+/** Whether what failed, or what made it fail, was that the database is away for now, or that others were in the way. */
 export function isOutage(error: unknown): boolean {
-  const reason = ErrorText.causesOf(error).find(SqlError.isSqlError)?.reason;
-  // The driver closes the connection on a row it cannot parse. Waiting will not make that row any smaller.
-  return reason !== undefined && reason.isRetryable && !Predicate.isTagged(reason.cause, "PgProtocolParseError");
+  const reason = reasonOf(error);
+  return isUnreachable(error) || (reason?._tag !== "ConnectionError" && reason?.isRetryable === true);
 }
 
 /** The database did not answer, or others were in the way each time: `cause` has which. The same may well work later. */

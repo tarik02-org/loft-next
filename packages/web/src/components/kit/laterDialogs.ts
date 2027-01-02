@@ -14,9 +14,6 @@ export const NewEnvironmentDialog = dialogLater(() =>
 export const NewRuleDialog = dialogLater(() =>
   import("#/components/permissions/NewRuleDialog.tsx").then((part) => part.NewRuleDialog),
 );
-export const ForwardDialog = dialogLater(() =>
-  import("#/components/timeline/ForwardDialog.tsx").then((part) => part.ForwardDialog),
-);
 export const FolderDialog = dialogLater(() =>
   import("#/components/folders/FolderDialog.tsx").then((part) => part.FolderDialog),
 );

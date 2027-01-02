@@ -64,7 +64,7 @@ export const makeLinkStore = Effect.fn("makeLinkStore")(function* () {
 
   const around: LinkStore["Service"]["around"] = Effect.fn("LinkStore.around")((id, { started, spoken }) =>
     shown(sql`(
-      thread_id = ${uuid(id)} OR (is_own AND thread_id = ANY(${uuids(started)}::text[]::uuid[]))
+      thread_id = ${uuid(id)} OR (is_own AND thread_id = ANY(${uuids(started)}::uuid[]))
       OR (address, lower(repository), kind, number) IN (
         SELECT s.address, lower(s.repository), s.kind, s.number
         FROM json_to_recordset(${JsonText.of(spoken)}::text::json) AS s(address text, repository text, kind text, number integer)
@@ -81,8 +81,8 @@ export const makeLinkStore = Effect.fn("makeLinkStore")(function* () {
       SELECT id::text, thread_id::text AS "threadId", ${refOf} AS ref, passive,
         ${millisOf(sql, sql`coalesce(watched_at, created_at)`)} AS since
       FROM plugin_coding.links
-      WHERE (watched OR id = ANY(${uuids(scripts)}::text[]::uuid[])) AND NOT hidden
-        AND ${threads === undefined ? sql`true` : sql`thread_id = ANY(${uuids(threads)}::text[]::uuid[])`}
+      WHERE (watched OR id = ANY(${uuids(scripts)}::uuid[])) AND NOT hidden
+        AND ${threads === undefined ? sql`true` : sql`thread_id = ANY(${uuids(threads)}::uuid[])`}
       ORDER BY created_at, number
     `,
       ).pipe(asWatched),
@@ -114,14 +114,14 @@ export const makeLinkStore = Effect.fn("makeLinkStore")(function* () {
     pace: { watched, heard, confirmed, shown: others, quiet },
   }) {
     const [rarely, less] = quiet;
-    const isAmong = (ids: Iterable<ThreadId>) => sql`thread_id = ANY(${uuids([...ids])}::text[]::uuid[])`;
+    const isAmong = (ids: Iterable<ThreadId>) => sql`thread_id = ANY(${uuids([...ids])}::uuid[])`;
     const settled = [...putAway].flatMap(([id, by]) => (by === "project" ? [id] : []));
-    const isWaited = sql`((watched OR id = ANY(${uuids(scripts)}::text[]::uuid[])) AND NOT ${isAmong(putAway.keys())})`;
+    const isWaited = sql`((watched OR id = ANY(${uuids(scripts)}::uuid[])) AND NOT ${isAmong(putAway.keys())})`;
     const isUnconfirmed = sql`(seen->>'isPassing' = 'true' AND seen->>'checked' IS DISTINCT FROM 'passing')`;
     return yield* shown(sql`
       (${isWaited} OR (
         ${isOpen} AND ${isShown}::boolean AND (NOT ${isAmong(settled)} OR looked_at IS NULL OR looked_at < stirred_at)
-      )) AND NOT account_id = ANY(${uuids(resting)}::text[]::uuid[])
+      )) AND NOT account_id = ANY(${uuids(resting)}::uuid[])
       AND (looked_at IS NULL OR looked_at < ${timeOf(at)} - CASE
         WHEN ${isWaited} AND heard_until > ${timeOf(at)} AND problem IS NULL
           THEN (CASE WHEN ${isUnconfirmed} THEN ${confirmed} ELSE ${heard} END)::interval

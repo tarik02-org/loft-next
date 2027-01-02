@@ -98,10 +98,10 @@ beforeEach(() => {
 });
 
 const popup = () => document.querySelector("[data-slot=popover-popup]");
-const rows = () => [...(popup()?.querySelectorAll("button") ?? [])];
+const rows = () => [...(popup()?.querySelectorAll<HTMLElement>("[role=option]") ?? [])];
 const rowOf = (name: string) => rows().find(({ textContent }) => textContent.startsWith(name));
 const openPicker = async () => {
-  document.querySelector<HTMLElement>('main button[aria-label^="Environments:"]')?.click();
+  document.querySelector<HTMLElement>('main button[aria-label^="Equipment:"]')?.click();
   await app.until("the environments", () => rowOf("Over SSH…") !== undefined);
 };
 const closePicker = async () => {
@@ -178,16 +178,18 @@ it("searches many templates with the environments", async () => {
     });
   }
   await app.until("the one that is meant", () => rowOf("rack-1")?.textContent === "rack-12Sandbox");
-  expect(rows().map(({ textContent }) => textContent)).toEqual(["rack-12Sandbox", "Over SSH…", "With Loft Link…"]);
+  expect(rows().map(({ textContent }) => textContent)).toEqual(["rack-12Sandbox"]);
   await closePicker();
 });
 
 it("has sandboxes apart from what somebody added, in the picker", async () => {
   await openPicker();
   await app.until("the sandboxes", () => rowOf("node-1") !== undefined);
-  expect([...(popup()?.querySelectorAll("[role=group] [role=group] > p") ?? [])].map((one) => one.textContent)).toEqual(
-    ["Sandboxes", "New"],
-  );
+  const groups = [...(popup()?.querySelectorAll("[role=listbox] [role=group]") ?? [])];
+  expect(groups.map(({ firstElementChild }) => firstElementChild?.textContent)).toEqual([
+    "Sandboxes",
+    "New environment",
+  ]);
   await closePicker();
 });
 

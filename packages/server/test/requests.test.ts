@@ -15,6 +15,7 @@ import { expect, layer } from "@effect/vitest";
 import { AgentRunner } from "../src/agent/AgentRunner.ts";
 import { Access } from "../src/access/Access.ts";
 import { Requests } from "../src/access/Requests.ts";
+import { Catalog } from "../src/catalog/Catalog.ts";
 import { Changes } from "../src/changes/Changes.ts";
 import { Projects } from "../src/projects/Projects.ts";
 import { environment, outcomeIn, quiet, removeProject, say, start, thread, zone } from "./support/loft/acting.ts";
@@ -295,6 +296,36 @@ layer(LoftThatStops(), { excludeTestServices: true, timeout: "1 minute" })((it) 
         });
         const refused = yield* makeMoment().within(asking);
         expect(refused.message).toContain("do not allow this");
+      }),
+    ),
+  );
+
+  it.effect("holds a call to what its zone says since a message is prepared", () =>
+    onServer(
+      Effect.gen(function* () {
+        const { started, project } = yield* chat;
+        const catalog = yield* Catalog;
+        const { id: level } = yield* catalog.createLevel({
+          name: "No search",
+          lines: [ofTool(SEARCH, "never")],
+          makeDefault: false,
+        });
+        const search = Effect.flatMap(Access, (access) =>
+          access.check(
+            { threadId: started.id, callId: CallId.make("c") },
+            { kind: "tool.call", target: SEARCH, detail: "" },
+          ),
+        );
+        const asking = Effect.gen(function* () {
+          yield* (yield* Projects).equipped(started.projectId);
+          yield* search;
+          yield* catalog.updateZone(project.zoneId, { settings: { level } });
+          const kept = (yield* catalog.zones).find(({ id }) => id === project.zoneId);
+          return { kept, refused: yield* Effect.flip(search) };
+        });
+        const { kept, refused } = yield* makeMoment().within(asking);
+        expect(kept?.settings).toEqual({});
+        expect(refused.message).toContain("No search");
       }),
     ),
   );

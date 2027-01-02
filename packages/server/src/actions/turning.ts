@@ -40,7 +40,7 @@ export const editMessage = Effect.fn("editMessage")(function* (
   if (key !== undefined && (yield* ask((yield* ThreadInbox).has(id, key)))) {
     return yield* (yield* AgentRunner).wake(id);
   }
-  const message = { ...(yield* readBefore(edited.message)), through };
+  const message = yield* readBefore(edited.message, { threadId: id, position: edited.position, through });
   const keep = yield* withServerSkills(id, withLineComments(message.text, message.lineComments));
   // Also if what comes after the message failed: that is stored by then.
   return yield* Effect.ensuring(

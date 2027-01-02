@@ -163,7 +163,7 @@ export const makeProjects = Effect.fn("makeProjects")(function* () {
     return yield* get(id);
   });
 
-  const { configured, equipped, saidIn } = yield* makeEquipped();
+  const { configured, equipped, saidIn, settingsIn, settingsOfMany } = yield* makeEquipped();
 
   const nextSettlement = Queue.take(settlements);
   const settledThread: Projects["Service"]["settledThread"] = Effect.fn("Projects.settledThread")(({ id, projectId }) =>
@@ -380,10 +380,6 @@ export const makeProjects = Effect.fn("makeProjects")(function* () {
     return yield* ask(store.copyWords(from, to));
   });
 
-  const settingsIn: Projects["Service"]["settingsIn"] = Effect.fn("Projects.settingsIn")((id) =>
-    Effect.map(configured(id), ({ settings }) => settings),
-  );
-
   const settingsOf: Projects["Service"]["settingsOf"] = Effect.fn("Projects.settingsOf")(function* (thread) {
     const { layers, settings } = yield* configured(thread.projectId);
     const own = Settings.layerOfThread(thread, yield* Clock.currentTimeMillis);
@@ -437,6 +433,7 @@ export const makeProjects = Effect.fn("makeProjects")(function* () {
     copyEquipment,
     equipped,
     settingsIn,
+    settingsOfMany,
     saidIn,
     settingsOf,
     layout: layoutInProjects,

@@ -1,3 +1,5 @@
+import { isUnreachable } from "@loft/database/statements";
+import { DATABASE_AWAY } from "@loft/domain/databaseAway";
 import type { PluginId } from "@loft/domain/Plugin";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -8,6 +10,7 @@ import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import type * as Rpc from "effect/rpc/Rpc";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import type { FromServerEncoded } from "effect/rpc/RpcMessage";
+import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import * as RpcSchema from "effect/rpc/RpcSchema";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RpcServer from "effect/rpc/RpcServer";
@@ -39,7 +42,25 @@ const inTurn = <A, E, R>(answer: Effect.Effect<A, E, R>) =>
 export const NOT_ALLOWED = "This access may not do that";
 const isNotAllowed = (defect: unknown) => Predicate.hasProperty(defect, "message") && defect.message === NOT_ALLOWED;
 
+/**
+ * The request may be done or not. It is told apart, as the app sends it again then: `sendingAgain.ts`. The `DatabaseAway`
+ * of stores is not that alone: it is a conflict too, and a statement that took too long.
+ */
+class Unreachable extends Schema.TaggedError<Unreachable>()("DatabaseUnreachable", { cause: Schema.Defect() }) {
+  override readonly message = DATABASE_AWAY.message;
+}
+const isUnreached = (defect: unknown) => Predicate.hasProperty(defect, "name") && defect.name === "DatabaseUnreachable";
+/** Around each handler, as the answer is written already where `onRequest` could look at it. */
+class Reaching extends RpcMiddleware.Service<Reaching>()("@loft/server/rpc/Reaching") {}
+const reaching = Reaching.of((answer) =>
+  Effect.catchDefect(answer, (defect) =>
+    Effect.die(isUnreachable(defect) ? new Unreachable({ cause: defect }) : defect),
+  ),
+);
+
 const BROKEN = { name: "Error", message: "Something went wrong in the server. Its log says what." };
+
+const told = (defect: unknown) => (isUnreached(defect) ? DATABASE_AWAY : isNotAllowed(defect) ? defect : BROKEN);
 
 /**
  * Hides what broke here, which is in the log already. What is wrong with a request itself is told, as its sender has
@@ -53,7 +74,7 @@ const withoutInternals = (response: FromServerEncoded, isRefusal: boolean): From
     return response;
   }
   const cause = response.exit.cause.map((reason) =>
-    reason._tag === "Die" && !isNotAllowed(reason.defect) ? { ...reason, defect: BROKEN } : reason,
+    reason._tag === "Die" ? { ...reason, defect: told(reason.defect) } : reason,
   );
   return { ...response, exit: { ...response.exit, cause } };
 };
@@ -122,9 +143,12 @@ const serverOf = <Rpcs extends Rpc.Any>(group: RpcGroup.RpcGroup<Rpcs>, of?: OfP
     return rpc !== undefined && RpcSchema.isStreamSchema(rpc.successSchema);
   };
 
+  // SAFETY: it asks nothing of the handlers and adds no error, and is provided below.
+  const served = group.middleware(Reaching) as unknown as typeof group;
+
   return Effect.fnUntraced(function* (protocol: RpcServer.Protocol["Service"]) {
     const refused = new Set<string>();
-    yield* RpcServer.make(group, {
+    yield* RpcServer.make(served, {
       // Otherwise one that breaks ends all others of its connection.
       disableFatalDefects: true,
       ...(plugin === undefined ? {} : { spanPrefix: plugin, spanAttributes: { "loft.plugin": plugin } }),
@@ -139,6 +163,7 @@ const serverOf = <Rpcs extends Rpc.Any>(group: RpcGroup.RpcGroup<Rpcs>, of?: OfP
             : turns.withPermit(of === undefined ? answer : of.counted(answer)),
         ).pipe(named(tag, payload)),
     }).pipe(
+      Effect.provideService(Reaching, reaching),
       Effect.provideService(RpcServer.Protocol, {
         ...protocol,
         send: (clientId, response, transferables) =>
