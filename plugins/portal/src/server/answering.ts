@@ -15,7 +15,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { ENTER, PLUGIN } from "../topics.ts";
 import { makePassing } from "./NodePassing.ts";
 import { Crafts } from "./Crafts.ts";
-import { HEADERS, isForPage, leadTo, pageInstead } from "./pages.ts";
+import { HEADERS, isForPage, isVisit, leadTo, pageInstead } from "./pages.ts";
 import { DOOR, Portals } from "./Portals.ts";
 import type { StoredPortal } from "./PortalStore.ts";
 import { HOW_FAR, makeWaking } from "./waking.ts";
@@ -121,7 +121,7 @@ export const makeAnswering = Effect.fn("makeAnswering")(function* () {
       Effect.raceFirst(Effect.as(portals.over(portal), HttpServerResponse.empty({ status: 503 }))),
       // What asks in the background wakes nothing: a tab that is forgotten would do so for days.
       Effect.catchTag("EnvironmentUnavailable", (error) =>
-        mayWake && isForPage(request)
+        mayWake && isVisit(request)
           ? Effect.flatMap(sought, (one) =>
               one.environment.target._tag === "Made" ? waking.page(one) : Effect.fail(error),
             )

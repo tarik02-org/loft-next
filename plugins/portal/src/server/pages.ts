@@ -8,6 +8,10 @@ export const HEADERS = {
   "referrer-policy": "no-referrer",
   "x-robots-tag": "noindex",
 };
+/** Whether a person goes to the page, and no page that is open fetches it. Older browsers don't say. */
+export const isVisit = (request: HttpServerRequest.HttpServerRequest): boolean =>
+  isForPage(request) && (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate";
+
 /** Beside a 503, for scripts that ask again by themselves. In seconds. */
 export const RETRY_AFTER = { "retry-after": "5" };
 const POLICY = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'";

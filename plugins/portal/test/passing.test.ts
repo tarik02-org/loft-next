@@ -460,12 +460,15 @@ layer(All, { excludeTestServices: true })("a portal", (it) => {
         yield* asked(open, HOW_FAR),
         yield* asked(portal, HOW_FAR),
         yield* asked(portal, "/news", { headers: { cookie } }),
+        // An open page that fetches HTML, as Turbo does for a link under the pointer.
+        yield* asked(portal, "/news", { headers: { ...PAGE, cookie, "sec-fetch-mode": "cors" } }),
         yield* asked(portal, "/", { method: "POST", body: "x", headers: { ...PAGE, cookie } }),
       ];
       expect(answers.map(({ status, headers }) => [status, headers["retry-after"]])).toEqual([
         [503, "5"],
         [503, "5"],
         [401, undefined],
+        [503, "5"],
         [503, "5"],
         [503, "5"],
       ]);
