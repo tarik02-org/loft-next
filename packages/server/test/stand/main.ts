@@ -26,7 +26,7 @@ const AT_ONCE: Readonly<Record<JobName, number>> = {
   command: 3,
   steps: 3,
   subagents: 2,
-  answer: 2,
+  answer: 4,
   question: 2,
   automation: 4,
   terminal: 2,

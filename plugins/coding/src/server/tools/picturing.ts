@@ -38,7 +38,8 @@ export const Files = {
 };
 type Files = typeof Files.files.Type;
 /** What agents are told of it once for all tools of a set. */
-export const SHOWING = "`files` are pictures from here that your text shows by `![what it is](path)`.";
+export const SHOWING =
+  "To show a picture from here, name it in `files`, and put `![what it is](path)` with the same path into the text.";
 
 /** Where a text goes. It has no number before it is there. */
 export type Goal = RepositoryRef & Partial<Pick<ItemRef, "number">>;
@@ -90,6 +91,7 @@ export const makePicturing = Effect.fn("makePicturing")(function* () {
     const given = new Set(files.map(({ path }) => path));
     const left = texts
       .flatMap((text) => picturesIn(text ?? ""))
+      .map((address) => address.replace(/^file:\/\/(?=\/)/, ""))
       .filter((address) => address.startsWith("/") && !given.has(address) && !given.has(decoded(address)));
     if (left.length === 0) {
       return;

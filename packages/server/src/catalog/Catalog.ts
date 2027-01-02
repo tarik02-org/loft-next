@@ -65,6 +65,11 @@ export class Catalog extends Context.Service<
     /** All that names it has the other one from then on. */
     readonly removeLevel: (id: LevelId, replacedBy: LevelId) => Effect.Effect<void, Rejected>;
     readonly environments: Effect.Effect<ReadonlyArray<Environment.Environment>>;
+    /** Of `environments`, those with one of these IDs or names. */
+    readonly environmentsAmong: (which: {
+      readonly ids: ReadonlyArray<Environment.EnvironmentId>;
+      readonly names: ReadonlyArray<string>;
+    }) => Effect.Effect<ReadonlyArray<Environment.Environment>>;
     /** Also one that was deleted, as conversations still speak of it. */
     readonly environment: (id: Environment.EnvironmentId) => Effect.Effect<Environment.Environment, NotFound>;
     /** Those that are reached with a credential, also broken ones. */

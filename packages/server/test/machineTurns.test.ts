@@ -74,6 +74,7 @@ const place = Effect.fnUntraced(function* (atOnce: number) {
     }),
     Layer.mock(Projects, {
       settingsIn: () => Effect.sync(() => Settings.resolve(Settings.layersOf({}, undefined, []))),
+      settingsOfMany: Effect.succeed(() => Effect.sync(() => Settings.resolve(Settings.layersOf({}, undefined, [])))),
       equipped: () =>
         Effect.sync(() =>
           equippedOf(PIER, {

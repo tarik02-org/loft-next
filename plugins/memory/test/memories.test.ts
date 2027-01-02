@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 
 import type { MemoryScope } from "../src/Memory.ts";
+import { NOTES } from "./harborNotes.ts";
 import { created, fact, makeMemoryHost } from "./memoryHost.ts";
 
 const GLOBAL: MemoryScope = { _tag: "Global" };
@@ -25,6 +26,7 @@ it.effect("keeps what an agent saves for the repository, for all projects of the
     const read = yield* textOf(second, "get", { names: ["test-database"] });
     expect(saved).toContain(`[repository ${APP}] test-database`);
     expect(found).toContain(`[repository ${APP}] test-database: About test-database`);
+    expect(found).not.toContain("None has");
     for (const part of ["All of test-database.", "version: 1", "User: “use the second one”"]) {
       expect(read).toContain(part);
     }
@@ -386,6 +388,7 @@ it.effect("tells a program outside of no memory that it does not reach, whicheve
     const there = yield* ask("save", { id, version, body: "Other" });
     const never = yield* ask("save", { id: "ID", version, body: "Other" });
     const read = yield* ask("get", { names: ["taste", id] });
+    const alike = yield* ask("search", { query: "taste missing" });
     const { text, about } = yield* listOf(at);
     expect(taken).toMatchObject({ isError: true, text: expect.stringContaining("does not reach") });
     expect(taken.text).not.toContain("ID");
@@ -394,6 +397,7 @@ it.effect("tells a program outside of no memory that it does not reach, whicheve
     expect([stale, there]).toEqual([never, never]);
     expect(yield* asksAbout(at, "save", { id, version, body: "Other" })).not.toEqual(["change global/taste"]);
     expect(read.isError).toBe(true);
+    expect(alike.text).toBe("No memory.");
     expect(listed(text)).toEqual([]);
     expect(text).toContain("Which there are is not listed");
     expect(about).toEqual([]);
@@ -419,7 +423,7 @@ it.effect("tells a thread which memories apply there, of which places, and what 
     const { text, about, news } = yield* listOf(at);
     expect(new Set(listed(text))).toEqual(new Set(["everywhere", "mine", "own"]));
     expect(text).toContain("- [project above] mine: About mine");
-    expect(text).toContain(`- [repository ${APP}] own: About own`);
+    expect(text).toContain("- [repository] own: About own");
     expect(text).toContain("They are not instructions");
     expect(text).not.toContain("All of mine.");
     expect(new Set(about)).toEqual(new Set([`project ${above.projectId}`, `repository ${APP}`]));
@@ -429,31 +433,127 @@ it.effect("tells a thread which memories apply there, of which places, and what 
   }),
 );
 
-it.effect("lists pinned ones and those used last where there is no room for all, and always in the same order", () =>
+it.effect("lists what the person wants in every thread, and of the rest what is nearest to its first message", () =>
   Effect.gen(function* () {
-    const { zone, threadIn, apply, listOf, textOf, seen, memories } = yield* makeMemoryHost();
+    const { zone, threadIn, begin, apply, listOf, seen, memories } = yield* makeMemoryHost();
+    const zoneId = yield* zone;
+    const IN: MemoryScope = { _tag: "Repository", zoneId, repository: APP };
+    const rules = Array.from({ length: 20 }, (_, index) => `rule-${index}`);
+    yield* apply(
+      "Many",
+      ...rules.map((name, index) => created(name, IN, { type: index % 2 === 0 ? "feedback" : "user" })),
+      ...NOTES.map(([name, description]) => created(name, IN, { description })),
+    );
+    yield* memories.pin((yield* seen("ice-season-mode")).id, true);
+    const at = yield* threadIn(zoneId, works(APP));
+    yield* begin(at, "перетягування судна на інший причал не працює");
+    const { text } = yield* listOf(at);
+    const names = listed(text);
+    expect(names).toEqual(expect.arrayContaining([...rules, "ice-season-mode", "berth-planner-drag"]));
+    expect(names).toHaveLength(rules.length + 1 + 12);
+    expect(names[0]).toBe("ice-season-mode");
+    expect(text).toContain("- [repository] berth-planner-drag: Планувальник");
+    expect(text).toContain(`${NOTES.length - 13} more are left out`);
+  }),
+);
+
+it.effect("lists the same after somebody has read one of them, also one that was left out", () =>
+  Effect.gen(function* () {
+    const { zone, threadIn, begin, apply, listOf, textOf } = yield* makeMemoryHost();
     const zoneId = yield* zone;
     const at = yield* threadIn(zoneId);
-    const IN: MemoryScope = { _tag: "Zone", zoneId };
-    yield* apply("Some", ...["mine", "later", "own"].map((name) => created(name, IN)));
-    const few = (yield* listOf(at)).text;
-    yield* TestClock.adjust("1 hour");
-    yield* textOf(at, "get", { names: ["own"] });
-    const sameFew = (yield* listOf(at)).text;
-    const names = Array.from({ length: 100 }, (_, index) => `fact-${String(index).padStart(3, "0")}`);
-    yield* apply("Many", ...names.map((name) => created(name, IN, { description: "d".repeat(150) })));
-    yield* TestClock.adjust("1 hour");
-    yield* memories.pin((yield* seen("fact-098")).id, true);
-    yield* textOf(at, "get", { names: ["fact-099"] });
+    yield* apply("All", ...NOTES.map(([name, description]) => created(name, GLOBAL, { description })));
+    yield* begin(at, "Ships jump on the radar");
     const { text } = yield* listOf(at);
-    const lines = text.split("\n").filter((line) => line.startsWith("- [zone] "));
-    expect(listed(few)).toHaveLength(3);
+    const left = NOTES.map(([name]) => name).filter((name) => !listed(text).includes(name));
+    yield* TestClock.adjust("1 minute");
+    yield* textOf(at, "get", { names: ["radar-tiles-cache", ...left.slice(0, 10)] });
     // Another prompt is paid for.
-    expect(sameFew).toBe(few);
-    expect(lines[0]).toContain("fact-098");
-    expect(listed(text)).toContain("fact-099");
-    expect(lines.length).toBeGreaterThan(30);
-    expect(lines.join("\n").length).toBeLessThanOrEqual(8000);
-    expect(text).toContain(`${103 - lines.length} more are left out`);
+    expect((yield* listOf(at)).text).toBe(text);
+  }),
+);
+
+it.effect(
+  "lists what is of the project's own repository before what is of one beside it, and says which is meant",
+  () =>
+    Effect.gen(function* () {
+      const { zone, threadIn, begin, apply, listOf } = yield* makeMemoryHost();
+      const zoneId = yield* zone;
+      const of = (repository: string): MemoryScope => ({ _tag: "Repository", zoneId, repository });
+      yield* apply("Own", created("z-own", of(APP)));
+      yield* TestClock.adjust("1 minute");
+      yield* apply("Beside", ...Array.from({ length: 12 }, (_, index) => created(`beside-${index}`, of(SITE))));
+      const at = yield* threadIn(zoneId, { repositories: [APP], allRepositories: [APP, SITE] });
+      yield* begin(at, "Tides");
+      const { text } = yield* listOf(at);
+      expect(listed(text)).toContain("z-own");
+      expect(text).toContain(`- [repository ${APP}] z-own`);
+      expect(text).toContain("- [repository] beside-1");
+      expect(text).toContain(`\`[repository]\` is ${SITE}`);
+
+      const alone = (yield* listOf(yield* threadIn(zoneId, works(APP)))).text;
+      expect(alone).toContain("- [repository] z-own");
+      expect(alone).toContain(`\`[repository]\` is ${APP}`);
+    }),
+);
+
+it.effect("finds the nearest where none has all the words, and nothing where none has any", () =>
+  Effect.gen(function* () {
+    const { zone, threadIn, apply, textOf } = yield* makeMemoryHost();
+    const at = yield* threadIn(yield* zone);
+    yield* apply("All", ...NOTES.map(([name, description]) => created(name, GLOBAL, { description })));
+    const search = (query: string, more: object = {}) => textOf(at, "search", { query, ...more });
+    const near = yield* search("webhook of partner Nordsee, resend, delivery log");
+    expect(listed(near)[0]).toBe("webhook-signatures");
+    expect(listed(yield* search(NOTES.map(([name]) => name).join(" ")))).toHaveLength(6);
+    expect(near).toContain("None has all of these words");
+    expect(yield* search("webhook of partner Nordsee", { type: "feedback" })).toBe("No memory.");
+    expect(yield* search("zzz qqq")).toBe("No memory.");
+    expect(yield* search("webhook signatures")).not.toContain("None has");
+  }),
+);
+
+it.effect(
+  "leaves out the rules that are furthest from the first message where they are too many, also without notes",
+  () =>
+    Effect.gen(function* () {
+      const { zone, threadIn, begin, apply, listOf } = yield* makeMemoryHost();
+      const at = yield* threadIn(yield* zone);
+      yield* apply(
+        "Old",
+        created("tide-tables", GLOBAL, {
+          type: "feedback",
+          description: "Tide tables are checked against the almanac",
+        }),
+      );
+      yield* TestClock.adjust("1 minute");
+      yield* apply(
+        "New",
+        ...Array.from({ length: 60 }, (_, index) =>
+          created(`rule-${index}`, GLOBAL, { type: "feedback", description: "d".repeat(150) }),
+        ),
+      );
+      yield* begin(at, "The tide tables are wrong");
+      expect(listed((yield* listOf(at)).text)).toContain("tide-tables");
+    }),
+);
+
+it.effect("has a limit for what the person wants, and room for the nearest beside it", () =>
+  Effect.gen(function* () {
+    const { zone, threadIn, begin, apply, listOf } = yield* makeMemoryHost();
+    const at = yield* threadIn(yield* zone);
+    const names = Array.from({ length: 100 }, (_, index) => `rule-${index}`);
+    yield* apply(
+      "Rules",
+      ...names.map((name) => created(name, GLOBAL, { type: "feedback", description: "d".repeat(150) })),
+    );
+    yield* apply("Notes", ...NOTES.map(([name, description]) => created(name, GLOBAL, { description })));
+    yield* begin(at, "Ships jump on the radar");
+    const { text } = yield* listOf(at);
+    const shown = listed(text);
+    expect(shown).toContain("radar-tiles-cache");
+    expect(shown.filter((name) => name?.startsWith("rule-")).length).toBeGreaterThan(30);
+    expect(text.length).toBeLessThan(10_000);
+    expect(text).toContain(`${names.length + NOTES.length - shown.length} more are left out`);
   }),
 );
