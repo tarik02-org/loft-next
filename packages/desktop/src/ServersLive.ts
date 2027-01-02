@@ -17,6 +17,7 @@ import { metBy, OWN } from "./pages.ts";
 import { partitionOf } from "./partition.ts";
 import type { Problem } from "./ServerProblem.ts";
 import { Servers } from "./Servers.ts";
+import { withoutUpdated } from "./updated.ts";
 
 const OPEN: Problem = { reason: "open", detail: "No TLS at this address" };
 
@@ -157,7 +158,7 @@ export const makeServers = Effect.fn("makeServers")(function* () {
   );
 
   const restart = Effect.fn("Servers.restart")(function* (link: Link | undefined) {
-    const others = (yield* app.args).filter((one) => linkAmong([one]) === undefined);
+    const others = withoutUpdated(yield* app.args).filter((one) => linkAmong([one]) === undefined);
     yield* app.restart([...others, ...(link === undefined ? [] : [writeLink(link)])]);
   });
 

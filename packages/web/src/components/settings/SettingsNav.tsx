@@ -22,6 +22,7 @@ import { Bar, SETTINGS } from "#/components/phone/Bar.tsx";
 import { Holding } from "#/components/phone/Holding.tsx";
 import { KEEPS_SCROLL } from "@loft/ui/pages";
 import { useArePluginsHere } from "#/plugins/plugins.ts";
+import { useHasNewerApp } from "#/host/useHasNewerApp.ts";
 import { useIsPhone } from "@loft/ui/useIsPhone";
 import type { Hits } from "@loft/ui/useHits";
 
@@ -62,7 +63,8 @@ const PageLink = ({
 );
 
 const PageRow = ({ page, isCurrent }: PageRowProps) => {
-  const hasNewer = useHasNewer();
+  const [hasNewerThings, hasNewerApp] = [useHasNewer(), useHasNewerApp()];
+  const hasNewer = hasNewerThings || hasNewerApp;
   const Count = page.parts.find((part) => part.page.Count !== undefined)?.page.Count;
   if (Count !== undefined) {
     return <Count>{(count) => <PageLink page={page} isCurrent={isCurrent} count={count} />}</Count>;

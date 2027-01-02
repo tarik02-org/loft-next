@@ -20,6 +20,8 @@ import type { Sender } from "../src/hearing.ts";
 import type { LinkAnswer } from "../src/linkAnswers.ts";
 import { LinkProgram } from "../src/LinkProgram.ts";
 import { ServerProgram } from "../src/ServerProgram.ts";
+import { Updater } from "../src/Updater.ts";
+import type { Replacing } from "../src/Updater.ts";
 import type { LocalServerAnswer } from "@loft/domain/LocalServer";
 
 const PLACE = { x: 10, y: 20, width: 900, height: 700, isMaximized: false };
@@ -30,10 +32,15 @@ export const makeElectron = ({
   args = [],
   windowsLayer,
   isMac = false,
+  isWindows = false,
+  program = "/opt/loft/loft",
 }: {
   readonly folder: string;
+  /** Where the app is. */
+  readonly program?: string;
   readonly args?: Array<string>;
   readonly isMac?: boolean;
+  readonly isWindows?: boolean;
   readonly windowsLayer?: Layer.Layer<ElectronWindow>;
 }) => {
   const noted: Array<string> = [];
@@ -47,6 +54,8 @@ export const makeElectron = ({
   let osWindowsOpened = 0;
   let confirmAnswer = true;
   let mayLeaveAnswer = true;
+  let pressedAt = 0;
+  let isShuttingDown = false;
   const listeners = new Map<string, (said: string, sender: Sender) => Effect.Effect<string>>();
   /** The windows that the person has closed while their pages go on, by their contents. */
   const putAway = new Set<number>();
@@ -80,14 +89,16 @@ export const makeElectron = ({
 
   const app = ElectronApp.of({
     isMac,
-    isWindows: false,
+    isWindows,
     dataFolder: Effect.succeed(folder),
     homeFolder: Effect.succeed("/home/kim"),
     resources: Effect.succeed(folder),
     chromiumLicenses: Effect.succeed("/opt/loft/LICENSES.chromium.html"),
+    program: Effect.succeed(program),
     args: Effect.succeed(args),
     versions: Effect.succeed({ app: "1.2.3", electron: "45.0.0", system: "linux 6.1 x64" }),
     keepDumps: note("dumps"),
+    hide: Effect.void,
     isOnlyOne: Effect.succeed(true),
     prepare: ({ trusted }) => note(`trusts ${trusted.join()}`),
     ready: note("ready"),
@@ -105,6 +116,7 @@ export const makeElectron = ({
     showMode: (mode) => note(`mode ${mode}`),
     showUnread: (count) => note(`unread ${count}`),
     quit: Effect.suspend(() => hearApp?.(AppEvent.Ending()) ?? note("quit")),
+    isEndedByPerson: Effect.sync(() => !isShuttingDown),
     restart: (again) => note(`restart ${again.join(" ")}`),
   });
 
@@ -160,6 +172,7 @@ export const makeElectron = ({
         askLeave: Effect.sync(() => mayLeaveAnswer),
         act: (doing) => note(`does ${doing}`),
         answerMenu: (chosen) => note(`chose ${JSON.stringify(chosen)}`),
+        pressedAt: Effect.sync(() => pressedAt),
         close,
       };
       if (reused !== undefined) {
@@ -218,7 +231,7 @@ export const makeElectron = ({
     /** What it does before it answers. */
     before: Effect.void,
   };
-  const program = LinkProgram.of({
+  const linkProgram = LinkProgram.of({
     isThere: Effect.sync(() => link.answers.size > 0),
     ask: (words) =>
       Stream.suspend(() => {
@@ -247,11 +260,22 @@ export const makeElectron = ({
       }),
   });
 
+  /** What was to be put in place as the app ends. */
+  const replaced: Array<Replacing> = [];
+
+  const updater = Layer.succeed(
+    Updater,
+    Updater.of({
+      isThere: Effect.succeed(true),
+      start: (replacing) => Effect.sync(() => void replaced.push(replacing)),
+    }),
+  );
+
   let menus: SystemMenus = { menus: [], servers: [], dock: [] };
   let hearMenu: ((chosen: MenuChosen) => Effect.Effect<void>) | undefined;
   let hearFront: ((contents: number | undefined) => Effect.Effect<void>) | undefined;
   const layer = OwnLive.pipe(
-    Layer.provide([Layer.succeed(LinkProgram, program), Layer.succeed(ServerProgram, serverProgram)]),
+    Layer.provide([Layer.succeed(LinkProgram, linkProgram), Layer.succeed(ServerProgram, serverProgram), updater]),
     Layer.provideMerge(
       Layer.mergeAll(
         Layer.succeed(ElectronApp, app),
@@ -287,6 +311,7 @@ export const makeElectron = ({
                 Effect.sync(() => {
                   hearFront = handle;
                 }),
+              canShow: Effect.succeed(true),
               screens: Effect.succeed([{ x: 0, y: 0, width: 1920, height: 1080 }]),
             }),
           ),
@@ -345,11 +370,20 @@ export const makeElectron = ({
     otherServer: (contents: number) => Effect.andThen(front(contents), choose(MenuChosen.OtherServer())),
     link,
     local,
+    updater,
+    replaced,
     noted,
     windows,
     osWindowsOpened: () => osWindowsOpened,
     setConfirm: (answer: boolean) => {
       confirmAnswer = answer;
+    },
+    /** Has the person press something in all windows, at this time. */
+    press: (at: number) => {
+      pressedAt = at;
+    },
+    shutDown: () => {
+      isShuttingDown = true;
     },
     setMayLeave: (answer: boolean) => {
       mayLeaveAnswer = answer;

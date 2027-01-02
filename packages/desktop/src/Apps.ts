@@ -33,6 +33,8 @@ export class Apps extends Context.Service<
     readonly openLink: (link: Link) => Effect.Effect<void>;
     /** Shows what there is, or begins with the server that was open last. */
     readonly openLast: Effect.Effect<void>;
+    /** As the app starts: what was open before it was updated, or the server that was open last. */
+    readonly openAgain: Effect.Effect<void>;
     /** Does what a server's page tells, if it is one. */
     readonly hear: (message: ShellMessage, sender: Sender) => Effect.Effect<void>;
     /** Hears whether a server's page wants to know of this computer. */
@@ -49,6 +51,8 @@ export class Apps extends Context.Service<
     readonly tellComputer: Effect.Effect<void>;
     /** Tells of saved servers and local server status those that want to know. */
     readonly tellDesktop: Effect.Effect<void>;
+    /** Tells the same pages of newer versions of the app. */
+    readonly tellUpdates: Effect.Effect<void>;
     // Answered with nothing if the sender is no page of a server.
     /** Has agents of the server read what is at a path, which is what the person gave to its page. */
     readonly give: (path: string, sender: Sender) => Effect.Effect<Option.Option<ShellGiven>>;

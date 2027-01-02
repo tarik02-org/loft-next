@@ -1,6 +1,7 @@
 import * as Layer from "effect/Layer";
 
 import { AppsLive } from "./AppsLive.ts";
+import { AppUpdatesLive } from "./AppUpdatesLive.ts";
 import { ComingBackLive } from "./ComingBackLive.ts";
 import { CrashLogLive } from "./CrashLogLive.ts";
 import { KeptStoreLive } from "./KeptStoreLive.ts";
@@ -15,6 +16,7 @@ import { ServersLive } from "./ServersLive.ts";
 export const OwnLive = AppsLive.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
+      AppUpdatesLive,
       LicensesPageLive,
       OwnPageLive.pipe(Layer.provideMerge(LocalServerLive)),
       NoticesLive,

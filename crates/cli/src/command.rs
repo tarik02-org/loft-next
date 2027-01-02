@@ -13,6 +13,7 @@ use crate::link::control::Answer;
 use crate::login;
 use crate::look::{HELP, Look};
 use crate::program::{Program, VERSION};
+use crate::replace::{Replace, replace};
 use crate::sandbox;
 use crate::ssh;
 use crate::update;
@@ -52,6 +53,9 @@ enum What {
         disable_help_subcommand = true
     )]
     Sandbox(sandbox::What),
+    /// Put a newer desktop app in place of the one that asks
+    #[command(hide = true)]
+    ReplaceApp(Replace),
     /// Update this program from your Loft
     Update(update::Update),
     /// Print the completion script for a shell
@@ -94,6 +98,7 @@ pub fn command() -> Result<()> {
         What::Link(what) => link::command::done_as_asked(what),
         What::Sandbox(what) => sandbox::done_as_asked(what),
         What::Update(asks) => run_to_end(update::update(asks)),
+        What::ReplaceApp(asks) => replace(&asks),
         What::Licenses => for_people(include_str!("../THIRD_PARTY_NOTICES.json")).and_then(|text| print(&text)),
         What::Completions { shell } => {
             let mut all = Vec::new();

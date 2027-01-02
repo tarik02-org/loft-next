@@ -1,7 +1,8 @@
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { app, crashReporter, nativeTheme, protocol } from "electron";
+import * as Path from "effect/Path";
+import { app, crashReporter, nativeTheme, powerMonitor, protocol } from "electron";
 
 import { AppEvent, ElectronApp } from "./ElectronApp.ts";
 import { during, makeRunning } from "./running.ts";
@@ -11,6 +12,7 @@ import type { Chosen } from "@loft/domain/Theme";
 const APP_ID = "loft.desktop";
 
 export const makeElectronApp = Effect.fn("makeElectronApp")(function* () {
+  const path = yield* Path.Path;
   // An AppImage is gone from where it runs as soon as it ends.
   const program = yield* Config.String("APPIMAGE").pipe(Config.withDefault(process.execPath));
 
@@ -27,6 +29,8 @@ export const makeElectronApp = Effect.fn("makeElectronApp")(function* () {
       `${process.platform === "darwin" ? process.resourcesPath : process.execPath.replace(/[\\/][^\\/]*$/, "")}/LICENSES.chromium.html`,
   );
 
+  const programInApp = Effect.sync(() => process.execPath);
+
   const argsInApp = Effect.sync(() => process.argv.slice(1));
 
   const versions = Effect.sync(() => ({
@@ -37,6 +41,13 @@ export const makeElectronApp = Effect.fn("makeElectronApp")(function* () {
 
   const keepDumps = Effect.sync(() => {
     crashReporter.start({ uploadToServer: false });
+  });
+
+  const hide = Effect.sync(() => {
+    if (process.platform === "darwin") {
+      app.setActivationPolicy("prohibited");
+    }
+    app.setPath("userData", path.join(app.getPath("temp"), `loft-${process.pid}`));
   });
 
   const isOnlyOne = Effect.sync(() => app.requestSingleInstanceLock());
@@ -57,7 +68,14 @@ export const makeElectronApp = Effect.fn("makeElectronApp")(function* () {
     });
   });
 
-  const ready = Effect.promise(() => app.whenReady());
+  let isEndedByPersonNow = true;
+  const ready = Effect.promise(async () => {
+    await app.whenReady();
+    powerMonitor.on("shutdown", () => {
+      isEndedByPersonNow = false;
+    });
+  });
+  const isEndedByPerson = Effect.sync(() => isEndedByPersonNow);
 
   const hear: ElectronApp["Service"]["hear"] = Effect.fnUntraced(function* (handle) {
     const run = yield* makeRunning();
@@ -144,6 +162,7 @@ export const makeElectronApp = Effect.fn("makeElectronApp")(function* () {
 
   const restart = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
     return yield* Effect.sync(() => {
+      isEndedByPersonNow = false;
       app.relaunch({ execPath: program, args: [...args] });
       app.quit();
     });
@@ -156,9 +175,11 @@ export const makeElectronApp = Effect.fn("makeElectronApp")(function* () {
     homeFolder,
     resources,
     chromiumLicenses,
+    program: programInApp,
     args: argsInApp,
     versions,
     keepDumps,
+    hide,
     isOnlyOne,
     prepare,
     ready,
@@ -167,6 +188,7 @@ export const makeElectronApp = Effect.fn("makeElectronApp")(function* () {
     showMode,
     showUnread,
     quit,
+    isEndedByPerson,
     restart,
   });
 });

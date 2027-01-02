@@ -50,6 +50,7 @@ import { DesktopRow, FoldButton } from "#/components/sidebar/rows.tsx";
 import { useAtList } from "#/components/projects/keepPlaces.ts";
 import { SectionHead } from "#/components/sidebar/Section.tsx";
 import { ZoneSwitch } from "#/components/zones/ZoneSwitch.tsx";
+import { useHasNewerApp } from "#/host/useHasNewerApp.ts";
 
 /** The sidebar, the button that hides it and brings it back, and the arrows. */
 export function Sidebar({ slot }: { readonly slot: Ref<HTMLDivElement> }) {
@@ -90,7 +91,8 @@ export function Sidebar({ slot }: { readonly slot: Ref<HTMLDivElement> }) {
       button.current?.focus();
     }
   }, [isHidden]);
-  const hasNewer = useHasNewer();
+  const [hasNewerThings, hasNewerApp] = [useHasNewer(), useHasNewerApp()];
+  const hasNewer = hasNewerThings || hasNewerApp;
   const isDeveloperMode = useIsDeveloperMode();
 
   return (

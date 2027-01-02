@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { Chosen } from "./Theme.ts";
+import { UpdateMode } from "./Update.ts";
 
 /** A notification that the shell is to show. */
 export const ShellNotification = Schema.Struct({
@@ -157,11 +158,28 @@ export const ShellLocalServer = Schema.Struct({
 });
 export type ShellLocalServer = typeof ShellLocalServer.Type;
 
+/** The desktop app itself, where it can update itself. */
+export const ShellApp = Schema.Struct({
+  version: Schema.String,
+  /** The version that it can have; nothing if it is the newest. */
+  newer: Schema.NullOr(Schema.String),
+  /** What becomes of a newer one. */
+  mode: UpdateMode,
+  /** `ready` is one that only has to be put in place, for which the app ends. */
+  step: Schema.NullOr(Schema.Literals(["downloading", "ready"])),
+  /** How much of the download is there, from 0 to 1, where that is known. */
+  part: Schema.NullOr(Schema.Finite),
+  problem: Schema.NullOr(Schema.String),
+});
+export type ShellApp = typeof ShellApp.Type;
+
 /** What the desktop shell shares with an open Loft page: saved servers and the local server on this computer. */
 export const ShellDesktop = Schema.Struct({
   servers: Schema.Array(ShellServer),
   local: ShellLocalServer,
   askOnLaunch: Schema.Boolean,
+  /** Nothing from a shell of before, and from one that is made only where it runs. */
+  app: Schema.optionalKey(ShellApp),
 });
 export type ShellDesktop = typeof ShellDesktop.Type;
 
@@ -198,6 +216,9 @@ export const ShellMessage = Schema.Union([
   Schema.TaggedStruct("AppMenu", { menu: Schema.NullOr(ShellAppMenu) }),
   /** Does what the person has chosen in the menu that the page draws. */
   Schema.TaggedStruct("Do", { doing: ShellDoing }),
+  /** Looks for a newer version of the desktop app, or has it in place of this one, for which the app starts again. */
+  Schema.TaggedStruct("UpdateApp", { doing: Schema.Literals(["check", "update"]) }),
+  Schema.TaggedStruct("SetAppUpdates", { mode: UpdateMode }),
   /** Signs the person in again, on a Loft that the shell has on this computer. */
   Schema.TaggedStruct("SignInHere", {}),
 ]);

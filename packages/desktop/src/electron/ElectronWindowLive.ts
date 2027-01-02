@@ -148,6 +148,21 @@ export const makeElectronWindow = Effect.fn("makeElectronWindow")(function* () {
 
   const screens = Effect.sync(() => screen.getAllDisplays().map(({ workArea }) => workArea));
 
+  const canShow = Effect.callback<boolean>((resume) => {
+    const { webContents } = new WebContentsView({ webPreferences: CLOSED_IN });
+    webContents.loadURL("data:text/html,Loft").then(
+      () => {
+        resume(Effect.succeed(true));
+      },
+      () => {
+        resume(Effect.succeed(false));
+      },
+    );
+    return Effect.sync(() => {
+      webContents.close();
+    });
+  });
+
   const open = Effect.fnUntraced(function* (options: WindowOptions) {
     const { reuse, isFrameless, mayGo, beforeLeaving, isOnlyHidden, drawsMenus, drawsAppMenu, hear } = options;
     const existing = reuse === undefined ? undefined : hosts.get(reuse.contents);
@@ -193,11 +208,20 @@ export const makeElectronWindow = Effect.fn("makeElectronWindow")(function* () {
 
     /** Whether the person has pressed something since the page last pasted: it gets no copied files by itself. */
     let hasPressed = false;
+    let pressedAt = 0;
+    const press = () => {
+      hasPressed = true;
+      pressedAt = Date.now();
+    };
     webContents.on("before-input-event", (_event, { type }) => {
-      hasPressed ||= type === "keyDown";
+      if (type === "keyDown") {
+        press();
+      }
     });
     webContents.on("before-mouse-event", (_event, { type }) => {
-      hasPressed ||= type === "mouseDown";
+      if (type === "mouseDown") {
+        press();
+      }
     });
     const mayDo = (doing: ShellDoing): boolean => {
       if (doing !== "paste" && doing !== "pastePlain") {
@@ -306,6 +330,7 @@ export const makeElectronWindow = Effect.fn("makeElectronWindow")(function* () {
         Effect.suspend(() =>
           isDetached || window.isDestroyed() || !mayDo(doing) ? Effect.void : actOn(doing, window),
         ),
+      pressedAt: Effect.sync(() => pressedAt),
       close: Effect.sync(() => {
         if (!isDetached && !window.isDestroyed()) {
           going.add(window);
@@ -471,7 +496,7 @@ export const makeElectronWindow = Effect.fn("makeElectronWindow")(function* () {
     return handle;
   });
 
-  return ElectronWindow.of({ hearFront, screens, open });
+  return ElectronWindow.of({ hearFront, canShow, screens, open });
 });
 
 export const ElectronWindowLive = Layer.effect(ElectronWindow, makeElectronWindow());

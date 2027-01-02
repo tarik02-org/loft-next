@@ -65,9 +65,9 @@ export const makeComingBack = Effect.fn("makeComingBack")(function* () {
     });
   });
 
-  const { hearFront, screens } = windows;
+  const { hearFront, canShow, screens } = windows;
 
-  return ElectronWindow.of({ open, hearFront, screens });
+  return ElectronWindow.of({ open, hearFront, canShow, screens });
 });
 
 export const ComingBackLive = Layer.effect(ElectronWindow, makeComingBack());

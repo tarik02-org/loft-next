@@ -20,8 +20,10 @@ import { useSandboxFilter, WITH_UPDATE } from "#/components/environments/sandbox
 import { useShownSandboxes } from "#/components/environments/useSandboxes.ts";
 import { toSettings, useOpenSettings } from "#/components/frame/SettingsLink.tsx";
 import { ReleaseNotes } from "#/components/settings/ReleaseNotes.tsx";
+import { Progress } from "#/components/settings/updateParts.tsx";
 import { DoneButton } from "#/components/projects/ProjectRows.tsx";
 import { noteStarted } from "#/connection/mayReload.ts";
+import { host } from "#/host/here.ts";
 
 /** Of the buttons that take the place of each other, and of how far it is: else the words beside them would break anew. */
 const SAME_WIDTH = "min-w-24";
@@ -52,20 +54,6 @@ const wordsOf = ({ newer, at, way, doing, problem, isUntested }: Updatable): str
           : isUntested === true
             ? "Loft wasn't tested with this version"
             : undefined;
-
-const Progress = ({ part }: { readonly part: number }) => (
-  <span
-    role="progressbar"
-    aria-valuenow={Math.round(part * 100)}
-    className="flex h-7 w-24 items-center"
-    // The bar alone says nothing to who cannot see it.
-    aria-label="Progress"
-  >
-    <span className="block h-1 w-full overflow-hidden rounded-full bg-muted">
-      <span className="block h-full bg-primary transition-[width] duration-1000" style={{ width: `${part * 100}%` }} />
-    </span>
-  </span>
-);
 
 const UpdatedMark = () => (
   <span
@@ -369,6 +357,7 @@ export function UpdatableList({ part, things }: UpdatableListProps) {
             variant="outline"
             isBusy={check.isPending}
             onClick={() => {
+              host.desktop?.updateApp("check");
               check.mutate(undefined, { failed: "Couldn't check for newer versions" });
             }}
           >

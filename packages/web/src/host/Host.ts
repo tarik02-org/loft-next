@@ -12,6 +12,7 @@ import type {
   ShellNotification,
 } from "@loft/domain/Shell";
 import type { Chosen } from "@loft/domain/Theme";
+import type { UpdateMode } from "@loft/domain/Update";
 import type { HotkeyChord, HotkeyPlatform } from "@tanstack/react-hotkeys";
 
 /** Notifications that the page has shown by what it runs in, for as long as it is open. */
@@ -63,6 +64,8 @@ export interface HostDesktop {
   readonly switchServer: (server: string) => void;
   readonly localAction: (action: ShellLocalAction) => void;
   readonly setAskOnLaunch: (ask: boolean) => void;
+  readonly updateApp: (doing: "check" | "update") => void;
+  readonly setAppUpdates: (mode: UpdateMode) => void;
 }
 
 /**

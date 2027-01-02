@@ -31,6 +31,9 @@ const NOTHING = {
   pins: [],
   place: null,
   local: null,
+  appUpdates: "tell",
+  appTried: null,
+  reopen: [],
   onboarding: null,
 } as const;
 const KNOWN = { ...NOTHING, servers: [HOME] } as const;

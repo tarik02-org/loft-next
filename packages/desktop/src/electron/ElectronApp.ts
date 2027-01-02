@@ -43,11 +43,15 @@ export class ElectronApp extends Context.Service<
     readonly resources: Effect.Effect<string>;
     /** Where it has the terms of all that is in Chromium. */
     readonly chromiumLicenses: Effect.Effect<string>;
+    /** The file that the system has started. */
+    readonly program: Effect.Effect<string>;
     /** What it was started with. */
     readonly args: Effect.Effect<ReadonlyArray<string>>;
     readonly versions: Effect.Effect<{ readonly app: string; readonly electron: string; readonly system: string }>;
     /** Has a crash of any process leave a minidump on this computer, from now on. */
     readonly keepDumps: Effect.Effect<void>;
+    /** Keeps it out of sight, and away from the data of the person. */
+    readonly hide: Effect.Effect<void>;
     /** Whether no other one runs on the same data. */
     readonly isOnlyOne: Effect.Effect<boolean>;
     /** Says what Chromium hears only before it begins, so before it is `ready`. */
@@ -64,6 +68,8 @@ export class ElectronApp extends Context.Service<
     readonly showMode: (mode: Chosen["mode"]) => Effect.Effect<void>;
     readonly showUnread: (count: number) => Effect.Effect<void>;
     readonly quit: Effect.Effect<void>;
+    /** Whether it ends because the person has said so: the system isn't shutting down, and the app doesn't begin anew. */
+    readonly isEndedByPerson: Effect.Effect<boolean>;
     /** Begins anew with these arguments, once this one has ended. */
     readonly restart: (args: ReadonlyArray<string>) => Effect.Effect<void>;
   }
