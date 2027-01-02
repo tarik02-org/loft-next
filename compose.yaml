@@ -1,7 +1,7 @@
 # Loft and its PostgreSQL: `pnpm bundle`, then `docker compose up -d --build` (or `podman compose`). See docs/server/install.md.
 services:
   postgres:
-    image: docker.io/library/postgres:18
+    image: docker.io/library/postgres:19
     # Loft asks many small things: see "Settings for PostgreSQL" in docs/server/configuration.md.
     command: postgres -c jit=off -c random_page_cost=1.1
     # Only Loft reaches it: no port is published.
