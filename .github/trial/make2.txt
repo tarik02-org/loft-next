@@ -3,15 +3,17 @@ made() { $M create $IMAGE --name $1 -c 2 -m 4G --root-disk 16G -q && $M exec $1 
 echo "== again and again"
 t "awake" awake typ typ.1.zst; rm -rf open typ.1.zst
 for n in 1 2 3; do
-  x typ "cd ~/work/loft && rm -rf node_modules packages/*/node_modules plugins/*/node_modules && pnpm install --frozen-lockfile --offline 2>&1 | tail -1; head -c 300000000 /dev/urandom > ~/work/much; rm ~/work/much; du -sm ~/work | cut -f1; df -m / | tail -1"
-  t "put to sleep, $n" asleep typ typ.msb; size "file, $n" typ.msb; zstd -q -f -T0 -1 typ.msb -o typ.zst; size "file, $n, zstd -1" typ.zst; tar tvf typ.msb | awk '{print $3,$6}' | sort -rn | head -6
+  x typ "cd ~/work/loft && rm -rf node_modules packages/*/node_modules plugins/*/node_modules && pnpm install --frozen-lockfile --offline 2>&1 | tail -1; python3 /tmp/look.py ~/work | sha256sum; head -c 300000000 /dev/urandom > ~/work/much; rm ~/work/much; du -sm ~/work | cut -f1; df -m / | tail -1"
+  t "put to sleep, $n" asleep typ typ.msb; size "file, $n" typ.msb; zstd -q -f -T0 -1 typ.msb -o typ.zst; size "file, $n, zstd -1" typ.zst; tar tvf typ.msb | awk '{print $3,$6}' | sort -rn | grep -v objects | head -6
+  [ $n = 1 ] || folders $W/typ.msb /home/agent/work; x() { local box=$1; shift; timeout -k 5 900 $M exec $box -- bash -lc "$*" < /dev/null; }
   t "awake" awake typ typ.msb
 done; $M remove -f typ -q; rm -f typ.msb typ.zst
 
 echo "== small"
-t "make one" made small; $M copy $LOFT small:/tmp/loft; x small 'chmod 755 /tmp/loft; mkdir -p ~/work && cd ~/work && git clone -q --depth 1 https://github.com/sindresorhus/p-limit; python3 -c "print(1)"; node -e 1; git -C p-limit log -1 --format=%H; du -sh ~/work'
+t "make one" made small; x small 'mkdir -p ~/work && cd ~/work && git clone -q --depth 1 https://github.com/sindresorhus/p-limit; python3 -c "print(1)"; node -e 1; git -C p-limit log -1 --format=%H; du -sh ~/work'
 x small '(setsid -f node -e "let n=0;const c=require(\"crypto\");setInterval(()=>{c.createHash(\"sha512\").update(Buffer.alloc(1e6,n)).digest();c.createCipheriv(\"aes-256-gcm\",Buffer.alloc(32),Buffer.alloc(12)).update(Buffer.alloc(1e6));require(\"fs\").writeFileSync(\"/tmp/alive\",String(++n))},200)" > /dev/null 2>&1); sleep 1; cat /tmp/alive'
-t "folders packed" python3 $T/talk.py "$M exec --stream small -- /tmp/loft" pack /home/agent/work $W/small.tgz; size "folders" small.tgz
+t "folders, held back" python3 $T/hold.py $M exec --stream small -- -- pack /home/agent/work $W/small.tgz; size "folders" small.tgz
+made to; t "folders back" python3 $T/hold.py $M exec --stream to -- -- unpack /home/agent/work $W/small.tgz gzip; $M remove -f to -q
 t "put to sleep" asleep small small.msb; size "file" small.msb; t "zstd -1" zstd -q -f -T0 -1 small.msb -o small.zst; size "file, zstd -1" small.zst
 t "awake" awake small small.zst; $M remove -f small -q
 
@@ -20,10 +22,10 @@ home b 0.8.7; use b
 t "awake with no image, none to be fetched" awake one $W/small.zst --pull never
 t "awake with no image" awake one $W/small.zst; x one 'a=$(cat /tmp/alive); sleep 1; echo "program goes on: $a $(cat /tmp/alive)"'; $M remove -f one -q; rm -rf $W/b
 use a; echo "== other versions"
-for v in 0.9.0-rc.2 0.8.0; do home n$v $v; use n$v; $M pull $IMAGE -q
+for v in 0.9.0-rc.2 0.8.2 0.8.4; do home n$v $v; use n$v; $M pull $IMAGE -q
   t "0.8.7 -> $v" awake one $W/small.zst && { x one 'a=$(cat /tmp/alive); sleep 1; echo "program goes on: $a $(cat /tmp/alive)"; node -e "console.log(process.version)"'; $M remove -f one -q; }
   t "0.8.7 -> $v, its disk alone" awake two $W/small.zst --disk-only; x two 'ls ~/work'; $M remove -f two -q; done
-for v in 0.7.0 0.7.8 0.7.14 0.8.0 0.8.4; do [ -d $W/n$v ] || home n$v $v; use n$v; $M pull $IMAGE -q
+for v in 0.7.14 0.8.2 0.8.4; do [ -d $W/n$v ] || home n$v $v; use n$v; $M pull $IMAGE -q
   t "make one by $v" made old; x old 'mkdir -p ~/work; echo old > ~/work/file; (setsid -f bash -c "n=0; while sleep 0.2; do n=\$((n+1)); echo \$n > /tmp/alive; done" > /dev/null 2>&1); sync'
   t "saved by $v" $M snap create --full --sandbox old -q -o $W/old-$v.msb || $M snap create --help | sed -n 1,30p; $M remove -f old -q; rm -rf $W/n$v/cache
   use a; t "$v -> 0.8.7" awake old $W/old-$v.msb && { x old 'a=$(cat /tmp/alive); sleep 1; echo "program goes on: $a $(cat /tmp/alive)"; cat ~/work/file'; $M remove -f old -q; }

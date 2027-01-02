@@ -12,6 +12,6 @@ for d,ds,fs in os.walk(r):
             except OSError as e: b=e.strerror
         same=ino.setdefault(s.st_ino,rel) if s.st_nlink>1 and not os.path.isdir(p) else ''
         sparse='sparse' if s.st_size>1<<20 and s.st_blocks*512<s.st_size//2 else ''
-        try: x=sorted((a,os.getxattr(p,a,follow_symlinks=False).hex()) for a in os.listxattr(p,follow_symlinks=False))
+        try: x=sorted((a,os.getxattr(p,a,follow_symlinks=False).hex()) for a in os.listxattr(p,follow_symlinks=False) if not a.startswith('trusted.'))
         except OSError: x='?'
         print(repr(rel)[:80],k,s.st_uid,s.st_gid,s.st_size if not os.path.isdir(p) else '',int(s.st_mtime),b,same,sparse,x)

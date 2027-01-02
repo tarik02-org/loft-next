@@ -6,25 +6,24 @@ made() { $M create $IMAGE --name $1 -c 2 -m 4G --root-disk 16G -q && $M exec $1 
 
 echo "== typical"
 t "make one from the template" made typ
-$M copy $LOFT typ:/tmp/loft; $M copy $T/look.py typ:/tmp/look.py; x typ 'sudo chmod 755 /tmp/loft /tmp/look.py || chmod 755 /tmp/loft; id; uname -r'
+$M copy $T/look.py typ:/tmp/look.py; x typ 'uname -r'
 t "clone and install" x typ 'mkdir -p ~/work && cd ~/work && git clone -q https://github.com/tarik02-org/loft && cd loft && pnpm install --frozen-lockfile'
 t "typecheck" x typ 'cd ~/work/loft && pnpm exec tsrs -b'
 t "tests" x typ 'cd ~/work/loft/packages/domain && timeout 300 pnpm exec vp test run; true'
 t "something outside the folder" x typ 'npm i -g cowsay; echo hi > ~/note; true'
 x typ 'cd ~/work/loft && (setsid -f node -e "let n=0;setInterval(()=>require(\"fs\").writeFileSync(\"/tmp/alive\",String(++n)),200)" > /dev/null 2>&1); sleep 1; cat /tmp/alive; echo; du -sh ~/work; df -h / | tail -1; free -m | sed -n 2p; find ~/work | wc -l'
 x typ 'python3 /tmp/look.py ~/work > /tmp/before.txt; sha256sum < /tmp/before.txt'
-echo "-- its folders, by the program of #393"
-t "folders packed" python3 $T/talk.py "$M exec --stream typ -- /tmp/loft" pack /home/agent/work $W/typ.tgz; tail -1 out.txt; size "folders" typ.tgz
 echo "-- its folders, by what the image has"
-x typ 'command -v zstd pigz gzip tar; zstd --version; tar --version | head -1; nproc'
+H="python3 $T/hold.py $M exec --stream typ -- -- "; H2="python3 $T/hold.py $M exec --stream to -- -- "
+t "held back, gzip" $H pack /home/agent/work $W/typ.gz; tail -1 out.txt; size "gzip" typ.gz
+$M exec -u root typ -- bash -c 'apt-get update -qq && apt-get install -qq -y zstd' < /dev/null > /dev/null 2>&1
 packed() { $M exec --stream typ -- bash -o pipefail -c "$2" < /dev/null > $W/$1; }
-t "tar | gzip" packed typ.gz 'tar -cf - -C /home/agent/work . | gzip'; size "tar | gzip" typ.gz
-t "tar | zstd -T0 -1" packed typ.z1 'tar -cf - -C /home/agent/work . | zstd -T0 -1 -c'; size "tar | zstd -1" typ.z1
-t "tar | zstd -T0 -3" packed typ.z3 'tar -cf - -C /home/agent/work . | zstd -T0 -3 -c'; size "tar | zstd -3" typ.z3
-t "tar alone" packed typ.tar 'tar -cf - -C /home/agent/work .'; size "tar" typ.tar; rm -f typ.tar typ.z1
+t "not held back, zstd -T0" packed typ.z3 'tar -cf - -C /home/agent/work . | zstd -T0 -q'; size "zstd" typ.z3
+t "held back, zstd -T0" $H pack /home/agent/work $W/typ.z3; tail -1 out.txt
+x typ 'python3 /tmp/look.py ~/work | sha256sum'
 echo "-- its file"
 t "put to sleep" asleep typ typ.msb; size "file" typ.msb
-tar tvf typ.msb | awk '{k=$6; sub(/.*\/payload/,"payload",k); split($6,p,"/"); print $3, $6}' | sort -rn | head -12
+tar tvf typ.msb | awk '{k=$6; sub(/.*\/payload/,"payload",k); split($6,p,"/"); print $3, $6}' | sort -rn | head -3
 for l in 1 3 9; do t "zstd -$l" zstd -q -f -T0 -$l typ.msb -o typ.$l.zst; size "file, zstd -$l" typ.$l.zst; done
 t "zstd -d" zstd -q -d -f typ.1.zst -o typ.back; rm -f typ.back typ.3.zst typ.9.zst
 openssl speed -evp aes-256-gcm -bytes 8388608 -seconds 2 2>/dev/null | tail -1
@@ -33,18 +32,9 @@ $M remove -f typ -q
 t "awake, from the packed file" awake typ typ.1.zst; $M remove -f typ -q
 t "awake, its disk alone" awake typ2 typ.1.zst --disk-only; x typ2 'ls /tmp/alive; cat ~/note; python3 /tmp/look.py ~/work | sha256sum; uname -r'
 $M remove -f typ2 -q
-t "another from the template" made to; $M copy $LOFT to:/tmp/loft; x to 'chmod 755 /tmp/loft'
-t "folders unpacked" python3 $T/talk.py "$M exec --stream to -- /tmp/loft" unpack /home/agent/work $W/typ.tgz; tail -1 out.txt; $M remove -f to -q
-t "another from the template" made to
-put() { $M exec --stream to -- bash -o pipefail -c "$2" < $W/$1; }
-t "zstd -d | tar" put typ.z3 'mkdir -p /home/agent/work; zstd -dc | tar -xpPf - -C /home/agent/work'; $M copy $T/look.py to:/tmp/look.py; x to 'python3 /tmp/look.py ~/work | sha256sum'; $M remove -f to -q
-made to; t "gzip -d | tar" put typ.gz 'mkdir -p /home/agent/work; gzip -dc | tar -xpPf - -C /home/agent/work'; $M remove -f to -q
+made to; $M exec -u root to -- bash -c 'apt-get update -qq && apt-get install -qq -y zstd' < /dev/null > /dev/null 2>&1
+t "held back, zstd back" $H2 unpack /home/agent/work $W/typ.z3 "zstd -q"; tail -1 out.txt; $M copy $T/look.py to:/tmp/look.py; x to 'python3 /tmp/look.py ~/work | sha256sum'; $M remove -f to -q
+made to; t "held back, gzip back" $H2 unpack /home/agent/work $W/typ.gz gzip; tail -1 out.txt; $M remove -f to -q
 
 echo "== the folders out of the file, on the host"
-mkdir -p open mnt/up mnt/low mnt/all; t "unpack the file" tar xf typ.msb -C open; find open -type f -size +5M -printf '%s %p\n' | sort -rn | head -8
-find open -name '*.json' | head; D=$(find open -type f \( -name '*.raw' -o -name '*.ext4' -o -name '*.img' -o -name '*.qcow2' \) | head -20); echo "$D"; for f in $D; do file $f | cut -c1-200; done
-for j in $(find open -name 'snapshot.json' -o -name 'checkpoint.json'); do echo "$j"; head -c 2500 $j; echo; done
-sudo apt-get install -qq -y qemu-utils > /dev/null 2>&1
-TOP=$(for f in $D; do [ "$(head -c 3 $f)" = QFI ] && echo $f; done | tail -1); BASE=$(for f in $D; do [ "$(head -c 3 $f)" = QFI ] || echo $f; done | head -1); echo "top $TOP, base $BASE"
-if [ -n "$TOP" ]; then qemu-img info --backing-chain $TOP 2>&1 | head -40; fi
-echo "== with what image"; find $MSB_HOME/cache -maxdepth 3 | head -30
+sudo apt-get install -qq -y qemu-utils > /dev/null 2>&1; folders $W/typ.1.zst /home/agent/work

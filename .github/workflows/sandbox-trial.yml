@@ -14,12 +14,6 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build the program
-        run: |
-          sudo apt-get install -qq -y musl-tools >/dev/null
-          cd crates && rustup show && rustup target add x86_64-unknown-linux-musl
-          CC_x86_64_unknown_linux_musl=musl-gcc cargo build --release --locked --package loft-cli --target x86_64-unknown-linux-musl 2>&1 | tail -3
-          mkdir -p ~/w && cp target/x86_64-unknown-linux-musl/release/loft ~/w/ && rm -rf target
       - name: Typical
         run: bash .github/trial/make.txt
       - name: Small and others
