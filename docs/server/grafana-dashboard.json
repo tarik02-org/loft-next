@@ -2159,7 +2159,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sort_desc(topk(8, sum by (asked_by) (rate(loft_db_asked_duration_milliseconds_sum[$__range])) / 1000))",
+          "expr": "sort_desc(topk(8, sum by (asked_by) (rate(loft_db_asked_duration_milliseconds_sum[$__range])) / scalar(sum(rate(loft_db_asked_duration_milliseconds_sum[$__range])))))",
           "legendFormat": "{{asked_by}}",
           "instant": true,
           "range": false,

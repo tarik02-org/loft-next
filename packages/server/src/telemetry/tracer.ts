@@ -69,7 +69,8 @@ export const makeTracer = (options: {
   const counted = Context.make(Metric.MetricRegistry, options.metrics);
   const names = new Set<string>();
   const nameOf = (line: ReadonlyArray<Tracer.Span>) => {
-    const name = line.find((one) => ASKS.test(one.name))?.name;
+    // The first one is the statement, which is called as the database is.
+    const name = line.slice(1).find((one) => ASKS.test(one.name))?.name;
     if (name === undefined || (names.size >= MOST_NAMES && !names.has(name))) {
       return "other";
     }

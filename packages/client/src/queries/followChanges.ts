@@ -69,8 +69,13 @@ export const followChanges = (onUpdates = () => {}): Effect.Effect<void> =>
     yield* following(
       () => loft["changes.watch"](),
       Effect.fnUntraced(function* (all) {
-        yield* readAgain(all.flatMap((news) => (isRows(news) ? besideRows(news) : keysOf(news))));
-        if (all.some(isWithLists)) {
+        const keys = all.flatMap((news) => (isRows(news) ? besideRows(news) : keysOf(news)));
+        yield* readAgain(keys);
+        // All topics are told after a lost connection, and the lists are among what is read with those.
+        const isRead = WITH_PLUGINS.every(([list]) =>
+          keys.some(([first, more]) => first === list && more === undefined),
+        );
+        if (!isRead && all.some(isWithLists)) {
           yield* lists.ask;
         }
         if (all.includes("updates")) {
