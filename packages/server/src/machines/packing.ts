@@ -7,14 +7,13 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Queue from "effect/Queue";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { PART } from "../blobs/sealedBlobs.ts";
 import type { FileFailed } from "../environments/EnvironmentFiles.ts";
 import { onFiles } from "../environments/onFiles.ts";
 import type { Workplace } from "../environments/workplaces.ts";
-import { zstdDecompression } from "./NodeZstd.ts";
+import { unzstd } from "./NodeZstd.ts";
 import PACK from "./packFolder.sh" with { type: "text" };
 import UNPACK from "./unpackFolder.sh" with { type: "text" };
 
@@ -109,15 +108,6 @@ export const packFolder = (at: Workplace, folder: string): Stream.Stream<Uint8Ar
     );
   }).pipe(Stream.unwrap);
 
-const isProviderError = Schema.is(ProviderError);
-const unzstd = Effect.fnUntraced(function* (packed: Stream.Stream<Uint8Array, ProviderError>) {
-  const from = yield* Stream.toReadableStreamEffect(packed);
-  return Stream.fromReadableStream({
-    evaluate: () => from.pipeThrough<Uint8Array>(zstdDecompression()),
-    onError: (error) => (isProviderError(error) ? error : notBack("it is damaged")),
-  });
-}, Stream.unwrap);
-
 /** Unpacks a folder in a machine over what is there. */
 export const unpackFolder = Effect.fn("unpackFolder")(function* (
   at: Workplace,
@@ -131,7 +121,12 @@ export const unpackFolder = Effect.fn("unpackFolder")(function* (
   // It may come from another image than that of its template now.
   const isOurs = isZstd && (yield* at.missing(["zstd"])).length > 0;
   const program = isOurs ? ["cat"] : [isZstd ? "zstd" : "gzip", "-dc"];
-  const parts = isOurs ? ByteSource.inParts(unzstd(packed), PART) : packed;
+  const parts = isOurs
+    ? ByteSource.inParts(
+        unzstd(packed, () => notBack("it is damaged")),
+        PART,
+      )
+    : packed;
   // Without `P`, GNU's puts off links with `..`, and then compares the inode of each folder before it gives it its mode
   // and owner. OverlayFS changes these numbers, so large archives failed. Without `p`, it takes some modes away.
   const options = (yield* isGnuTar(at)) ? "-xpPf" : "-xf";
