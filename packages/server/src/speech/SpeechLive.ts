@@ -1,4 +1,6 @@
+import { ask } from "@loft/database/Store";
 import { callCost } from "@loft/domain/Model";
+import { inOrder } from "@loft/domain/modelOrders";
 import type { ProjectId } from "@loft/domain/Project";
 import type { Chosen } from "@loft/domain/Profile";
 import { layersOf, NOTHING, repositoriesIn, resolve } from "@loft/domain/Settings";
@@ -15,6 +17,7 @@ import * as Layer from "effect/Layer";
 
 import { SideModels } from "../asking/SideModels.ts";
 import { Catalog } from "../catalog/Catalog.ts";
+import { ThreadStore } from "../history/ThreadStore.ts";
 import { Profiles } from "../profiles/Profiles.ts";
 import { Projects } from "../projects/Projects.ts";
 import { makeAskInOrder } from "../providers/askInOrder.ts";
@@ -47,6 +50,7 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
   const repositories = yield* Repositories;
   const { count } = yield* SideModels;
   const threads = yield* Threads;
+  const store = yield* ThreadStore;
 
   const inZone = Effect.fnUntraced(function* (at: Extract<SpeechPlace, { _tag: "Zone" }>) {
     const zone = (yield* catalog.zones).find(({ id }) => id === at.zoneId);
@@ -105,6 +109,13 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
     const place = yield* Effect.catchTag(placeOf(at), "NotFound", gone);
     return { place, offers: speechOffersIn(place.settings, yield* models.models, yield* profiles.all) };
   });
+  /** What somebody used last in another thread, of what may be used here, as the app shows it. */
+  const lastOf = Effect.fnUntraced(function* (settings: Resolved, offered: SpeechOffers) {
+    return (yield* ask(store.list))
+      .toSorted((one, other) => other.updatedAt - one.updatedAt)
+      .flatMap(({ speechModel }) => (speechModel === undefined ? [] : [speechModel]))
+      .find((one) => inOrder(settings, offered, one).length > 0);
+  });
   const offers = Effect.fn("Speech.offers")(function* (at: SpeechPlace) {
     return (yield* offeredAt(at)).offers;
   });
@@ -120,7 +131,9 @@ export const makeSpeech = Effect.fn("makeSpeech")(function* () {
   }: Spoken) {
     const { place, offers: offered } = yield* offeredAt(at);
     const { settings, of } = place;
-    const words = { own: named ?? place.own, uses: place.uses ?? uses };
+    const own = named ?? place.own;
+    const last = own === undefined && settings.speechModel === undefined ? yield* lastOf(settings, offered) : undefined;
+    const words = { own, last, uses: place.uses ?? uses };
     const order = speechOrderIn(settings, offered, words);
     if (order.length === 0) {
       return yield* new NotWritten({ reason: "NoModel", detail: whyNone(speechChoiceIn(settings, words), offered) });
