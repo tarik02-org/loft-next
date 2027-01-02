@@ -65,7 +65,8 @@ export interface Intended extends Action {
   readonly about?: string | undefined;
   /**
    * Set where a yes holds for as long as something goes on that a call of the thread has begun, by that call, and what is
-   * said then in the place of `about`. For what the person alone has done, and not where it always asks.
+   * said then in the place of `about`. For what the person alone has done, and not where it always asks. An
+   * approver's yes is for the once.
    */
   readonly during?: { readonly callId: CallId; readonly about: string } | undefined;
   /** What the person should know before they decide. */

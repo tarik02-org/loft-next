@@ -3,8 +3,9 @@ import { expect, it } from "vite-plus/test";
 
 import { timeNow, whenOf } from "./when.ts";
 
+const at = (time: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(time));
+
 it("says when something was, by the day that it is where the person is", () => {
-  const at = (time: string) => DateTime.toEpochMillis(DateTime.makeUnsafe(time));
   const now = DateTime.makeZonedUnsafe("2027-01-02T22:10:00Z", { timeZone: "Europe/Kyiv" });
   // It is Sunday there already.
   expect(timeNow(now)).toBe("Sunday 2027-01-03 00:10, Europe/Kyiv");

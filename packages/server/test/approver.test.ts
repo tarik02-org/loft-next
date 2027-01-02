@@ -312,9 +312,20 @@ layer(LoftTest({ plugins: [kettlePlugin, shelfPlugin, judge] }), { excludeTestSe
           _tag: "Said",
           text: call("ask_person", { questions: [question] }),
           answering: "Shall I boil water?",
+          at: expect.any(Number),
         });
-        expect(words[3]).toEqual({ _tag: "Said", text: "Black\nbut weak", answering: "Which tea?\nBlack: Of the keg" });
-        expect(words[4]).toEqual({ _tag: "Said", text: BOIL, answering: "Done. The output is above." });
+        expect(words[3]).toEqual({
+          _tag: "Said",
+          text: "Black\nbut weak",
+          answering: "Which tea?\nBlack: Of the keg",
+          at: expect.any(Number),
+        });
+        expect(words[4]).toEqual({
+          _tag: "Said",
+          text: BOIL,
+          answering: "Done. The output is above.",
+          at: expect.any(Number),
+        });
       }),
     );
 

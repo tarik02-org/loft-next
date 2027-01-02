@@ -459,6 +459,24 @@ it.effect("has the approver answer the open card once it does, to the call that 
   }),
 );
 
+it.effect("asks an approver each time what is typed in a program, as the words that it went by may be over", () =>
+  Effect.gen(function* () {
+    const { here, projectId, id } = yield* working;
+    yield* here.say({ _tag: "Project", projectId }, ofOwn("commands", "ask"));
+    yield* here.judgedBy(() => ({ _tag: "Allow", reason: "you wrote that it may for an hour", by: 0 }));
+    expect(yield* comesTo(here, id, typingIn("one"))).toBe("may");
+    yield* here.judgedBy(() => ({ _tag: "Refuse", reason: "you wrote no", by: 0 }));
+    expect(yield* comesTo(here, id, typingIn("one"))).toContain("declined this");
+
+    yield* here.judgedBy(() => undefined);
+    const fiber = yield* here.check(id, typingIn("one"));
+    yield* here.answer((yield* here.asked(id))[0], YES);
+    expect(outcome(yield* Fiber.join(fiber))).toBe("may");
+    // The person's own holds for as long as that runs.
+    expect(yield* comesTo(here, id, typingIn("one"))).toBe("may");
+  }),
+);
+
 it.effect("does not do what never happens by now, though an approver was about to allow the open card", () =>
   Effect.gen(function* () {
     const { here, projectId, id } = yield* working;

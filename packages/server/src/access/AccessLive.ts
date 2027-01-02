@@ -645,7 +645,8 @@ export const makeAccess = Effect.fn("makeAccess")(function* () {
           hasGoesBy: goesBy.length > 0,
           onApproved: (answer) => {
             for (const { kept } of asked) {
-              if (kept !== undefined) {
+              // The words that an approver went by may be over before that.
+              if (kept !== undefined && answer.approver === undefined) {
                 lasting.add(kept);
               }
             }
