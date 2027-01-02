@@ -30,6 +30,7 @@ const NEW = {
   settingsUntil: null,
   level: null,
   levelChosenAt: null,
+  speechModel: null,
   insteadOf: null,
   pendingFailover: null,
   slot: null,

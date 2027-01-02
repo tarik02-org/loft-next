@@ -4,19 +4,28 @@ import { wayOptions } from "@loft/client/models/handoverWays";
 import { firstOffered, modelFor, offeredBy } from "@loft/client/models/modelChoice";
 import type { ModelChoice } from "@loft/client/models/modelChoice";
 import { useHandoverWays } from "@loft/client/queries/handover";
-import { useModels, useProfiles } from "@loft/client/queries/lists";
-import { useEngines, useRemoveProfile, useSaveProfile } from "@loft/client/queries/models";
+import { useAllProfiles, useModels, useProfiles } from "@loft/client/queries/lists";
+import { useEngines, useRemoveProfile, useSaveProfile, useSpeechModels } from "@loft/client/queries/models";
 import { useSettingsFor } from "@loft/client/queries/together";
 import type { EntityScope } from "@loft/domain/EntityScope";
 import { speedFor } from "@loft/domain/Model";
-import type { Chosen, CompactAt, Profile, Setup } from "@loft/domain/Profile";
-import { COMPACT_PERCENT, COMPACT_TOKENS, LONGEST_PURPOSE, MAX_STEPS, USUAL_PERCENT } from "@loft/domain/Profile";
+import type { ModelId } from "@loft/domain/Model";
+import type { AnyProfile, Chosen, CompactAt, Setup } from "@loft/domain/Profile";
+import {
+  COMPACT_PERCENT,
+  COMPACT_TOKENS,
+  isOrder,
+  LONGEST_PURPOSE,
+  MAX_STEPS,
+  USUAL_PERCENT,
+} from "@loft/domain/Profile";
+import { speechModelsIn } from "@loft/domain/speechModels";
 import { allTokens } from "@loft/domain/usageWords";
 import { enginesFor } from "@loft/domain/whoRuns";
 import { PAGES } from "@loft/domain/settingsPages";
 import { Things } from "@loft/ui/Things";
 import { FormDialog } from "@loft/ui/dialogs";
-import { Field, Labeled, text } from "@loft/ui/fields";
+import { Field, Labeled, OneOf, text } from "@loft/ui/fields";
 import { Input } from "@loft/ui/input";
 import { Select } from "@loft/ui/select";
 import type { SelectOption } from "@loft/ui/select";
@@ -30,6 +39,7 @@ import { ModelPicker } from "#/components/models/ModelPicker.tsx";
 import { targetSummary } from "#/components/models/targetSummary.ts";
 import { EntityScopeField, useScopeLabel } from "#/components/settings/EntityScopeField.tsx";
 
+import { ModelsInOrder } from "./ModelsInOrder.tsx";
 import { FormerOptions, OptionsForm } from "./OptionsForm.tsx";
 import { Targets } from "./Targets.tsx";
 
@@ -42,7 +52,8 @@ const compactLabel = (at: CompactAt | null): string =>
 
 /** Engines and models with how they work, by names. */
 function Profiles() {
-  const profiles = useProfiles();
+  const profiles = useAllProfiles();
+  const speechModels = useSpeechModels();
   const scopeLabel = useScopeLabel();
   const models = useModels();
   const engines = useEngines();
@@ -52,12 +63,16 @@ function Profiles() {
       id={null}
       title="Profiles"
       description="One or more models and how they work, saved under a name."
-      learnMore="You can choose a profile wherever you choose a model: for new threads, subagents, a project or one thread."
+      learnMore="You can choose a profile wherever you choose a model: for new threads, subagents, a project or one thread. One for transcribing writes down what you say."
       empty="No profiles yet."
       things={profiles}
       keyOf={({ id }) => id}
       nameOf={({ name }) => name}
       detail={(profile) => {
+        if (isOrder(profile)) {
+          const names = profile.models.map((id) => speechModels.find((one) => one.id === id)?.name ?? id);
+          return [scopeLabel(profile), USES.speech, names.join(", then ")].filter((part) => part !== "").join(" · ");
+        }
         const { engine, model, effort, speed, compactAt, maxSteps, options } = profile;
         const current = modelFor(models, model, engine);
         const shown = speedFor(current, speed);
@@ -87,15 +102,25 @@ function Profiles() {
 export const profilesPage: OwnPage = {
   ...PAGES.profiles,
   icon: SlidersHorizontalIcon,
-  Things: thingsOf(useProfiles, (profiles) =>
-    profiles.map(({ id, name, model }) => ({ key: id, title: name, detail: model })),
+  Things: thingsOf(useAllProfiles, (profiles) =>
+    profiles.map((one) => ({
+      key: one.id,
+      title: one.name,
+      detail: isOrder(one) ? one.models.join(", ") : one.model,
+    })),
   ),
   body: Profiles,
 };
 
+const USES = { chat: "Chat", speech: "Transcribe" } as const;
+const KINDS = [
+  { id: "chat", name: USES.chat },
+  { id: "speech", name: USES.speech },
+] as const;
+
 interface ProfileDialogProps {
   /** Without one, a new profile. */
-  readonly profile?: Profile | undefined;
+  readonly profile?: AnyProfile | undefined;
   readonly onClose: () => void;
 }
 
@@ -106,15 +131,21 @@ const WAYS: ReadonlyArray<SelectOption<Way>> = [
   ["Tokens", "At a number of tokens"],
 ];
 
-function ProfileDialog({ profile, onClose }: ProfileDialogProps) {
+function ProfileDialog({ profile: saved, onClose }: ProfileDialogProps) {
+  const order = saved !== undefined && isOrder(saved) ? saved : undefined;
+  const profile = saved !== undefined && isOrder(saved) ? undefined : saved;
+  const [use, setUse] = useState<keyof typeof USES>(order?.asks ?? "chat");
+  const isForChat = use === "chat";
+  const [ordered, setOrdered] = useState<ReadonlyArray<ModelId>>(order?.models ?? []);
+  const speechModels = useSpeechModels();
   const engines = useEngines();
   const save = useSaveProfile();
   const [scope, setScope] = useState<EntityScope>(() =>
-    profile?.projectId !== undefined
-      ? { projectId: profile.projectId }
-      : profile?.zones === undefined
+    saved?.projectId !== undefined
+      ? { projectId: saved.projectId }
+      : saved?.zones === undefined
         ? {}
-        : { zones: profile.zones },
+        : { zones: saved.zones },
   );
   const settings = useSettingsFor({ parentId: scope.projectId ?? null });
   const offered = offeredBy({ models: useModels(), profiles: [] }, settings);
@@ -169,21 +200,27 @@ function ProfileDialog({ profile, onClose }: ProfileDialogProps) {
 
   return (
     <FormDialog
-      title={profile?.name ?? "New profile"}
+      title={saved?.name ?? "New profile"}
       {...(profile === undefined
         ? {}
         : { description: "Threads that use it pick up changes with their next message." })}
       onClose={onClose}
       onSubmit={(form) => {
+        const about = { ...scope, id: saved?.id, name: text(form, "name") };
+        if (!isForChat) {
+          const [first, ...backups] = ordered;
+          if (first === undefined) {
+            throw new Error("Add a model");
+          }
+          return save.mutateAsync({ ...about, asks: use, models: [first, ...backups] });
+        }
         if (choice === undefined || typeof choice.model !== "string" || engineId === undefined) {
           throw new Error("Choose a model");
         }
         const steps = text(form, "maxSteps");
         const purpose = text(form, "purpose");
         return save.mutateAsync({
-          ...scope,
-          id: profile?.id,
-          name: text(form, "name"),
+          ...about,
           ...(purpose === "" ? {} : { purpose }),
           engine: engineId,
           model: choice.model,
@@ -197,121 +234,138 @@ function ProfileDialog({ profile, onClose }: ProfileDialogProps) {
         });
       }}
     >
+      {saved === undefined && (
+        <OneOf label="Used for" hint="This can't be changed later." options={KINDS} value={use} onChange={setUse} />
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" name="name" required defaultValue={profile?.name} placeholder="Careful" />
         <Field
-          label="What it is for"
-          hint="Agents read this when they choose a profile for another agent."
-          name="purpose"
-          maxLength={LONGEST_PURPOSE}
-          defaultValue={profile?.purpose}
-          placeholder="Hard problems, expensive"
+          label="Name"
+          name="name"
+          required
+          defaultValue={saved?.name}
+          placeholder={isForChat ? "Careful" : "Dictation"}
         />
+        {isForChat && (
+          <Field
+            label="What it is for"
+            hint="Agents read this when they choose a profile for another agent."
+            name="purpose"
+            maxLength={LONGEST_PURPOSE}
+            defaultValue={profile?.purpose}
+            placeholder="Hard problems, expensive"
+          />
+        )}
       </div>
 
       <EntityScopeField value={scope} onChange={setScope} />
 
-      <Targets
-        models={models}
-        profiles={others}
-        primary={typeof choice?.model === "string" ? choice.model : undefined}
-        targets={targets}
-        onChange={setTargets}
-        strategy={strategy}
-        onStrategy={setStrategy}
-        onPromote={(model) => {
-          const next = modelFor(models, model, engineId);
-          if (next !== undefined) {
-            const effort = choice?.effort;
-            choose({
-              model,
-              engine: next.engine,
-              effort: effort && next.efforts.includes(effort) ? effort : null,
-              ...(choice?.speed === undefined ? {} : { speed: speedFor(next, choice.speed) }),
-            });
-          }
-        }}
-      >
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-          <ModelPicker
+      {isForChat ? (
+        <>
+          <Targets
             models={models}
-            settings={settings}
-            contexts={false}
-            value={choice}
-            side="bottom"
-            className="max-w-full border-border"
-            onChange={choose}
-          />
-          {engine && (
-            <span className="text-xs wrap-anywhere text-muted-foreground">
-              {chosen && `${chosen.provider} · `}
-              {engine.name}
-            </span>
-          )}
-        </div>
-      </Targets>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid content-start gap-1.5">
-          <Labeled
-            label="Compact the thread"
-            hint={
-              way === "usual"
-                ? `At ${USUAL_PERCENT}% of the context set in settings, or of the model's default.`
-                : undefined
-            }
+            profiles={others}
+            primary={typeof choice?.model === "string" ? choice.model : undefined}
+            targets={targets}
+            onChange={setTargets}
+            strategy={strategy}
+            onStrategy={setStrategy}
+            onPromote={(model) => {
+              const next = modelFor(models, model, engineId);
+              if (next !== undefined) {
+                const effort = choice?.effort;
+                choose({
+                  model,
+                  engine: next.engine,
+                  effort: effort && next.efforts.includes(effort) ? effort : null,
+                  ...(choice?.speed === undefined ? {} : { speed: speedFor(next, choice.speed) }),
+                });
+              }
+            }}
           >
-            <Select value={way} options={WAYS} onChange={setWay} />
-          </Labeled>
-          {way !== "usual" && (
-            <div key={way} className="flex items-center gap-2 text-sm">
-              <Input
-                name="compactAt"
-                type="number"
-                required
-                aria-label={way === "Percent" ? "Percent of the context" : "Tokens"}
-                {...(way === "Percent" ? COMPACT_PERCENT : COMPACT_TOKENS)}
-                defaultValue={
-                  way === "Percent"
-                    ? before?._tag === "Percent"
-                      ? before.percent
-                      : 80
-                    : before?._tag === "Tokens"
-                      ? before.tokens
-                      : 100_000
-                }
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+              <ModelPicker
+                models={models}
+                settings={settings}
+                contexts={false}
+                value={choice}
+                side="bottom"
+                className="max-w-full border-border"
+                onChange={choose}
               />
-              {way === "Percent" ? "%" : "tokens"}
+              {engine && (
+                <span className="text-xs wrap-anywhere text-muted-foreground">
+                  {chosen && `${chosen.provider} · `}
+                  {engine.name}
+                </span>
+              )}
             </div>
+          </Targets>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid content-start gap-1.5">
+              <Labeled
+                label="Compact the thread"
+                hint={
+                  way === "usual"
+                    ? `At ${USUAL_PERCENT}% of the context set in settings, or of the model's default.`
+                    : undefined
+                }
+              >
+                <Select value={way} options={WAYS} onChange={setWay} />
+              </Labeled>
+              {way !== "usual" && (
+                <div key={way} className="flex items-center gap-2 text-sm">
+                  <Input
+                    name="compactAt"
+                    type="number"
+                    required
+                    aria-label={way === "Percent" ? "Percent of the context" : "Tokens"}
+                    {...(way === "Percent" ? COMPACT_PERCENT : COMPACT_TOKENS)}
+                    defaultValue={
+                      way === "Percent"
+                        ? before?._tag === "Percent"
+                          ? before.percent
+                          : 80
+                        : before?._tag === "Tokens"
+                          ? before.tokens
+                          : 100_000
+                    }
+                  />
+                  {way === "Percent" ? "%" : "tokens"}
+                </div>
+              )}
+            </div>
+            <Field
+              label="Most steps per turn"
+              hint="The turn ends after this many rounds of tool calls."
+              name="maxSteps"
+              type="number"
+              {...MAX_STEPS}
+              defaultValue={profile?.maxSteps ?? ""}
+              placeholder="No limit"
+            />
+            <Labeled label="Handoff" hint="What it gets when it takes over a thread from another harness.">
+              <Select
+                value={handover}
+                options={[["", "Default"], ...wayOptions(ways, profile?.handover)]}
+                onChange={setHandover}
+              />
+            </Labeled>
+          </div>
+          {fields.length > 0 && (
+            <fieldset className="grid gap-3 border-t border-border/60 pt-4">
+              <legend className="sr-only">{engine?.name} options</legend>
+              <p aria-hidden className="text-sm font-medium">
+                {engine?.name} options
+              </p>
+              <OptionsForm fields={fields} value={options} onChange={setOptions} />
+            </fieldset>
           )}
-        </div>
-        <Field
-          label="Most steps per turn"
-          hint="The turn ends after this many rounds of tool calls."
-          name="maxSteps"
-          type="number"
-          {...MAX_STEPS}
-          defaultValue={profile?.maxSteps ?? ""}
-          placeholder="No limit"
-        />
-        <Labeled label="Handoff" hint="What it gets when it takes over a thread from another harness.">
-          <Select
-            value={handover}
-            options={[["", "Default"], ...wayOptions(ways, profile?.handover)]}
-            onChange={setHandover}
-          />
-        </Labeled>
-      </div>
-      {fields.length > 0 && (
-        <fieldset className="grid gap-3 border-t border-border/60 pt-4">
-          <legend className="sr-only">{engine?.name} options</legend>
-          <p aria-hidden className="text-sm font-medium">
-            {engine?.name} options
-          </p>
-          <OptionsForm fields={fields} value={options} onChange={setOptions} />
-        </fieldset>
+          {engine !== undefined && <FormerOptions fields={fields} value={options} onChange={setOptions} />}
+        </>
+      ) : (
+        <ModelsInOrder models={speechModelsIn(settings, speechModels)} chosen={ordered} onChange={setOrdered} />
       )}
-      {engine !== undefined && <FormerOptions fields={fields} value={options} onChange={setOptions} />}
     </FormDialog>
   );
 }

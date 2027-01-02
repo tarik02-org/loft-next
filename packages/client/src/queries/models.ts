@@ -104,7 +104,7 @@ const NO_ENGINES: ReadonlyArray<EngineInfo> = [];
 
 export const useSaveProfile = () =>
   useChange(
-    ({ id, ...profile }: Profile.SaveProfile & { readonly id?: Profile.ProfileId | undefined }) =>
+    ({ id, ...profile }: Profile.SaveAnyProfile & { readonly id?: Profile.ProfileId | undefined }) =>
       id === undefined ? loft["profiles.create"](profile) : loft["profiles.update"]({ profileId: id, ...profile }),
     { reads: [KEYS.profiles] },
   );

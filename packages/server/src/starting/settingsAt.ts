@@ -102,7 +102,7 @@ export const makeSettingsAt = Effect.fn("makeSettingsAt")(function* () {
       const here = resolve(layers);
       const models = new Map<ModelId, string>((yield* engines.models).map(({ id, name }) => [id, name]));
       const profileNames = new Map(
-        (yield* profiles.list).filter((one) => profileIn(here, one)).map(({ id, name }) => [id, name]),
+        (yield* profiles.all).filter((one) => profileIn(here, one)).map(({ id, name }) => [id, name]),
       );
       const levels = yield* catalog.levels;
       return {

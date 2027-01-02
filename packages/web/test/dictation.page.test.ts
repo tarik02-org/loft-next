@@ -329,7 +329,10 @@ it("keeps to the draft of a tab from the first moment, so that a reload finds th
 });
 
 it("keeps what a service could not write down, for another try with another model", async () => {
-  app.server.answer("speech.write", ({ model }) => ({ text: "at last", model: model ?? ASTRA }));
+  app.server.answer("speech.write", ({ model }) => ({
+    text: "at last",
+    model: typeof model === "string" ? model : ASTRA,
+  }));
   const detail = "cpa refused it with status 500";
   app.server.refuse("speech.write", new NotWritten({ reason: "Failed", detail }), ({ model }) => model === undefined);
   await begin("Failing");

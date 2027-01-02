@@ -1,11 +1,11 @@
 import type { Attachment } from "@loft/domain/Attachment";
 import { linesOf } from "@loft/domain/documentOf";
-import type { ModelId } from "@loft/domain/Model";
+import type { Chosen } from "@loft/domain/Profile";
 import { LONGEST_RECORDING, NotWritten, recordingEnding, recordingTypeIn } from "@loft/domain/speech";
-import type { SpeechPlace } from "@loft/domain/SpeechRpcs";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Equal from "effect/Equal";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
@@ -55,8 +55,7 @@ export interface SpokenField {
 interface Wish extends Spoken {
   readonly newId: string;
   readonly attachmentId: Attachment["id"];
-  readonly model?: ModelId;
-  readonly at: SpeechPlace;
+  readonly seconds: number;
 }
 
 interface DictationOptions {
@@ -144,22 +143,23 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
     yield* change(one, { attachmentId: id });
     return id;
   });
-  const asked = Effect.fnUntraced(function* (one: Held, spoken: Spoken, model: ModelId | undefined) {
+  const asked = Effect.fnUntraced(function* (one: Held, spoken: Spoken, model: Chosen | undefined) {
     const attachmentId = yield* sent(one);
     return yield* write({
       ...spoken,
       newId: one.recording.newId,
       attachmentId,
+      seconds: one.recording.seconds,
       ...(model === undefined ? {} : { model }),
     });
   });
 
   /** Has it written down. What fails leaves the recording where it is. */
-  const writing = (one: Held, spoken: Spoken, model?: ModelId) =>
+  const writing = (one: Held, spoken: Spoken, model?: Chosen) =>
     Effect.gen(function* () {
       show(one.recording.id, { phase: { _tag: "Writing" } });
       // Another model is another try: by the same ID, the server would answer with the one before.
-      const isOther = model !== undefined && model !== one.recording.model;
+      const isOther = model !== undefined && !Equal.equals(model, one.recording.model);
       yield* change(one, { spoken, ...(isOther ? { model, newId: newId() } : {}) });
       const { text } = yield* asked(one, spoken, model).pipe(
         // The server had it for a day, or was another one.
@@ -342,7 +342,7 @@ export function makeDictations({ voice, recordings, upload, write, newId }: Dict
     },
     drop,
     /** Has one written down that is there still, with another model if one is named. */
-    again: (id: string, spoken: Spoken, model?: ModelId) => {
+    again: (id: string, spoken: Spoken, model?: Chosen) => {
       const one = held.get(id);
       if (one !== undefined) {
         run(one, writing(one, one.recording.spoken ?? spoken, model ?? one.recording.model));

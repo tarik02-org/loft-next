@@ -13,11 +13,11 @@ export const profileRpcs = ProfileRpcs.toLayer(
     const store = yield* Profiles;
     const engines = yield* Engines;
     return ProfileRpcs.of({
-      "profiles.list": () => store.list,
+      "profiles.list": () => store.all,
       "profiles.create": ({ newId, ...profile }) =>
         once(
           newId,
-          (id) => Effect.map(store.list, (all) => all.find((one) => one.id === id)),
+          (id) => Effect.map(store.all, (all) => all.find((one) => one.id === id)),
           store.create(profile, newId),
         ),
       "profiles.update": ({ profileId, ...profile }) => store.update(profileId, profile),

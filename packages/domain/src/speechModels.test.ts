@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 import { ModelId, partsOf, vendorOf } from "./Model.ts";
 import { layersOf, NOTHING, resolve } from "./Settings.ts";
 import type { Settings } from "./Settings.ts";
-import { speechModelIn } from "./speechModels.ts";
+import { speechOffersIn, speechOrderIn } from "./speechModels.ts";
 import type { SpeechModel } from "./speechModels.ts";
 
 const at = (global: Settings, project: Settings = {}) =>
@@ -24,7 +24,9 @@ const ALL = [
   model("lb/whisper-large-v3", false),
 ];
 const taken = (uses?: string, settings = at({}), models: ReadonlyArray<SpeechModel> = ALL) =>
-  speechModelIn(settings, models, uses === undefined ? undefined : ModelId.make(uses))?.id;
+  speechOrderIn(settings, speechOffersIn(settings, models, []), {
+    uses: uses === undefined ? undefined : ModelId.make(uses),
+  })[0]?.id;
 
 it("takes a model of the thread's own provider, and never one of another where nobody chose", () => {
   expect(taken("cpa/claude-opus-5-6")).toBe("cpa/gpt-6.3-astra");

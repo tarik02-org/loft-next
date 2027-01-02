@@ -1,6 +1,7 @@
 // @module-tag database
 import type { AttachmentId } from "@loft/domain/Attachment";
 import { ModelId } from "@loft/domain/Model";
+import type { Chosen } from "@loft/domain/Profile";
 import { NOTHING } from "@loft/domain/Settings";
 import { SpeechRpcs } from "@loft/domain/SpeechRpcs";
 import type { SpeechPlace } from "@loft/domain/SpeechRpcs";
@@ -55,13 +56,15 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
   /** Speaks for a place, with a new recording. */
   const speak = Effect.fnUntraced(function* (
     at: SpeechPlace,
-    more: { readonly model?: ModelId; readonly uses?: ModelId; readonly before?: string } = {},
+    more: { readonly model?: Chosen; readonly uses?: ModelId; readonly before?: string } = {},
   ) {
     const { id } = yield* recorded;
     const ask = yield* client;
     return {
       id,
-      written: yield* Effect.result(ask("speech.write", { newId: crypto.randomUUID(), attachmentId: id, at, ...more })),
+      written: yield* Effect.result(
+        ask("speech.write", { newId: crypto.randomUUID(), attachmentId: id, seconds: 3, at, ...more }),
+      ),
     };
   });
 
@@ -118,6 +121,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
         ask("speech.write", {
           newId: crypto.randomUUID(),
           attachmentId,
+          seconds: 3,
           at: { _tag: "Thread", threadId },
           model: model(name),
         });
@@ -175,6 +179,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
       const wish = {
         newId: crypto.randomUUID(),
         attachmentId,
+        seconds: 3,
         at: { _tag: "Project", projectId },
         model: model("whisper-large-v3"),
       } as const;
@@ -220,6 +225,7 @@ layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
           ask("speech.write", {
             newId: crypto.randomUUID(),
             attachmentId,
+            seconds: 3,
             at: { _tag: "Project", projectId },
             model: model("whisper-large-v3"),
           }),

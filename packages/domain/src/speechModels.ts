@@ -1,7 +1,12 @@
 import * as Schema from "effect/Schema";
 
 import { ModelId, partsOf, Price, vendorOf } from "./Model.ts";
+import { inOrder, ordersIn } from "./modelOrders.ts";
+import type { Offers } from "./modelOrders.ts";
 import { newestOfEach, plainestOf } from "./newestModels.ts";
+import type { AnyProfile, Chosen } from "./Profile.ts";
+import { isOrder } from "./Profile.ts";
+import { NOTHING } from "./Settings.ts";
 import type { Resolved } from "./Settings.ts";
 import { allowedIn } from "./whoRuns.ts";
 import { Zones } from "./Zones.ts";
@@ -55,16 +60,54 @@ export const usualSpeechModel = (
   return plainestOf(newest.filter((model) => model.vendor === vendor)) ?? plainestOf(newest);
 };
 
-/**
- * What writes down speech there; nothing where that is turned off, or nothing can. What a person has chosen has no other
- * in its place while it may not be used: what is said would go to somebody whom they did not mean.
- */
-export const speechModelIn = (
-  settings: Rules & Pick<Resolved, "speechModel">,
+export type SpeechOffers = Offers<SpeechModel>;
+
+/** What may be chosen there: models, and profiles that are for it. */
+export const speechOffersIn = (
+  settings: Resolved,
   models: ReadonlyArray<SpeechModel>,
-  uses?: ModelId,
-): SpeechModel | undefined => {
-  const allowed = speechModelsIn(settings, models);
-  const said = settings.speechModel;
-  return said === undefined ? usualSpeechModel(allowed, uses) : allowed.find(({ id }) => id === said.value);
+  profiles: ReadonlyArray<AnyProfile>,
+): SpeechOffers => {
+  const offers = {
+    models: speechModelsIn(settings, models),
+    orders: profiles.filter((one) => isOrder(one)),
+  };
+  return { ...offers, orders: ordersIn(settings, offers) };
+};
+
+/** What was chosen beside the settings. */
+interface SpeechWords {
+  /** For this thread. */
+  readonly own?: Chosen | undefined;
+  /** Used last, which counts where neither the thread nor a setting says anything. */
+  readonly last?: Chosen | undefined;
+  /** The model of the thread. */
+  readonly uses?: ModelId | undefined;
+}
+
+/** What somebody has chosen to write down speech there; `NOTHING` where that is turned off. */
+export const speechChoiceIn = (
+  { speechModel }: Pick<Resolved, "speechModel">,
+  { own, last }: SpeechWords,
+): Chosen | typeof NOTHING | undefined => {
+  const said = speechModel?.value;
+  return said === NOTHING ? NOTHING : (own ?? said ?? last);
+};
+
+/**
+ * What writes down speech there, each where those before it can't; none where that is turned off, or nothing can. What a
+ * person has chosen has no other in its place while it may not be used: what is said would go to somebody whom they did
+ * not mean.
+ */
+export const speechOrderIn = (
+  settings: Resolved,
+  offers: SpeechOffers,
+  words: SpeechWords,
+): ReadonlyArray<SpeechModel> => {
+  const chosen = speechChoiceIn(settings, words);
+  if (chosen === undefined) {
+    const usual = usualSpeechModel(offers.models, words.uses);
+    return usual === undefined ? [] : [usual];
+  }
+  return chosen === NOTHING ? [] : inOrder(settings, offers, chosen);
 };

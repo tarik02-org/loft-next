@@ -56,7 +56,7 @@ export const makeTranscribing = Effect.fn("makeTranscribing")(function* () {
     const { text } = yield* Effect.catchTag(
       readText(answer),
       "SchemaError",
-      () => new NotMade({ detail: `What ${name} answered has no text in it` }),
+      () => new NotMade({ detail: `What ${name} answered has no text in it`, kind: "transient" }),
     );
     const usage = Option.getOrUndefined(readUsage(answer))?.usage;
     return {

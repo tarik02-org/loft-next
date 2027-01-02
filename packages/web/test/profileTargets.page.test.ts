@@ -3,7 +3,7 @@ import { MODEL } from "./conversations.ts";
 
 import { ModelId } from "@loft/domain/Model";
 import type { Profile } from "@loft/domain/Profile";
-import { ProfileId } from "@loft/domain/Profile";
+import { isOrder, ProfileId } from "@loft/domain/Profile";
 import { expect, it } from "vite-plus/test";
 
 const opus = { ...MODEL, id: ModelId.make("harbour/opus"), provider: "harbour", name: "Opus" };
@@ -34,6 +34,9 @@ const app = await openApp(["Harbour"], (server) => {
   server.answer("providers.models", () => [MODEL, opus, haiku]);
   server.answer("profiles.list", () => [careful, reader]);
   server.answer("profiles.update", ({ profileId, ...profile }) => {
+    if (isOrder(profile)) {
+      throw new Error("An agent works with it");
+    }
     careful = { id: profileId, ...profile };
     return careful;
   });

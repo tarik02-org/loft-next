@@ -186,7 +186,7 @@ function StartPage({
   const parentId = project?.id ?? at.parentId;
   const speechAt: SpeechPlace = parentId === null ? { _tag: "Zone", zoneId } : { _tag: "Project", projectId: parentId };
   const thread = useNewThread({ id, place, at, name, gone, onEquip });
-  const { settings, offered, choice, equipped, equip, apart, missed, isStarting } = thread;
+  const { settings, offered, choice, speech, equipped, equip, apart, missed, isStarting } = thread;
   const terminals = useShells(project?.id) ?? [];
   const openSettings = useOpenSettings();
   const other = useOtherThread(id);
@@ -231,10 +231,19 @@ function StartPage({
           projectId={project?.id}
           zoneId={zoneId}
           writtenIn={thread.writtenIn}
-          speaksTo={{ key: id, at: speechAt, settings, uses: modelIn(offered, choice?.model), onBegin: onSpeak }}
+          speaksTo={{ key: id, at: speechAt, uses: modelIn(offered, choice?.model), speech, onBegin: onSpeak }}
           placeholder="Ask, or describe a task"
           disabled={choice === undefined || isStarting || isCreating}
-          model={<ModelPicker isOfMessage {...offered} value={choice} level={thread.levels} onChange={thread.choose} />}
+          model={
+            <ModelPicker
+              isOfMessage
+              {...offered}
+              value={choice}
+              level={thread.levels}
+              speech={speech}
+              onChange={thread.choose}
+            />
+          }
           context={
             <>
               <EquipmentPickers

@@ -32,6 +32,7 @@
     "./choosing/modelOptions": "./src/choosing/modelOptions.ts",
     "./choosing/picking": "./src/choosing/picking.ts",
     "./choosing/useModelChoice": "./src/choosing/useModelChoice.ts",
+    "./choosing/useSpeechChoice": "./src/choosing/useSpeechChoice.ts",
     "./choosing/useModelCommands": "./src/choosing/useModelCommands.ts",
     "./commands/appMenu": "./src/commands/appMenu.ts",
     "./commands/catalog": "./src/commands/catalog.ts",

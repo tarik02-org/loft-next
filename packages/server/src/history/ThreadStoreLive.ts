@@ -3,6 +3,7 @@ import { makeFitting, millisOf, rows, uuid, uuids } from "@loft/database/Store";
 import { databaseNow, now, timeOf } from "@loft/database/time";
 import { UsageByModel } from "@loft/domain/Engine";
 import { partsOf } from "@loft/domain/Model";
+import { Chosen } from "@loft/domain/Profile";
 import { ProjectId } from "@loft/domain/Project";
 import type { HealthKey } from "@loft/domain/ProviderHealth";
 import { ThreadSettings } from "@loft/domain/Settings";
@@ -56,6 +57,7 @@ const asLast = rows(Schema.Struct({ last: Schema.Int }));
 const asUsed = rows(Schema.Struct({ used: UsageByModel, projectId: ProjectId }));
 const asTimes = rows(Schema.Struct({ at: Schema.NullOr(Schema.Finite) }));
 const encodeSettings = Schema.encodeEffect(Schema.fromJsonString(ThreadSettings));
+const encodeChosen = Schema.encodeEffect(Schema.fromJsonString(Chosen));
 const encodeOptions = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 const encodeUsed = Schema.encodeEffect(Schema.fromJsonString(UsageByModel));
 const encodePending = Schema.encodeEffect(Schema.fromJsonString(PendingFailover));
@@ -86,7 +88,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     ${millisOf(sql, "o.resume_at")} AS "resumesAt", ${millisOf(sql, "o.wakes_at")} AS "wakesAt",
     o.wakes_count AS "wakesCount", ${millisOf(sql, "o.queued_at")} AS "queuedAt", o.settings,
     ${millisOf(sql, "o.settings_until")} AS "settingsUntil", o.level,
-    ${millisOf(sql, "o.level_chosen_at")} AS "levelChosenAt",
+    ${millisOf(sql, "o.level_chosen_at")} AS "levelChosenAt", o.speech_model AS "speechModel",
     ${millisOf(sql, "o.closed_at")} AS "closedAt", ${millisOf(sql, "o.reopened_at")} AS "reopenedAt",
     o.is_kept_open AS "isKeptOpen",
     ${millisOf(sql, "o.created_at")} AS "createdAt", ${millisOf(sql, "o.updated_at")} AS "updatedAt"
@@ -413,6 +415,11 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     yield* sql`UPDATE threads SET level = ${level}, level_chosen_at = ${chosenAt} WHERE id = ${uuid(id)}`;
   });
 
+  const setSpeechModel = Effect.fn("ThreadStore.setSpeechModel")(function* (id: ThreadId, chosen: Chosen) {
+    const json = yield* Effect.orDie(encodeChosen(chosen));
+    yield* sql`UPDATE threads SET speech_model = ${json}::text::jsonb WHERE id = ${uuid(id)}`;
+  });
+
   const stirIfWorking = Effect.fn("ThreadStore.stirIfWorking")(function* (id: ThreadId) {
     yield* sql`
       UPDATE threads SET updated_at = ${yield* now}, closed_at = NULL
@@ -451,10 +458,10 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     const [created] = yield* sql`
       INSERT INTO threads (
         id, project_id, title, model, engine, effort, speed, context, cache, profile_id, setup, instead_of, level,
-        level_chosen_at, created_at, updated_at
+        level_chosen_at, speech_model, created_at, updated_at
       )
       SELECT coalesce(${newId ?? null}::uuid, gen_random_uuid()), project_id, ${title}, model, engine, effort, speed, context,
-        cache, profile_id, setup, instead_of, level, level_chosen_at, ${time}, ${time}
+        cache, profile_id, setup, instead_of, level, level_chosen_at, speech_model, ${time}, ${time}
       FROM threads WHERE id = ${uuid(id)}
       RETURNING id::text
     `.pipe(asIds);
@@ -733,6 +740,7 @@ export const makeThreadStore = Effect.fn("makeThreadStore")(function* () {
     forgetWakesAt,
     setSettings,
     setLevel,
+    setSpeechModel,
     stirIfWorking,
     takePositions,
     add,

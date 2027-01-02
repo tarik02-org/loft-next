@@ -21,11 +21,15 @@ interface Target {
 
 const keyOf = (value: Chosen) => (typeof value === "string" ? `model ${value}` : `profile ${value.profile}`);
 
-function Available({
+export function Available({
   targets,
+  label = "targets",
+  placeholder = "Search profiles, models or harnesses…",
   onAdd,
 }: {
   readonly targets: ReadonlyArray<Target>;
+  readonly label?: string;
+  readonly placeholder?: string;
   readonly onAdd: (target: Chosen) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -35,8 +39,8 @@ function Available({
   return (
     <div className={PICKER_LIST}>
       <SearchList items={shown.map(({ value }) => keyOf(value))} words={query} onWords={setQuery}>
-        <Finder label="Search targets" placeholder="Search profiles, models or harnesses…" />
-        <SearchRows aria-label="Available targets" className={PICKER_ROWS}>
+        <Finder label={`Search ${label}`} placeholder={placeholder} />
+        <SearchRows aria-label={`Available ${label}`} className={PICKER_ROWS}>
           {shown.map(({ value, name, detail }) => (
             <SearchRow key={keyOf(value)} value={keyOf(value)} className={SEARCH_ROW} onClick={() => onAdd(value)}>
               {typeof value === "string" ? (

@@ -1,5 +1,5 @@
 import { LevelId } from "@loft/domain/LevelId";
-import { ProfileId } from "@loft/domain/Profile";
+import { Chosen, ProfileId } from "@loft/domain/Profile";
 import { ThreadSettings } from "@loft/domain/Settings";
 import { PendingFailover, Thread } from "@loft/domain/Thread";
 import type { InsteadOf } from "@loft/domain/Thread";
@@ -24,6 +24,7 @@ export const ThreadMetaRow = Schema.Struct({
   settingsUntil: Schema.NullOr(Schema.Finite),
   level: Schema.NullOr(LevelId),
   levelChosenAt: Schema.NullOr(Schema.Finite),
+  speechModel: Schema.NullOr(Chosen),
   reopenedAt: Schema.NullOr(Schema.Finite),
   isKeptOpen: Schema.Boolean,
   isQuiet: Schema.Boolean,
@@ -65,6 +66,7 @@ export const metaOf = ({
   settingsUntil,
   level,
   levelChosenAt,
+  speechModel,
   reopenedAt,
   isKeptOpen,
   isQuiet,
@@ -84,6 +86,7 @@ export const metaOf = ({
   ...(settings === null || settingsUntil === null ? {} : { settings: { settings, until: settingsUntil } }),
   ...(level === null ? {} : { level }),
   ...(levelChosenAt === null ? {} : { levelChosenAt }),
+  ...(speechModel === null ? {} : { speechModel }),
   ...(reopenedAt === null ? {} : { reopenedAt }),
   ...(isKeptOpen ? { isKeptOpen } : {}),
   ...(isQuiet ? { isQuiet } : {}),

@@ -77,11 +77,6 @@ export function useHolding({ canBegin, onBegin, onPress, onRelease }: HoldingOpt
       onPointerUp: onPointerEnd,
       onPointerCancel: onPointerEnd,
       onLostPointerCapture: onPointerEnd,
-      onContextMenu: (event: { readonly preventDefault: () => void }) => {
-        if (by === "pointer") {
-          event.preventDefault();
-        }
-      },
       onClick: () => {
         if (!isClickToCome.current) {
           onPress();

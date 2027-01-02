@@ -1,4 +1,5 @@
 import type { Request } from "@loft/domain/Request";
+import { agentsOf } from "@loft/domain/Profile";
 import type * as Project from "@loft/domain/Project";
 import type * as Thread from "@loft/domain/Thread";
 import type { WaitsFor } from "@loft/domain/WaitsFor";
@@ -79,7 +80,9 @@ export function useAllLists(): void {
 export const useZones = () => useSuspenseQuery(queries.zones).data;
 export const useEnvironments = () => useSuspenseQuery(queries.environments).data;
 export const useModels = () => useSuspenseQuery(queries.models).data;
-export const useProfiles = () => useSuspenseQuery(queries.profiles).data;
+/** Those that an agent can work with. */
+export const useProfiles = () => useSuspenseQuery({ ...queries.profiles, select: agentsOf }).data;
+export const useAllProfiles = () => useSuspenseQuery(queries.profiles).data;
 export const useSettings = () => useSuspenseQuery(queries.settings).data;
 /** Those that a person has made: `choosable` has those that came with Loft too. */
 export const useLevels = () => useSuspenseQuery(queries.levels).data;

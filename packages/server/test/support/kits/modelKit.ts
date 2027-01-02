@@ -42,7 +42,8 @@ export const profile = Effect.fnUntraced(function* (
   input: Pick<Profile.SaveProfile, "model"> & Partial<Profile.SaveProfile>,
 ) {
   const name = `profile ${(names += 1)}`;
-  return yield* (yield* Profiles).create({
+  const profiles = yield* Profiles;
+  const { id } = yield* profiles.create({
     name,
     engine: PI,
     effort: null,
@@ -51,6 +52,7 @@ export const profile = Effect.fnUntraced(function* (
     options: {},
     ...input,
   });
+  return yield* Effect.fromNullishOr((yield* profiles.list).find((one) => one.id === id));
 });
 
 /** A thread that has answered its first message. It has a title, so no model is asked for one. */

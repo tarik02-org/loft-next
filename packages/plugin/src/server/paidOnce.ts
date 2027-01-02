@@ -1,11 +1,17 @@
+import type { FailureKind } from "@loft/domain/Thread";
+import { providerFailure } from "@loft/engine/Engine";
 import * as Excerpt from "@loft/utils/Excerpt";
+import * as Clock from "effect/Clock";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import { identity } from "effect/Function";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Headers from "effect/http/Headers";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import { NotMade } from "./Generators.ts";
@@ -25,11 +31,28 @@ export const signedIn =
       HttpClientRequest.setHeaders(openedHeaders(provider)),
     );
 
+/** A key may be good for other models where it is not for this one, so only one that is refused counts as that. */
+const kindOf = (words: string, response: HttpClientResponse.HttpClientResponse): FailureKind | undefined => {
+  const { failureKind } = providerFailure(words, response.status);
+  const ofAuth = HttpClientResponse.matchStatus(response, {
+    401: () => "auth" as const,
+    orElse: () => "transient" as const,
+  });
+  return failureKind === "auth" ? ofAuth : failureKind;
+};
+
 const refusal = Effect.fnUntraced(function* (provider: string, response: HttpClientResponse.HttpClientResponse) {
   const said = Option.getOrUndefined(readRefusal(yield* Effect.orElseSucceed(response.json, () => undefined)))?.error;
   const words = typeof said === "string" ? said : said?.message;
   const why = words === undefined ? "" : `: ${Excerpt.start(Excerpt.line(words), LONGEST_REFUSAL)}`;
-  return yield* new NotMade({ detail: `${provider} refused it with status ${response.status}${why}` });
+  const kind = kindOf(words ?? "", response);
+  const after = Headers.parseRetryAfter(response.headers["retry-after"] ?? "");
+  const now = yield* Clock.currentTimeMillis;
+  return yield* new NotMade({
+    detail: `${provider} refused it with status ${response.status}${why}`,
+    ...(kind === undefined ? {} : { kind }),
+    ...(Result.isSuccess(after) ? { retryAfter: Duration.toMillis(Headers.retryAfterDelay(after.success, now)) } : {}),
+  });
 });
 
 /**
@@ -43,6 +66,7 @@ export const makePaidOnce = Effect.fn("makePaidOnce")(function* () {
     const lost = () =>
       new NotMade({
         detail: `The connection to ${provider} broke before the ${what} came. It may count it all the same`,
+        kind: "transient",
       });
     const response = yield* http.execute(request).pipe(
       // It could take the key somewhere else.

@@ -3,7 +3,7 @@ import { MODEL } from "./conversations.ts";
 
 import { changedBy } from "@loft/domain/SettingsChange";
 import type { Settings } from "@loft/domain/Settings";
-import { ProfileId } from "@loft/domain/Profile";
+import { isOrder, ProfileId } from "@loft/domain/Profile";
 import type { Profile } from "@loft/domain/Profile";
 import { expect, it } from "vite-plus/test";
 
@@ -41,6 +41,9 @@ const app = await openApp(["tides"], (server) => {
   server.answer("harnesses.kinds", () => []);
   server.answer("profiles.list", () => [profile]);
   server.answer("profiles.update", ({ profileId, ...next }) => {
+    if (isOrder(next)) {
+      throw new Error("An agent works with it");
+    }
     profile = { id: profileId, ...next };
     return profile;
   });
