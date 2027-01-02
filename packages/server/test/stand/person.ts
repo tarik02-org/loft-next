@@ -2,14 +2,21 @@
 import Undici from "@effect/platform-node/Undici";
 import type * as Thread from "@loft/domain/Thread";
 import type { ThreadId } from "@loft/domain/Thread";
+import { sendingAgain } from "@loft/client/connection/sendingAgain";
 import { LoftRpcs } from "@loft/domain/LoftRpcs";
+import { isDatabaseAway } from "@loft/domain/databaseAway";
 import { fromPieces } from "@loft/domain/LivePiece";
+import { SENT_AGAIN } from "@loft/domain/sentAgain";
 import * as Effect from "effect/Effect";
+import * as Latch from "effect/Latch";
+import * as Layer from "effect/Layer";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import * as Socket from "effect/socket/Socket";
 import * as Stream from "effect/Stream";
 
-import { openPage } from "../support/loft/openPage.ts";
 import { scriptClient } from "../support/loft/scriptClient.ts";
 
 const PASSWORD = "correct horse battery";
@@ -31,6 +38,9 @@ const json = (body: unknown) => ({ body: JSON.stringify(body), headers: { "conte
 const patiently = <A, E extends { readonly _tag: string }, R>(ask: Effect.Effect<A, E, R>) =>
   ask.pipe(
     Effect.timeout(LONGEST_REQUEST),
+    Effect.catchDefect((defect) =>
+      isDatabaseAway(defect) ? Effect.fail(new NotAnswered({ why: "No database" })) : Effect.die(defect),
+    ),
     Effect.retry({ schedule: AGAIN, while: ({ _tag }) => NO_ANSWER.has(_tag) }),
   );
 
@@ -98,28 +108,30 @@ export const makePerson = Effect.fn("makePerson")(function* (origin: string) {
     );
   });
 
-  /** An open page of the app, with its one connection: it is made anew once the server has not answered a ping. */
+  /** An open page of the app, with its one connection, which asks again as the app does. */
   const openHere = Effect.fn("Person.openPage")(function* () {
-    const connection = yield* openPage(
-      `${origin.replace("http", "ws")}/api/rpc`,
-      { cookie },
-      { retryTransientErrors: true, retryPolicy: Schedule.spaced("1 second") },
-    );
-    const own = yield* connection.loft(LoftRpcs);
-    let broken = 0;
-    /**
-     * What was asked over a connection that is gone is asked again over the next one, as the app does. Where the server
-     * says that something broke, the app shows that, and it is the person who tries again a second later.
-     */
-    const again = <A, E extends { readonly _tag: string }, R>(ask: Effect.Effect<A, E, R>) =>
-      ask.pipe(
-        Effect.catchDefect((defect) =>
-          Effect.sync(() => {
-            broken += 1;
-          }).pipe(Effect.andThen(Effect.sleep("1 second")), Effect.andThen(new NotAnswered({ why: String(defect) }))),
+    const connected = yield* Latch.make();
+    const connection = yield* RpcClient.makeProtocolSocket({
+      retryTransientErrors: true,
+      retryPolicy: Schedule.spaced("1 second"),
+    }).pipe(
+      Effect.provideService(RpcClient.ConnectionHooks, {
+        onConnect: Effect.asVoid(connected.open),
+        onDisconnect: Effect.asVoid(connected.close),
+      }),
+      Effect.provide(
+        Layer.merge(
+          Layer.provide(
+            Socket.layerWebSocket(`${origin.replace("http", "ws")}/api/rpc`),
+            Layer.succeed(Socket.WebSocketConstructor, (url) => new WebSocket(url, { headers: { cookie } })),
+          ),
+          RpcSerialization.layerJson,
         ),
-        Effect.retry({ schedule: Schedule.spaced("100 millis"), while: ({ _tag }) => NO_ANSWER.has(_tag) }),
-      );
+      ),
+    );
+    const protocol = yield* sendingAgain(connection, connected.await, SENT_AGAIN);
+    const own = yield* RpcClient.make(LoftRpcs).pipe(Effect.provideService(RpcClient.Protocol, protocol));
+    let refused = 0;
 
     /** Follows a thread until this comes. */
     const seen = Effect.fn("Page.seen")(function* (threadId: ThreadId, text: string) {
@@ -139,11 +151,20 @@ export const makePerson = Effect.fn("makePerson")(function* (origin: string) {
       );
     });
 
+    /** Where the app says that a message was not sent, the person sends it again a second later. */
     const send = (threadId: ThreadId, text: string) => {
       const newId = crypto.randomUUID();
-      return again(own["threads.send"]({ newId, threadId, message: { text, attachmentIds: [] } }));
+      return own["threads.send"]({ newId, threadId, message: { text, attachmentIds: [] } }).pipe(
+        Effect.catchDefect((defect) => Effect.fail(new NotAnswered({ why: String(defect) }))),
+        Effect.tapErrorTag(["NotAnswered", "RpcClientError"], () =>
+          Effect.sync(() => {
+            refused += 1;
+          }),
+        ),
+        Effect.retry({ schedule: Schedule.spaced("1 second"), while: ({ _tag }) => NO_ANSWER.has(_tag) }),
+      );
     };
-    return { seen, send, broken: () => broken };
+    return { seen, send, refused: () => refused };
   });
 
   /** As the app asks a plugin that Loft came with. */
@@ -151,7 +172,7 @@ export const makePerson = Effect.fn("makePerson")(function* (origin: string) {
     const { bytes } = yield* post("/api/plugins/automation/rpc", { tag, payload });
     return yield* decodeExit(Buffer.from(bytes).toString()).pipe(
       Effect.map(({ exit }) => exit.value),
-      Effect.orDie,
+      Effect.mapError(() => new NotAnswered({ why: `${tag} broke` })),
     );
   });
 

@@ -84,10 +84,11 @@ export const makeThreadRuns = Effect.fn("makeThreadRuns")(function* ({ deliver }
     sessions.lease,
   );
 
-  /** Hands over what waits, and sees it through. Whoever stored a message has written already that its thread works. */
+  /** Hands over what waits, sees it through, and says how that ended. Whoever stored a message has written already that its thread works. */
   const attempt = Effect.fnUntraced(function* (id: Thread.ThreadId, isShown: boolean, lease: KeptLease) {
     const stops = yield* sessions.stops(id);
     let before = 0;
+    const left = { isStopped: false };
     /** Since before the session was asked for: a person's stop holds what waits, though it was read here before. */
     const isStopped = () => stops() !== before;
     yield* withFreshSession(
@@ -105,6 +106,7 @@ export const makeThreadRuns = Effect.fn("makeThreadRuns")(function* ({ deliver }
         yield* session.hurry;
         const handOver = Effect.gen(function* () {
           if ((yield* leftStops.obey(id, session)) && !(yield* pending(inbox, id)).some(beginsTurn)) {
+            left.isStopped = true;
             return undefined;
           }
           return yield* deliver(id, session, isStopped);
@@ -123,6 +125,8 @@ export const makeThreadRuns = Effect.fn("makeThreadRuns")(function* ({ deliver }
         }),
       ),
     );
+    // However its last turn ended: what a person has stopped does not go on by itself.
+    return left.isStopped ? "stopped" : yield* history.lastTurn(id);
   }, Effect.scoped);
 
   /** Whether the session of a run that failed is as good as before, with all that goes on there. */
@@ -185,7 +189,7 @@ export const makeThreadRuns = Effect.fn("makeThreadRuns")(function* ({ deliver }
     let retried = false;
     for (;;) {
       if (reservation._tag === "Reserved") {
-        const state = yield* Effect.andThen(attempt(id, isShown && !retried, lease), history.lastTurn(id)).pipe(
+        const state = yield* attempt(id, isShown && !retried, lease).pipe(
           working.during(id),
           Effect.catchTag("HandoverStopped", () => Effect.as(sessions.drop(id), "stopped" as const)),
         );

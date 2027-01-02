@@ -91,11 +91,24 @@ export const postgresOptions = (url: Redacted.Redacted) => ({
   startupParameters: PLANNING,
 });
 
-/** Whether what failed, or what made it fail, was that the database is away for now. */
+/** PostgreSQL is told to stop, has crashed, or is only just starting. */
+const ENDING = /^57P0[123]$/;
+const reasonOf = (error: unknown) => ErrorText.causesOf(error).find(SqlError.isSqlError)?.reason;
+
+/** Whether the connection to the database was lost or not made: what was asked may be done or not. */
+export function isUnreachable(error: unknown): boolean {
+  const reason = reasonOf(error);
+  return (
+    // The driver closes the connection on a row it cannot parse. Waiting will not make that row any smaller.
+    (reason?._tag === "ConnectionError" && !Predicate.isTagged(reason.cause, "PgProtocolParseError")) ||
+    (Predicate.hasProperty(reason?.cause, "code") && ENDING.test(String(reason.cause.code)))
+  );
+}
+
+/** Whether what failed, or what made it fail, was that the database is away for now, or that others were in the way. */
 export function isOutage(error: unknown): boolean {
-  const reason = ErrorText.causesOf(error).find(SqlError.isSqlError)?.reason;
-  // The driver closes the connection on a row it cannot parse. Waiting will not make that row any smaller.
-  return reason !== undefined && reason.isRetryable && !Predicate.isTagged(reason.cause, "PgProtocolParseError");
+  const reason = reasonOf(error);
+  return isUnreachable(error) || (reason?._tag !== "ConnectionError" && reason?.isRetryable === true);
 }
 
 /** The database did not answer, or others were in the way each time: `cause` has which. The same may well work later. */

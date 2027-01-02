@@ -12,8 +12,8 @@ import { AgentSessions } from "../src/agent/AgentSessions.ts";
 import { makeDelivery } from "../src/agent/delivery.ts";
 import type { Delivery } from "../src/agent/delivery.ts";
 import { Attachments } from "../src/files/Attachments.ts";
-import { UNDECODABLE_IMAGE_NOTE } from "../src/history/render/attachments.ts";
 import { History } from "../src/history/History.ts";
+import { UNDECODABLE_IMAGE_NOTE } from "../src/history/render/attachments.ts";
 import { pending, ThreadInbox } from "../src/history/ThreadInbox.ts";
 import { NOTHING_TOLD } from "./support/nothingTold.ts";
 import { Projects } from "../src/projects/Projects.ts";
@@ -103,6 +103,38 @@ const handOver = Effect.fnUntraced(function* (session: Session, ...messages: Rea
 });
 
 layer(LoftTest(), { excludeTestServices: true, timeout: "1 minute" })((it) => {
+  it.effect("asks an agent once to go on after its server ended, also if that server ends before it is heard", () =>
+    Effect.gen(function* () {
+      const { id } = yield* thread();
+      const [threads, inbox, history] = [yield* Threads, yield* ThreadInbox, yield* History];
+      const { session, submitted } = played({});
+      yield* threads.enqueue(id, { source: "restart", restart: { calls: [], said: [] } });
+      yield* ask(inbox.hold(id));
+      const [waiting] = yield* pending(inbox, id);
+      const lost = { ...session, lease: { ...session.lease, guarded: ask } };
+      const first = yield* makeDelivery();
+      // The engine has it, and the server is gone before anybody writes that down.
+      const gone = {
+        ...lost,
+        submit: (message: Parameters<Session["submit"]>[0]) =>
+          Effect.andThen(session.submit(message), Effect.die("gone")),
+      };
+      yield* Effect.exit(first.deliver(id, gone, goesOn));
+      // It may try again itself, as with a session that was lost.
+      yield* Effect.exit(first.deliver(id, gone, goesOn));
+      expect(submitted.map((message) => message.id)).toEqual([waiting?.id, waiting?.id]);
+
+      const next = yield* makeDelivery();
+      yield* next.deliver(id, lost, goesOn);
+      expect(submitted).toHaveLength(2);
+      // Nor later, as with the next message of a person.
+      expect(yield* ask(inbox.retry(id))).toEqual([]);
+      expect(yield* pending(inbox, id)).toEqual([]);
+      const [last] = yield* history.itemsBefore(id, Number.MAX_SAFE_INTEGER, { kinds: ["Failure"], most: 1 });
+      expect(last?.content).toMatchObject({ text: expect.stringContaining("stopped again") });
+    }),
+  );
+
   it.effect(
     "tells what came before a message ahead of it, and all else behind it, and notes it as told only then",
     () =>

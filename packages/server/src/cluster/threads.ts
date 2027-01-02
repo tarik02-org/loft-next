@@ -10,6 +10,8 @@ import * as Rpc from "effect/rpc/Rpc";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 
+import { sayRemote } from "./neighborGone.ts";
+
 const Thread = Entity.make("LoftThread", [Rpc.make("wake")]);
 const Output = Entity.make("LoftOutput", [
   Rpc.make("publish", { payload: Live }),
@@ -41,10 +43,7 @@ export const routeWake = Effect.fn("routeWake")(function* (local: (id: ThreadId)
       .pipe(
         Effect.timeout("10 seconds"),
         Effect.catchTag([...runnerFailures, "TimeoutError"], (error) =>
-          Effect.andThen(
-            Effect.logWarning("Using the database lease to wake a thread", { id, reason: error._tag }),
-            local(id),
-          ),
+          Effect.andThen(sayRemote("Using the database lease to wake a thread", error, { id }), local(id)),
         ),
         Effect.forkIn(scope),
         Effect.asVoid,
@@ -80,7 +79,7 @@ export const threadOutput = Effect.gen(function* () {
           Effect.timeout("2 seconds"),
           Effect.catchCauseIf(Cause.hasInterruptsOnly, () => Effect.logDebug("Live output moved", { id })),
           Effect.catchTag([...runnerFailures, "TimeoutError"], (error) =>
-            Effect.logWarning("Could not relay live output", { id, reason: error._tag }),
+            sayRemote("Could not relay live output", error, { id }),
           ),
         ),
     follow: (id: ThreadId) =>
@@ -88,9 +87,7 @@ export const threadOutput = Effect.gen(function* () {
         .follow()
         .pipe(
           Stream.catchTag(runnerFailures, (error) =>
-            Stream.fromEffectDrain(
-              Effect.logWarning("Lost live output from another server", { id, reason: error._tag }),
-            ),
+            Stream.fromEffectDrain(sayRemote("Lost live output from another server", error, { id })),
           ),
           // A shard move interrupts the old stream without an RPC error.
           Stream.catchCauseIf(Cause.hasInterruptsOnly, () => Stream.empty),
