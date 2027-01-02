@@ -119,6 +119,16 @@ it("tells an agent where its files are", () => {
   );
 });
 
+it("tells an agent which of the files it was said in, as the words may be misheard", () => {
+  const recording = { id: AttachmentId.make("speech"), name: "speech.weba", mimeType: "audio/webm", size: 1 };
+  const text = renderMessage(
+    user("Rebase it", { attachments: [recording], recording: { attachmentId: recording.id, seconds: 2 } }),
+    { boundary, paths: new Map() },
+  );
+  expect(text).toContain("Rebase it");
+  expect(text).toMatch(/"name":"speech\.weba".*may have misheard/);
+});
+
 const said = (id: string, comment?: string) =>
   renderMention({ kind: "message", id, label: "how it begins", ...(comment === undefined ? {} : { comment }) });
 const citation: Citation = {

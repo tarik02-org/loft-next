@@ -84,7 +84,7 @@ interface SentDraft {
 }
 
 export interface ComposerProps {
-  readonly ref?: Ref<Pick<EditorHandle, "element">>;
+  readonly ref?: Ref<Pick<EditorHandle, "element" | "focus" | "focusNow">>;
   /** What the message is kept by until it is sent. */
   readonly draft: string;
   /** What was written of it elsewhere, where `draft` is a part of something larger that is kept as one. */
@@ -163,7 +163,15 @@ function Fields({
   const { labelOf } = useShortcuts();
   const editor = useRef<EditorHandle>(null);
   const { release } = useTickets();
-  useImperativeHandle(ref, () => ({ element: () => editor.current?.element() }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      element: () => editor.current?.element(),
+      focus: (at) => editor.current?.focus(at),
+      focusNow: () => editor.current?.focusNow(),
+    }),
+    [],
+  );
   const {
     draft: kept,
     files,
@@ -279,28 +287,14 @@ function Fields({
   );
 
   const card = useRef<HTMLDivElement>(null);
-  const {
-    bar: dictation,
-    button: dictate,
-    isHeld: isSpeechHeld,
-    banners: recordings,
-  } = useDictating({
-    ...speaksTo,
-    draft,
-    isDisabled: disabled,
-    editor,
-    around: card,
-  });
-  const isDictating = dictation !== undefined;
-  const { something, isReady, slash, send } = useSendWritten({
+  const { something, slash, take, ...written } = useSendWritten({
     draft: kept,
     files,
     change,
     forgetUploads,
     threadId,
     projectId,
-    // What is being said belongs to the message too.
-    isDisabled: disabled || isDictating,
+    isDisabled: disabled,
     isEditing: editing !== undefined,
     tell: TOASTS,
     textNow: () => editor.current?.markdown() ?? "",
@@ -332,8 +326,31 @@ function Fields({
     onSend,
     isThere: () => body.current !== null,
   });
+  const {
+    bar: dictation,
+    button: dictate,
+    isHeld: isSpeechHeld,
+    banners: recordings,
+  } = useDictating({
+    ...speaksTo,
+    draft,
+    isDisabled: disabled,
+    take,
+    // What was sent already is written anew.
+    canSend: editing === undefined && written.isReadyWithSaid,
+    editor,
+    around: card,
+  });
+  const isDictating = dictation !== undefined;
+  // What is being said belongs to the message too.
+  const isReady = written.isReady && !isDictating;
+  const send = () => {
+    if (!isDictating) {
+      written.send();
+    }
+  };
   /** On a phone it lies over the conversation, and is one line until somebody writes. */
-  const isFloating = useIsPhone() && threadId !== undefined;
+  const isFloating = useIsPhone() && !isPage;
   const [isWithin, setIsWithin] = useState(false);
   const quoted: ReadonlyArray<CitationField> = citedBlocks(citations, lineComments, zoneId).map(
     ({ of, label, comment, draw }) => ({

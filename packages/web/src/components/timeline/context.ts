@@ -1,6 +1,7 @@
 import type { ChangedFile } from "@loft/client/timeline/row";
 import type { CallId } from "@loft/domain/CallId";
 import type * as Thread from "@loft/domain/Thread";
+import type { SpeechModel } from "@loft/domain/speechModels";
 import type { PluginId } from "@loft/domain/Plugin";
 import type { Reference } from "@loft/domain/Reference";
 import type { Toggles } from "@loft/ui/kept";
@@ -47,6 +48,8 @@ export interface TimelineActions {
   readonly openMarked: (plugin: PluginId, id: string) => void;
   /** What the thread may go on with. */
   readonly offered: Offered;
+  /** What may write down speech there. */
+  readonly speechModels: ReadonlyArray<SpeechModel>;
   /** Nothing before the thread is read. */
   readonly changes: MessageChanges | undefined;
   /** The one whose agent this one works for. */
@@ -68,6 +71,7 @@ export const TimelineContext = createContext<TimelineActions>({
   goOnWith: () => undefined,
   openMarked: () => undefined,
   offered: { models: [], profiles: [] },
+  speechModels: [],
   changes: undefined,
   asker: undefined,
 });

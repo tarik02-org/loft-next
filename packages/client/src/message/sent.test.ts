@@ -15,6 +15,7 @@ const sent = (name: string): Sent => ({
   at: 0,
   after: 0,
   text: name,
+  recording: undefined,
   files: [],
   captures: [],
   lineComments: [],

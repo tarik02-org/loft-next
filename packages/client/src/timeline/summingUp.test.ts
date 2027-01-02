@@ -20,6 +20,7 @@ const SENT = rowOf({
   at: 5,
   after: 2,
   text: "go on",
+  recording: undefined,
   files: [],
   captures: [],
   lineComments: [],

@@ -159,6 +159,7 @@
     "./HoldFile": "./src/changes/HoldFile.ts",
     "./slider": "./src/base/slider.tsx",
     "./Comparison": "./src/media/Comparison.tsx",
+    "./SoundPlayer": "./src/media/SoundPlayer.tsx",
     "./dropLine": "./src/editor/dropLine.ts",
     "./copiedMentions": "./src/editor/copiedMentions.ts",
     "./CitationFields": "./src/editor/CitationFields.tsx",

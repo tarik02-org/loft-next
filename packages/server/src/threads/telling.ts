@@ -23,7 +23,7 @@ export const makeTelling = Effect.fn("makeTelling")(function* () {
   const transaction = flow(yield* makeAtomically(), orDieAway);
   const { meta, turn } = yield* makeOneThread();
   const { checkThread } = yield* makeModelChoice();
-  const { post, reportFor, answered, isForOutside } = yield* makePosting();
+  const { post, hasCome, reportFor, answered, isForOutside } = yield* makePosting();
 
   const compatible = Effect.fnUntraced(function* (asker: ThreadId, script: CallId, mark: Mark | null) {
     if (mark === null) {
@@ -41,9 +41,7 @@ export const makeTelling = Effect.fn("makeTelling")(function* () {
       }
       const { source, key } = message;
       const isThere =
-        source === "user" && key !== undefined
-          ? Effect.andThen(turn(id), ask(inbox.has(id, key)))
-          : Effect.succeed(false);
+        source === "user" && key !== undefined ? Effect.andThen(turn(id), hasCome(id, key)) : Effect.succeed(false);
       // Before anything else, as a message may bring credentials with it, which would be there twice.
       return yield* transaction(Effect.flatMap(isThere, (is) => (is ? Effect.succeed(false) : post(thread, message))));
     }),

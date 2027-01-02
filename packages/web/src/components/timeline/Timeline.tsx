@@ -42,6 +42,7 @@ import type { Rooms } from "@loft/client/timeline/gapRooms";
 import { idsIn, openIn } from "@loft/client/timeline/openNames";
 import { HandoverRow } from "#/components/timeline/HandoverRow.tsx";
 import { LiveWork, Thinking } from "#/components/timeline/LiveRows.tsx";
+import { isWaitedFor } from "#/components/timeline/WaitingLine.tsx";
 import { AssistantMessage, UserMessage } from "#/components/timeline/Messages.tsx";
 import { Interrupted, Note, RunError } from "#/components/timeline/NoteRows.tsx";
 import { NewsRow, Took } from "#/components/timeline/NewsRow.tsx";
@@ -515,6 +516,7 @@ const RowPlace = memo(function RowPlace({
   }
   const element = useRef<HTMLDivElement>(null);
   const [firstId] = useState(was ?? row.id);
+  const [goesOn] = useState(() => row.kind === "thinking" && isWaitedFor(row.asked));
   useLayoutEffect(() => {
     const place = element.current;
     return place === null || !isNear || row.kind !== "user"
@@ -537,7 +539,7 @@ const RowPlace = memo(function RowPlace({
     const height = inner instanceof HTMLElement ? inner.offsetHeight : place.offsetHeight;
     drawn.current = { row, height };
     const isOther = from !== undefined && goesOnNow(from.row) && (from.row.kind !== row.kind || from.height !== height);
-    if (from === undefined ? arrives : isOther) {
+    if (from === undefined ? arrives && !goesOn : isOther) {
       // What goes on now only says something else then, and is there all the time.
       easeHeight(place, from?.height ?? 0, {
         fades:
@@ -548,7 +550,7 @@ const RowPlace = memo(function RowPlace({
         isByItself: true,
       });
     }
-  }, [row, isNear, arrives]);
+  }, [row, isNear, arrives, goesOn]);
   // What goes on now gets other heights by itself. It goes on from the one that was seen last.
   useLayoutEffect(() => {
     const place = element.current;
