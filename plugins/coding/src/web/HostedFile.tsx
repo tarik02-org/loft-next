@@ -4,6 +4,7 @@ import { MARKED_MILLISECONDS, useWanted } from "@loft/plugin/client/wanted";
 import { useFindOnPage } from "@loft/plugin/kit/useFindOnPage";
 import { Anchor } from "@loft/ui/anchor";
 import type { AnchoredScrollHandle } from "@loft/ui/AnchoredScroll";
+import { Button } from "@loft/ui/button";
 import { FileView } from "@loft/ui/FileView";
 import { FindBar } from "@loft/ui/FindBar";
 import { placeOfLine } from "@loft/ui/linePlaces";
@@ -13,7 +14,7 @@ import { Toggle } from "@loft/ui/toggle";
 import { onResize } from "@loft/ui/onResize";
 import * as PosixPath from "@loft/utils/PosixPath";
 import * as Schema from "effect/Schema";
-import { ExternalLinkIcon, TextWrapIcon } from "lucide-react";
+import { ExternalLinkIcon, SearchIcon, TextWrapIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { WHY_NO_TEXT, useCoding, useForgeOf, useWholeFile } from "../client/coding.ts";
@@ -71,6 +72,11 @@ export function HostedFile({ of: { wasDeleted = false, ...of }, shown }: HostedF
           >
             <TextWrapIcon className="size-3.5" />
           </Toggle>
+        )}
+        {find.start !== undefined && (
+          <Button size="icon-xs" variant="ghost-muted" aria-label="Find" title="Find" onClick={find.start}>
+            <SearchIcon />
+          </Button>
         )}
         {url !== undefined && (
           <PageLink

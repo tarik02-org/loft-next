@@ -138,6 +138,17 @@ export function useFindBar<One>(
     : undefined;
 }
 
+/** For a page that has a field of its own to search it: the key of the find bar goes there. Answers what does so. */
+export function useFindField(field: RefObject<HTMLInputElement | null>): () => void {
+  const tab = useContext(TabHereContext);
+  const start = () => {
+    field.current?.focus();
+    field.current?.select();
+  };
+  useOffers({ "thread.find": start }, { when: () => tab?.isActive() ?? true });
+  return start;
+}
+
 interface RedrawingOptions {
   readonly root: RefObject<HTMLElement | null>;
   readonly isOn: boolean;

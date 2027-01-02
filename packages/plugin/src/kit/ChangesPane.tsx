@@ -103,60 +103,74 @@ export function ChangesPane(props: ChangesPaneProps) {
       ) : files === undefined || !isReady ? (
         <ChangesOutline hasBar={hasBar && left === undefined} />
       ) : (
-        <div ref={row} className="@container/changes relative flex min-h-0 flex-1 overflow-hidden">
-          {find.bar !== undefined && <FindBar {...find.bar} />}
-          <ChangesView
-            files={files}
-            loaded={loaded}
-            errors={errors}
-            folded={folded.names}
-            split={split.isOn}
-            wrap={wrap.isOn}
-            viewer={viewer}
-            kept={scroll}
-            onNear={near}
-            onToggle={folded.toggle}
-            whole={whole}
-            opensDeleted={opensDeleted}
-            {...(onOpen === undefined ? {} : { onOpen })}
-            pictures={(path) => {
-              const file = files.find((one) => one.path === path);
-              const its = pictures?.(path);
-              return file === undefined || its === undefined
-                ? undefined
-                : {
-                    key: `picture ${its.before ?? ""} ${its.now ?? ""}`,
-                    draw: (pinning) => (
-                      <ChangedPicture file={file} pictures={its} stored={loaded.get(path)?.stored} pinning={pinning} />
-                    ),
-                  };
-            }}
-            commenting={commenting}
-            found={find.words}
-            {...(isAnyLeftOut ? { end: <LeftOutLine {...leftOut} className="justify-center px-3 py-2" /> } : {})}
-            {...(notes === undefined ? {} : { notes })}
-            {...(seen === undefined ? {} : { seen: marking(seen, folded.forget) })}
-          />
-          {isTreeShown && (
-            <ChangedTree
-              size={treeSize}
-              {...(treeElsewhere === undefined ? {} : { className: OVER })}
+        <div className="@container/changes flex min-h-0 flex-1">
+          <div
+            ref={row}
+            className={cn(
+              "relative flex min-w-0 flex-1 overflow-hidden",
+              // The bar is as wide as the view then, and would lie over the name that it goes to.
+              find.bar !== undefined && "@max-[44rem]/changes:pt-15",
+            )}
+          >
+            {find.bar !== undefined && <FindBar {...find.bar} />}
+            <ChangesView
               files={files}
-              total={all?.length}
-              {...(isAnyLeftOut
-                ? { end: <LeftOutLine {...leftOut} className="shrink-0 border-t border-border/60 px-3 py-1" /> }
-                : {})}
-              view={treeView}
-              {...(onCarry === undefined ? {} : { onCarry })}
-              onSelect={(path) => {
-                goTo(path);
-                const pane = row.current?.lastElementChild;
-                if (pane instanceof Element && getComputedStyle(pane).position === "absolute") {
-                  treeElsewhere?.onHide();
-                }
+              loaded={loaded}
+              errors={errors}
+              folded={folded.names}
+              split={split.isOn}
+              wrap={wrap.isOn}
+              viewer={viewer}
+              kept={scroll}
+              onNear={near}
+              onToggle={folded.toggle}
+              whole={whole}
+              opensDeleted={opensDeleted}
+              {...(onOpen === undefined ? {} : { onOpen })}
+              pictures={(path) => {
+                const file = files.find((one) => one.path === path);
+                const its = pictures?.(path);
+                return file === undefined || its === undefined
+                  ? undefined
+                  : {
+                      key: `picture ${its.before ?? ""} ${its.now ?? ""}`,
+                      draw: (pinning) => (
+                        <ChangedPicture
+                          file={file}
+                          pictures={its}
+                          stored={loaded.get(path)?.stored}
+                          pinning={pinning}
+                        />
+                      ),
+                    };
               }}
+              commenting={commenting}
+              found={find.words}
+              {...(isAnyLeftOut ? { end: <LeftOutLine {...leftOut} className="justify-center px-3 py-2" /> } : {})}
+              {...(notes === undefined ? {} : { notes })}
+              {...(seen === undefined ? {} : { seen: marking(seen, folded.forget) })}
             />
-          )}
+            {isTreeShown && (
+              <ChangedTree
+                size={treeSize}
+                {...(treeElsewhere === undefined ? {} : { className: OVER })}
+                files={files}
+                total={all?.length}
+                {...(isAnyLeftOut
+                  ? { end: <LeftOutLine {...leftOut} className="shrink-0 border-t border-border/60 px-3 py-1" /> }
+                  : {})}
+                view={treeView}
+                {...(onCarry === undefined ? {} : { onCarry })}
+                onSelect={(path) => {
+                  goTo(path);
+                  const pane = row.current?.lastElementChild;
+                  if (pane instanceof Element && getComputedStyle(pane).position === "absolute") {
+                    treeElsewhere?.onHide();
+                  }
+                }}
+              />
+            )}
+          </div>
         </div>
       )}
       {notice !== undefined && (

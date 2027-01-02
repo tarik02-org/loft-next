@@ -21,8 +21,10 @@ const textsIn = (page: Element) => [...page.querySelectorAll("[data-find='']")];
 
 function look(page: Element, phrase: string): ReadonlyArray<OnPage> {
   return textsIn(page).flatMap((element, text) => {
-    const anchor = element.closest<HTMLElement>("[data-anchor]")?.dataset["anchor"] ?? "";
-    return rangesInText(element, [phrase]).map((range) => ({ range, anchor, text }));
+    return rangesInText(element, [phrase]).map((range) => {
+      const row = range.startContainer.parentElement?.closest<HTMLElement>("[data-anchor]");
+      return { range, anchor: row?.dataset["anchor"] ?? "", text };
+    });
   });
 }
 
