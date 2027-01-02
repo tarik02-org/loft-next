@@ -37,7 +37,7 @@ jobs:
         with:
           name: files-desktop-${{ matrix.system }}
           path: packages
-      - run: cd probe && npm init -y >/dev/null && npm i playwright-core@1.60.0 && node update.mjs "$PWD/../packages" 2>&1
+      - run: cd probe && npm init -y >/dev/null && npm i playwright-core && node update.mjs "$PWD/../packages" 2>&1
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
