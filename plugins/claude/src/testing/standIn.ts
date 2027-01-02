@@ -135,7 +135,7 @@ const finished = (answer: Answer | Refusal, { messages, tools = [] }: typeof Ask
     .flatMap(blocksOf)
     .some((block) => block.is_error === true);
   const isAlone = messages.flatMap(saidIn).at(-1)?.startsWith(ALONE) === true;
-  const has = tools.some(({ name }) => name.endsWith(`__loft__${STATUS_TOOL}`));
+  const has = tools.some(({ name }) => name === STATUS_TOOL || name.endsWith(`__loft__${STATUS_TOOL}`));
   return !has ||
     "status" in answer ||
     answer.calls.length > 0 ||

@@ -84,16 +84,16 @@ it.effect("asks an agent that only ended its turn whether it is done, before any
   }),
 );
 
-it.effect("asks it twice at most, and then passes on its last words, and that it did not say it", () =>
+it.effect("asks it once, and then passes on its last words, and that it did not say it", () =>
   Effect.gen(function* () {
     const { takes, says, rests, reports, asked, delegate } = yield* asking;
     const { id } = yield* delegate("one");
-    for (const isLast of [false, false, true]) {
+    for (const isLast of [false, true]) {
       yield* says(id, "I will look into it");
       expect(yield* rests(id)).toBe(isLast);
       yield* takes(id);
     }
-    expect(asked(id)).toBe(2);
+    expect(asked(id)).toBe(1);
     expect(yield* reports).toMatchObject([
       { state: "done", text: "I will look into it\n\n[It did not say whether it is done.]" },
     ]);

@@ -182,7 +182,7 @@ export const placeOf: (
   const from = stays === undefined ? "" : textIn(stays.content).trim();
   const question = [
     system,
-    "Nobody wrote this: the conversation up to here is to be summed up. Call no tools for it, and answer with the summary alone.",
+    "Nobody wrote this: the conversation up to here is to be summed up. Call no tools for it, not even `status`, and answer with the summary alone.",
     ...(from === ""
       ? []
       : [

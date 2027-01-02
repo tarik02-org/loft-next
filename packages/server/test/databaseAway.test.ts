@@ -1,6 +1,7 @@
 // @module-tag database
 import { DATABASE_AWAY } from "@loft/domain/databaseAway";
 import { waitUntil } from "@loft/domain/testing/waiting";
+import type * as Thread from "@loft/domain/Thread";
 import * as Effect from "effect/Effect";
 import { expect, it } from "@effect/vitest";
 
@@ -8,6 +9,7 @@ import { keyOfSent } from "../src/actions/sendMessage.ts";
 import { makeMachine, setUpAsking } from "./support/loft/apiServer.ts";
 import { forFile } from "./support/forFile.ts";
 import { loseNext } from "./support/loft/losable.ts";
+import { withoutStatus } from "./support/threads.ts";
 
 // What the app does with this answer is in `sendingAgain.test.ts` of the client.
 
@@ -33,9 +35,9 @@ const saidIn = Effect.fnUntraced(function* (threadId: string) {
     waitUntil("the thread at rest", ([thread]) => thread.state === "idle"),
   );
   const { turns } = yield* ask("threads.turns", { threadId, before: Number.MAX_SAFE_INTEGER });
-  return turns
-    .flatMap(({ items }: { readonly items: ReadonlyArray<unknown> }) => items)
-    .map(({ content }: { readonly content: { readonly text: string } }) => content.text);
+  return withoutStatus(turns.flatMap(({ items }: { readonly items: ReadonlyArray<Thread.Item> }) => items)).map(
+    ({ content }) => ("text" in content ? content.text : ""),
+  );
 });
 
 it.live.each(["before", "after"] as const)(

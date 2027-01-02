@@ -144,7 +144,9 @@ layer(
         expect(asksIn(asked)).toMatchObject([{ content: { text: expect.stringContaining("do not write it again") } }]);
 
         // It does not do so even then.
-        const silent = yield* say(id, "== The tide is low");
+        const later = yield* lastPosition(id);
+        yield* say(id, "== The tide is low");
+        const silent = yield* keptOf(id, later);
         expect(asksIn(silent)).toHaveLength(1);
         expect(yield* (yield* Threads).get(id)).toMatchObject({ state: "idle", result: "done" });
       }),

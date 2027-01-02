@@ -225,6 +225,8 @@ layer(
         expect(seen.context.conversation.map(({ kind, count }) => `${kind} ${count}`)).toEqual([
           "person 2",
           "answer 2",
+          "call 2",
+          "result 2",
         ]);
         expect(seen.context.parts.filter(({ place }) => place === "beginning").map((part) => part.id)).toEqual([
           "loft/missed",

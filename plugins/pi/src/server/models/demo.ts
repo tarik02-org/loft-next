@@ -33,8 +33,10 @@ export const DEMO = ModelId.make("demo/echo");
 const END = 40;
 /** How a tool is found that waits. */
 const SEARCH = "tool_search";
-/** With which it says that it is done, where another agent gave it work. */
+/** With which it ends its turn. */
 const STATUS = "status";
+/** How it is asked for that alone. */
+const READ = "What you wrote has been read";
 /** The words that whoever wrote last, other than Loft of itself, wants to hear alone each time. */
 const mumWords = (messages: Parameters<FauxResponseFactory>[0]["messages"]): string | undefined => {
   const last = messages
@@ -47,7 +49,7 @@ const mumWords = (messages: Parameters<FauxResponseFactory>[0]["messages"]): str
  * A model without a model, to try the app at no cost: `$ ls` or `@nimbus $ ls` runs the command, each line `& task`
  * gives the task to a subagent, `! name {json}` calls any tool, which it finds first if that is not listed, a line `and ! name {json}` below it one more in the same step, a line `then ! name {json}` one more after that, `?` is answered with all messages that the model is given, `end?` with the end of what the last tool answered, `images?` with how many it
  * sees, `effort?` with how hard it is to think, `refuse?` with an error, `= words` with these words alone, and anything else with itself. A line `~ words` before any of these it thinks first. The note of what woke it may be `= words` or a tool too.
- * Where it has `status`, it gives its answers with that, but not with `= words`; behind `== words` it does so not even when it is asked. If it is told that the work is not done, it says that it waits.
+ * Where it has `status`, it gives its answers with that, but not with `= words`, after which it says only how things stand once it is asked; behind `== words` it does so not even when it is asked. If it is told that the work is not done, it says that it waits.
  */
 export function demoProvider(window: number, tokensPerSecond: number) {
   /** What the answer that is made now begins with. */
@@ -82,9 +84,9 @@ export function demoProvider(window: number, tokensPerSecond: number) {
         message.role === "system" ? (message.toolsAdded ?? []).map(({ name }) => name) : [],
       ),
     );
-    const hasFinish = listed.has(STATUS);
+    const hasStatus = listed.has(STATUS);
     const mum = mumWords(context.messages);
-    const finishes = hasFinish && mum === undefined;
+    const finishes = hasStatus && mum === undefined;
     const answered = (words: string) =>
       finishes
         ? fauxAssistantMessage([fauxToolCall(STATUS, { state: "done", answer: words })], {
@@ -121,6 +123,9 @@ export function demoProvider(window: number, tokensPerSecond: number) {
     }
     if (text.startsWith("<conversation>") || text.startsWith("<record>")) {
       return fauxAssistantMessage("A demo says little, and this is the summary of it.");
+    }
+    if (finishes && text.includes(READ)) {
+      return fauxAssistantMessage([fauxToolCall(STATUS, { state: "done" })], { stopReason: "toolUse" });
     }
     const alone = mum ?? (text.startsWith("= ") ? text.slice(2) : undefined);
     if (alone !== undefined) {

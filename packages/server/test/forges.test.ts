@@ -31,7 +31,7 @@ import { LoftTest } from "./support/loft/loftTest.ts";
 import { call, resultOf, texts } from "./support/plain.ts";
 import { codingApp, checkedOut, shell, working, wakes, lookingAnew, untilSome } from "./support/kits/forgeKit.ts";
 import { useAnd, YES } from "./support/kits/memoryKit.ts";
-import { itemsOf, linkTo, startedBy } from "./support/threads.ts";
+import { itemsOf, keptOf, lastPosition, linkTo, startedBy } from "./support/threads.ts";
 import { ask } from "./support/tools.ts";
 import { ofTool, ofTools, zoneSays } from "./support/policies.ts";
 
@@ -129,7 +129,8 @@ layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, fakeTrackerPlugin, cod
       yield* say(id, call("start_thread", { title: "Tests", task: watch, wait: false }));
       const [started] = yield* startedBy(id);
       const other = yield* Effect.fromNullishOr(started);
-      const first = yield* settled(other.id, 0);
+      yield* settled(other.id, 0);
+      const before = yield* lastPosition(other.id);
       const threads = yield* Threads;
       expect(yield* (yield* Waiting).of(other.id)).toMatchObject([{ kind: "watch", name: "acme/app#12" }]);
       const resting = yield* threads.get(other.id);
@@ -137,8 +138,9 @@ layer(LoftTest({ plugins: [codingPlugin, fakeForgePlugin, fakeTrackerPlugin, cod
       expect(resting.result).toBeUndefined();
 
       yield* say(id, call("tell_thread", { thread: linkTo(other.id), message: watch }));
-      const next = yield* settled(other.id, first.at(-1)?.position ?? 0);
-      expect(next.findLast(({ content }) => content._tag === "ToolResult")?.content).toMatchObject({
+      yield* settled(other.id, before);
+      const next = yield* keptOf(other.id, before);
+      expect(next.find(({ content }) => content._tag === "ToolResult" && content.isError)?.content).toMatchObject({
         name: "status",
         isError: true,
         text: expect.stringContaining("acme/app#12"),

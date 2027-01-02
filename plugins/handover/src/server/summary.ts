@@ -57,10 +57,12 @@ function splitAt(items: ReadonlyArray<Thread.Item>, { recordOf }: HandoverReques
   let from = items.length;
   while (from > 0) {
     const item = items[from - 1];
-    length += item === undefined ? 0 : (recordOf([item], { about: "", withFirst: false })?.text.length ?? 0);
-    if (length > KEPT && from < items.length) {
+    const more = item === undefined ? 0 : (recordOf([item], { about: "", withFirst: false })?.text.length ?? 0);
+    // The last that was said is taken however long it is.
+    if (length > 0 && length + more > KEPT) {
       break;
     }
+    length += more;
     from -= 1;
   }
   while (from < items.length && items[from]?.content._tag === "ToolResult") {

@@ -1,3 +1,4 @@
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import type { AgentProtocol, Protocol } from "@loft/domain/Provider";
 import * as Effect from "effect/Effect";
 import * as HttpServerRequest from "effect/http/HttpServerRequest";
@@ -29,7 +30,7 @@ export interface ModelApis {
   }>;
   /** After so many requests it answers all others like this. */
   closing?: ModelApis["failing"][number] & { readonly after: number };
-  /** Whether it answers with words alone, whatever it was asked. */
+  /** Whether it calls no tool but the one with which it answers, whatever it was asked. */
   callsNothing?: boolean;
   /** What it says in the headers of each answer. */
   answerHeaders?: Readonly<Record<string, string>>;
@@ -114,34 +115,49 @@ const makeCache = () => {
   };
 };
 
+/** Whether it was given the tool with which an agent ends its turn, wherever a protocol has the names of tools. */
+const hasStatus = (tools: unknown): boolean =>
+  Array.isArray(tools)
+    ? tools.some(hasStatus)
+    : Predicate.isObject(tools) &&
+      (tools["name"] === STATUS_TOOL || hasStatus(tools["functionDeclarations"]) || hasStatus([tools["function"]]));
+
 /**
  * What was asked last, in any of the protocols. `LOOP` has the model call a tool again and again, until somebody says `ENOUGH`, and a request for a
- * summary gets one, and one for a title that; all else is answered with a word.
+ * summary gets one, and one for a title that; all else is answered with a word, by `status` if it has that.
  */
-const answerTo = (text: string, callsNothing = false) => ({
+const answerTo = (text: string, tools: unknown, callsNothing = false) => {
   // Only an agent is told how to work, or a model that is to sum up for another one.
-  text: text.includes(ASKS_FOR_TITLE)
+  const said = text.includes(ASKS_FOR_TITLE)
     ? TITLED
     : text.includes("<instructions>") && !text.includes("You sum up a conversation")
       ? ANSWER
-      : SUMMARY,
-  calls: !callsNothing && text.lastIndexOf("LOOP") > text.lastIndexOf("ENOUGH"),
-  input: inTokens(text),
-  output: 2,
-});
+      : SUMMARY;
+  const isLooping = !callsNothing && text.lastIndexOf("LOOP") > text.lastIndexOf("ENOUGH");
+  return {
+    text: said,
+    call: isLooping
+      ? { name: "bash", input: { at: "workspace", command: "true" } }
+      : said === ANSWER && hasStatus(tools) && !text.includes("not even `status`")
+        ? { name: STATUS_TOOL, input: { state: "done", answer: said } }
+        : undefined,
+    input: inTokens(text),
+    output: 2,
+  };
+};
+type Answer = ReturnType<typeof answerTo>;
 
 const anthropic = (
-  text: string,
+  answer: Answer,
   turn: number,
-  callsNothing: boolean | undefined,
   { read, written }: { readonly read: number; readonly written: number } = { read: 0, written: 0 },
 ) => {
-  const answer = answerTo(text, callsNothing);
-  const block = answer.calls
-    ? { type: "tool_use", id: `toolu_${turn}`, name: "bash", input: {} }
+  const { call } = answer;
+  const block = call
+    ? { type: "tool_use", id: `toolu_${turn}`, name: call.name, input: {} }
     : { type: "text", text: "" };
-  const delta = answer.calls
-    ? { type: "input_json_delta", partial_json: '{"at":"workspace","command":"true"}' }
+  const delta = call
+    ? { type: "input_json_delta", partial_json: JsonText.of(call.input) }
     : { type: "text_delta", text: answer.text };
   return events(
     [
@@ -165,7 +181,7 @@ const anthropic = (
       { type: "content_block_stop", index: 0 },
       {
         type: "message_delta",
-        delta: { stop_reason: answer.calls ? "tool_use" : "end_turn" },
+        delta: { stop_reason: call ? "tool_use" : "end_turn" },
         usage: { output_tokens: answer.output },
       },
       { type: "message_stop" },
@@ -174,11 +190,15 @@ const anthropic = (
   );
 };
 
-const responses = (text: string, turn: number, tier: Schema.Json | undefined) => {
-  const answer = answerTo(text);
-  const id = `msg_${turn}`;
+const responses = (answer: Answer, turn: number, tier: Schema.Json | undefined) => {
+  const { call } = answer;
+  const id = `${call ? "fc" : "msg"}_${turn}`;
   const part = { type: "output_text", text: answer.text, annotations: [] };
-  const item = { type: "message", id, role: "assistant", status: "completed", content: [part] };
+  const written = JsonText.of(call?.input ?? {});
+  const item = call
+    ? { type: "function_call", id, call_id: `call_${turn}`, name: call.name, arguments: written, status: "completed" }
+    : { type: "message", id, role: "assistant", status: "completed", content: [part] };
+  const begun = { ...item, status: "in_progress", ...(call ? { arguments: "" } : { content: [] }) };
   const response = {
     id: `resp_${turn}`,
     object: "response",
@@ -197,10 +217,17 @@ const responses = (text: string, turn: number, tier: Schema.Json | undefined) =>
   return events(
     [
       { type: "response.created", response: { ...response, status: "in_progress", output: [] } },
-      { type: "response.output_item.added", output_index: 0, item: { ...item, status: "in_progress", content: [] } },
-      { type: "response.content_part.added", ...at, part: { ...part, text: "" } },
-      { type: "response.output_text.delta", ...at, delta: answer.text },
-      { type: "response.output_text.done", ...at, text: answer.text },
+      { type: "response.output_item.added", output_index: 0, item: begun },
+      ...(call
+        ? [
+            { type: "response.function_call_arguments.delta", item_id: id, output_index: 0, delta: written },
+            { type: "response.function_call_arguments.done", item_id: id, output_index: 0, arguments: written },
+          ]
+        : [
+            { type: "response.content_part.added", ...at, part: { ...part, text: "" } },
+            { type: "response.output_text.delta", ...at, delta: answer.text },
+            { type: "response.output_text.done", ...at, text: answer.text },
+          ]),
       { type: "response.output_item.done", output_index: 0, item },
       { type: "response.completed", response },
     ],
@@ -208,13 +235,25 @@ const responses = (text: string, turn: number, tier: Schema.Json | undefined) =>
   );
 };
 
-const completions = (text: string, turn: number, model: string) => {
-  const answer = answerTo(text);
+const completions = (answer: Answer, turn: number, model: string) => {
+  const { call } = answer;
+  const said = call
+    ? {
+        tool_calls: [
+          {
+            index: 0,
+            id: `call_${turn}`,
+            type: "function",
+            function: { name: call.name, arguments: JsonText.of(call.input) },
+          },
+        ],
+      }
+    : { content: answer.text };
   const chunk = { id: `chatcmpl-${turn}`, object: "chat.completion.chunk", created: 1, model };
   return events(
     [
-      { ...chunk, choices: [{ index: 0, delta: { role: "assistant", content: answer.text }, finish_reason: null }] },
-      { ...chunk, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
+      { ...chunk, choices: [{ index: 0, delta: { role: "assistant", ...said }, finish_reason: null }] },
+      { ...chunk, choices: [{ index: 0, delta: {}, finish_reason: call ? "tool_calls" : "stop" }] },
       {
         ...chunk,
         choices: [],
@@ -229,10 +268,12 @@ const completions = (text: string, turn: number, model: string) => {
   );
 };
 
-const google = (text: string) => {
-  const answer = answerTo(text);
+const google = (answer: Answer) => {
+  const part = answer.call
+    ? { functionCall: { name: answer.call.name, args: answer.call.input } }
+    : { text: answer.text };
   const said = {
-    candidates: [{ index: 0, content: { role: "model", parts: [{ text: answer.text }] }, finishReason: "STOP" }],
+    candidates: [{ index: 0, content: { role: "model", parts: [part] }, finishReason: "STOP" }],
     usageMetadata: {
       promptTokenCount: answer.input,
       candidatesTokenCount: answer.output,
@@ -425,20 +466,16 @@ export const makeModelApis = (url = "") => {
       return HttpServerResponse.jsonUnsafe(heardIn(protocol, apis.hears ?? SAID));
     }
     turn += 1;
+    const answer = answerTo(text, body["tools"], apis.callsNothing);
     switch (protocol) {
       case "anthropic-messages":
-        return anthropic(
-          text,
-          turn,
-          apis.callsNothing,
-          apis.caches === true ? counted(body, inTokens(text)) : undefined,
-        );
+        return anthropic(answer, turn, apis.caches === true ? counted(body, inTokens(text)) : undefined);
       case "openai-responses":
-        return responses(text, turn, body["service_tier"]);
+        return responses(answer, turn, body["service_tier"]);
       case "openai-completions":
-        return completions(text, turn, model);
+        return completions(answer, turn, model);
       case "google":
-        return google(text);
+        return google(answer);
     }
   }).pipe(Effect.map((response) => HttpServerResponse.setHeaders(response, apis.answerHeaders ?? {})));
   return { apis, app };

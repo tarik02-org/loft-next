@@ -3,7 +3,7 @@ import { mentionHref } from "@loft/domain/Mention";
 import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { isStatusAlone } from "@loft/domain/quietEnd";
 import type { Project } from "@loft/domain/Project";
-import type * as Thread from "@loft/domain/Thread";
+import * as Thread from "@loft/domain/Thread";
 import type { ZoneId } from "@loft/domain/Zone";
 import * as Effect from "effect/Effect";
 
@@ -17,11 +17,11 @@ import { Projects } from "../../src/projects/Projects.ts";
 export const keptOf = (id: Thread.ThreadId, after = 0) =>
   Effect.flatMap(History, ({ itemsAfter }) => itemsAfter(id, after));
 
-/** What was said, without the calls of `status` by which agents end their turns: few tests are about that. */
+/** What was said, without how agents end their turns, by `status` or once they are asked for it: few tests are about that. */
 export const withoutStatus = (items: ReadonlyArray<Thread.Item>): ReadonlyArray<Thread.Item> =>
   items.flatMap((item) => {
     const { content } = item;
-    if (content._tag === "ToolResult" && content.name === STATUS_TOOL) {
+    if (Thread.isStatusAsked(content) || (content._tag === "ToolResult" && content.name === STATUS_TOOL)) {
       return [];
     }
     if (content._tag !== "Assistant" || isStatusAlone(content)) {

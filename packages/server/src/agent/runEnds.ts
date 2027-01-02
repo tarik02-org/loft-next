@@ -121,8 +121,10 @@ export const makeRunEnds = Effect.fn("makeRunEnds")(function* (
    */
   const askStatus = Effect.fnUntraced(function* (id: Thread.ThreadId, lease: Writer) {
     const thread = yield* Effect.orDie(threads.meta(id));
-    const running = thread.engine === null ? undefined : yield* engines.find(thread.engine);
-    if (isTasked(thread) || running?.engine.can.streamCalls !== true) {
+    if (isTasked(thread) || thread.engine === null) {
+      return false;
+    }
+    if ((yield* engines.find(thread.engine))?.engine.can.streamCalls !== true) {
       return false;
     }
     const items = yield* itemsSinceMessage(history, id);

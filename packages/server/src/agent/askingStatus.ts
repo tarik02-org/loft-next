@@ -18,8 +18,9 @@ export const isStatusSaid = (content: Thread.ItemContent): boolean =>
  */
 export const statusToAsk = (items: ReadonlyArray<Thread.Item>): string | undefined => {
   const last = sinceMessage(items);
-  const hasWorked = last.some(({ _tag }) => _tag === "Assistant");
-  if (last.some(isStatusSaid) || !hasWorked || last.some(Thread.isStatusAsked)) {
+  const end = last.findLast((content) => !Thread.isNote(content) && content._tag !== "Plugin");
+  // One that ends with a result was not ended by the agent, but by the most steps that its profile allows.
+  if (end?._tag !== "Assistant" || last.some(isStatusSaid) || last.some(Thread.isStatusAsked)) {
     return undefined;
   }
   const answer = answerIn(last);

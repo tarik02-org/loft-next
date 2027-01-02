@@ -3,6 +3,7 @@ import { CallId } from "@loft/domain/CallId";
 import { EngineId } from "@loft/domain/Engine";
 import { renderMention } from "@loft/domain/Mention";
 import { ModelId } from "@loft/domain/Model";
+import { STATUS_TOOL } from "@loft/domain/OwnTool";
 import { fragmentId } from "@loft/domain/Reference";
 import type { ThreadId } from "@loft/domain/Thread";
 import type { MorePieces, Piece } from "@loft/domain/ThreadContext";
@@ -64,6 +65,9 @@ const piecesOf = Effect.fnUntraced(function* (threadId: ThreadId, withSummedUp =
   const first = yield* Stream.runHead((yield* Contexts).pieces(threadId, { withSummedUp }));
   return Option.getOrThrow(first).pieces;
 });
+/** Without how its turns end: few of these are about that. */
+const saidIn = (pieces: ReadonlyArray<Piece>) =>
+  pieces.filter((piece) => !("tool" in piece && piece.tool === STATUS_TOOL));
 const read = Effect.fnUntraced(function* (threadId: ThreadId, { position, kind, index }: Piece) {
   return yield* (yield* Contexts).piece({ threadId, position, kind, index });
 });
@@ -89,7 +93,7 @@ layer(LoftTest({ plugins: [notesPlugin, door.plugin, simplePlugin] }), {
           texts: yield* Effect.forEach(pieces, (piece) => read(id, piece)),
           shares: (yield* (yield* Contexts).thread(id)).conversation,
         };
-        const said = seen.pieces.filter(({ kind }) => kind !== "answer");
+        const said = saidIn(seen.pieces).filter(({ kind }) => kind !== "answer");
         expect(kinds(said)).toEqual(["person", "call", "result"]);
         const [message, called, result] = said;
         expect(message).toMatchObject({ size: bytes(call("bash", input)), isHere: true, beside: [] });
@@ -153,10 +157,10 @@ layer(LoftTest({ plugins: [notesPlugin, door.plugin, simplePlugin] }), {
       });
       yield* (yield* AgentRunner).wake(id);
       yield* settled(id, before.at(-1)?.position ?? 0);
-      const pieces = (yield* piecesOf(id)).slice(before.length);
+      const pieces = saidIn((yield* piecesOf(id)).slice(before.length));
       const whole = yield* Effect.forEach(pieces.slice(0, 1), (piece) => read(id, piece));
       const seen = { before, pieces, whole: whole[0], known: texts(yield* say(id, "?")).at(-1) ?? "" };
-      expect(kinds(seen.before)).toEqual(["person", "answer"]);
+      expect(kinds(saidIn(seen.before))).toEqual(["person", "answer"]);
       expect(kinds(seen.pieces)).toEqual(["person", "image", "answer"]);
       const [message, image] = seen.pieces;
       expect(message?.words).toContain("Look here");
@@ -250,10 +254,11 @@ layer(LoftTest({ plugins: [notesPlugin, door.plugin, simplePlugin] }), {
       const last = seen.told.at(-1);
       const later = seen.told.slice(1, -1);
       expect(seen.told.map(({ isAnew }) => isAnew)).toEqual([true, ...later.map(() => false), true]);
-      const before = seen.told.slice(0, -1).flatMap(({ pieces }) => pieces);
+      const before = saidIn(seen.told.slice(0, -1).flatMap(({ pieces }) => pieces));
+      const now = saidIn(last?.pieces ?? []);
       expect(kinds(before)).toEqual(["person", "answer", "person", "answer", "person", "answer"]);
-      expect(last?.pieces.map(({ isHere }) => isHere)).toEqual([false, false, true, true, true, true]);
-      expect(last?.pieces.map(({ position }) => position)).toEqual(before.map(({ position }) => position));
+      expect(now.map(({ isHere }) => isHere)).toEqual([false, false, true, true, true, true]);
+      expect(now.map(({ position }) => position)).toEqual(before.map(({ position }) => position));
       expect(seen.now).toEqual(last?.pieces.filter(({ isHere }) => isHere));
       expect(seen.context.summedUp).toBe(2);
     }),
