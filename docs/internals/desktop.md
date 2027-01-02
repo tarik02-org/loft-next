@@ -104,6 +104,36 @@ A page can't do any of that. It may only ask the shell to sign in again (`SignIn
 
 **Not taken: a session of an app** (`LoftApp`). What is in the window is a page, and pages get none.
 
+## How the app updates itself
+
+No part of this needs Apple or Microsoft, as neither has signed the app. `electron-updater` isn't used: on a Mac it needs a certificate of Apple's, and it checks neither Loft's signature nor the build time.
+
+```mermaid
+sequenceDiagram
+  participant App as The app, AppUpdates
+  participant Updater as loft replace-app
+  participant New as The newer app
+  App->>App: signature, then build time, then checksum
+  App->>App: unpack into .loft-update beside itself
+  App->>Updater: start a copy of it, and hold its input
+  App--xUpdater: ends, and so does that input
+  Updater->>Updater: keep the app as previous, put the newer one there
+  Updater->>New: start, with a file to make
+  alt the file is there within 90 s
+    New->>Updater: it can show a page
+    Updater->>Updater: delete previous
+  else
+    Updater->>Updater: take previous back, and write why into problem
+  end
+```
+
+- **What decides is no part of Electron**: `newestApp.ts` and `AppUpdatesLive.ts` know it only through `ElectronApp`. What replaces the app is a hidden command of Loft Link's program, `crates/cli/src/replace.rs`, as on Windows no program can replace itself.
+- **A nightly is newer if it was built later.** The commits in the names of two are in no order. An older one is refused also if its signature is right.
+- **When the person quits**, the newer app is started without a window to see whether it runs, and ends again. So they wait for nothing the next time, and a version that doesn't run is never the one they meet. On Windows that start also has the antivirus look at it, which takes the longest.
+- **On Windows** the same installer does it, with `--updated`. `build/installer.nsh` has it wait for the app, and leave everything else that is called `loft.exe`.
+- **On a Mac** the archive is fetched by the app itself, so it has no mark of quarantine, and macOS asks about nothing. [What macOS remembers of the app](releasing.md#the-certificate-of-the-app-for-macs).
+- **Nothing for Linux**, and nothing in a checkout or a preview: there the page has no row for it.
+
 ## A server without a certificate
 
 The shell keeps the first key that answers, and from then on accepts only that one, or one it has signed for. If the key changes otherwise, it says so and doesn't connect. Chromium treats the pages as secure, so nothing is missing.

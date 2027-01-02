@@ -79,7 +79,27 @@ There is a build for Macs with Apple chips and for Windows on x64, with [each ni
 - **macOS** refuses the first start. Open **System Settings → Privacy & Security**, and choose **Open Anyway**.
 - **Windows** says that it protected your PC. Choose **More info**, then **Run anyway**.
 
-The app doesn't update itself. You rarely need [a new one](../server/compatibility.md), as everything inside the window comes from your server. That is also so for Loft on this computer, which has [its own updates](../server/updates.md#loft-on-your-own-computer).
+That was the last time: the app gets its updates itself, and neither asks about those again.
+
+### Update the app
+
+Everything inside the window comes from your server, so you rarely need [a new app](../server/compatibility.md). The app looks for one every hour, and when you choose **Check for updates…** in the menu **Loft**. **Settings → Updates** has it under **Desktop app**, and there you choose between **Off**, **Notify me** and **Install automatically**.
+
+- **Update** downloads the new version, closes the app, and opens it again with the same windows, which takes up to half a minute. If you went on working during the download, the app asks first.
+- **Otherwise it's installed when you quit the app**, and not when the computer shuts down. A version that was downloaded by itself waits for that.
+- **If the new version doesn't start**, the one before comes back, and **Settings → Updates** says so. It's only tried again if you choose **Try again**.
+- **Agents keep working** on this computer: Loft on it and Loft Link don't belong to the app's window.
+- **Only versions that Loft has signed** are installed, and never one that is older than yours.
+
+If it says that it can't change the app:
+
+- **On a Mac, move Loft to Applications** and open it there. macOS runs an app that was never moved from a hidden copy.
+- **If somebody else installed it**, or you have no right to change that folder, ask them to update it.
+- **It needs about 1 GB** on that disk while it updates.
+
+On a Mac, the app may ask for the microphone again after an update, as macOS doesn't recognize it.
+
+There is no app for Linux to download, so nothing there updates it. Loft on your own computer has [its own updates](../server/updates.md#loft-on-your-own-computer).
 
 ## The program `loft`
 

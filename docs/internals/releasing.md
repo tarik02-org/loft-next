@@ -171,7 +171,7 @@ Everything that is released is signed with one Ed25519 key, in the format of `ss
 | Signed                       | Checked by                                                           |
 | ---------------------------- | -------------------------------------------------------------------- |
 | `bundle.json`, also of Edge  | Loft, before it installs a version                                   |
-| `loft-update-desktop-….json` | nobody yet, and later the desktop app, before it installs a version  |
+| `loft-update-desktop-….json` | the desktop app, before it installs a version                        |
 | files of plugins             | Loft                                                                 |
 | the program `loft`           | each computer                                                        |
 | `SHA256SUMS`                 | [whoever checks a download](../server/install.md#check-the-download) |
