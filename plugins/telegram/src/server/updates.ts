@@ -1,4 +1,5 @@
 import * as TelegramChat from "@effect/chat-telegram/TelegramChat";
+import { recordingEnding, recordingTypeIn } from "@loft/domain/speech";
 import type { MessageCreated, ReactionAdded, ReactionRemoved, StopRequested } from "effect/chat/ChatEvent";
 import { mentionsSelf, repliesToSelf } from "effect/chat/ChatMessage";
 import type { ChatMessage } from "effect/chat/ChatMessage";
@@ -155,11 +156,16 @@ const isObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 export const asSent = (raw: unknown): unknown => (isObject(raw) ? { ...raw, message: raw["edited_message"] } : raw);
 
 const isPhoto = Schema.is(Schema.Struct({ photo: Schema.Array(Schema.Struct({ file_id: Schema.String })) }));
-/** Telegram makes a JPEG of each photo, and says neither that nor a name. */
-const asPicture = ({ id, raw }: ChatMessage, file: ChatMessage["attachments"][number]) =>
+/** Programs may send MP3 and M4A as spoken too. */
+const endingOf = ({ contentType = "" }: ChatMessage["attachments"][number]) =>
+  recordingEnding(recordingTypeIn(contentType) ?? "audio/ogg");
+/** Telegram makes a JPEG of each photo, and says neither that nor a name. What is spoken has none either. */
+const withName = ({ id, raw }: ChatMessage, file: ChatMessage["attachments"][number]) =>
   isPhoto(raw) && raw.photo.some((one) => one.file_id === file.id)
     ? { ...file, name: `picture-${id}.jpg`, contentType: "image/jpeg" }
-    : file;
+    : rawOf(raw)?.voice?.file_id === file.id
+      ? { contentType: "audio/ogg", ...file, name: `voice-${id}.${endingOf(file)}` }
+      : file;
 
 const START = /^\/start(?:@\w+)?(?:\s+|$)/;
 
@@ -176,7 +182,7 @@ export const messageIn = (
     return undefined;
   }
   const worded = all.find(({ message }) => message.text !== "") ?? first;
-  const attachments = all.flatMap(({ message }) => message.attachments.map((file) => asPicture(message, file)));
+  const attachments = all.flatMap(({ message }) => message.attachments.map((file) => withName(message, file)));
   // The link with the code opens the chat, and Telegram writes the code behind this command.
   const text = first.kind === "direct" ? worded.message.text.replace(START, "") : worded.message.text;
   const hasLayout = rawOf(first.message.raw)?.rich_message !== undefined;

@@ -146,6 +146,8 @@ When you [speak instead of typing](threads.md#speak-instead-of-typing), a model 
 
 Until you have chosen one, Loft only takes a model from the thread's own provider, so no other company hears you. If that one has none, the microphone leads you to the choice. Without any model that can, there is no microphone.
 
+It does the same with [voice messages in Telegram](chats.md).
+
 Under **Dictation instructions**, say in your own words what comes up and how you want it written, such as `Loft, kubectl, Grafana. Write numbers as digits.` Models that hear follow all of it. For services, it is only a hint how words are spelled.
 
 Loft also passes on the names of the project, the thread, its branches and repositories, and the end of your draft.

@@ -1,5 +1,6 @@
 import { ask, makeAtomically, orDieAway } from "@loft/database/Store";
 import { throughOutages } from "@loft/database/statements";
+import type { SpeechPlace } from "@loft/domain/SpeechRpcs";
 import type { ThreadId } from "@loft/domain/Thread";
 import { Rejected } from "@loft/domain/error";
 import { keepLooking } from "@loft/utils/keepLooking";
@@ -96,7 +97,6 @@ export const makeTaking = Effect.fn("makeTaking")(function* ({ connections, deci
   ) {
     const { isDirect, isOwner, channel, settled } = decided;
     const { message, kind } = event;
-    const content = yield* contentOf(connection, message);
     const goesTo = settled.goesTo.value;
     const ruled = typeof goesTo === "object" ? goesTo.threadId : null;
     // What was said in a channel is answered below it, and what is said there goes on with the same thread.
@@ -125,6 +125,15 @@ export const makeTaking = Effect.fn("makeTaking")(function* ({ connections, deci
         (yield* wholeTieAt(connection.id, here, goesTo))?.threadId)
       : undefined;
     const chosen = opened ?? ruled ?? itsThread ?? null;
+    const into = tied?.threadId ?? chosen;
+    const projectId = settled.project.value ?? (yield* ask(placing.ownProject(connection)));
+    const to: SpeechPlace =
+      into !== null
+        ? { _tag: "Thread", threadId: into }
+        : projectId === undefined
+          ? { _tag: "Zone", zoneId: connection.zoneId }
+          : { _tag: "Project", projectId };
+    const content = yield* contentOf(connection, message, to);
     // Before a message is brought down there.
     const from =
       tied === undefined && chosen !== null
@@ -148,7 +157,6 @@ export const makeTaking = Effect.fn("makeTaking")(function* ({ connections, deci
         : undefined;
     const isBare = isPointing(message, content, isDirect);
     const place = ChatThread.toString(thread);
-    const into = tied?.threadId ?? chosen;
     const waited = yield* waitingWith(connection, message, decided, { into, place });
     const { messages: stood, isCut } =
       line === undefined && ((kind === "thread" && !isDirect) || isBare)
@@ -185,7 +193,9 @@ export const makeTaking = Effect.fn("makeTaking")(function* ({ connections, deci
         : [{ writer: ofLoft(connection), text: line.words, messageId: line.messageId }];
     const isTaken = waited?.said.some(({ id }) => !told.has(id)) === true;
     return {
-      ...(isBare ? yield* pointedAt(connection, message, before, contentOf) : { content, before, title: undefined }),
+      ...(isBare
+        ? yield* pointedAt(connection, message, before, (its, target) => contentOf(its, target, to))
+        : { content, before, title: undefined }),
       chosen,
       isOpened: opened !== undefined,
       /** All of the channel is to go on where this message goes. */

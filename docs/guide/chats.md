@@ -33,6 +33,8 @@ Choose **Link your account**, and write the code to the bot in a direct chat. Fr
 
 Files come along. When an agent reads a channel in batches, it gets the last ten pictures and is told of all other files, which it can fetch. If you mention the bot in a thread, so does what was said above. A mention without words is about the message that it answers, or else about what stands above it. The agent's requests come to your direct chat, wherever you asked. You can allow something once there. Credentials are only entered in Loft.
 
+A voice message in Telegram is written down by [the model that you've chosen for speech](models.md#what-writes-down-speech). The agent gets the words as if you had typed them, with the recording as a file. If nothing can write it down, the agent is told why, and has only the recording. The same goes for voice messages of others whom the bot listens to, and like all that agents do for them, it's paid with your account. A voice message that merely stands above a mention stays a file, and so does a song.
+
 Agents can send files, too: "send me the report as a PDF". Pictures are shown in the chat, everything else is there to download. One message can have ten files with up to 50 MB together. The thread shows which files went out.
 
 Files are part of an answer. So nobody is asked, on any [level](permissions.md), also when somebody else in the chat wants one. The agent sends only what it may read for whoever is asking. If you want to be asked, or want no files to go out, add the rule `chat/send_files` to a [policy](permissions.md) or a level of your own: **Ask** or **Never**.

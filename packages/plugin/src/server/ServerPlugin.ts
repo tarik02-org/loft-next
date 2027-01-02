@@ -48,6 +48,7 @@ import type { Rpcs } from "./Rpcs.ts";
 import type { Setup } from "./Setup.ts";
 import type { SignIns } from "./SignIns.ts";
 import type { Skills } from "./Skills.ts";
+import type { Speech } from "./Speech.ts";
 import type { Spending } from "./Spending.ts";
 import type { StorageKinds } from "./StorageKinds.ts";
 import type { Tables } from "./Tables.ts";
@@ -116,6 +117,7 @@ export type ServerServices =
   | Passwords
   | Person
   | ProjectFiles
+  | Speech
   | SshPlaces
   | Projects
   | Setup

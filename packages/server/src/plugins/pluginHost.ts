@@ -26,6 +26,7 @@ import { RelayBudget } from "@loft/plugin/server/Programs";
 import { ProjectFiles } from "@loft/plugin/server/ProjectFiles";
 import { Projects as ProjectsOfPlugins } from "@loft/plugin/server/Projects";
 import type { ServerPlugin } from "@loft/plugin/server/ServerPlugin";
+import { Speech } from "@loft/plugin/server/Speech";
 import { schemaOf } from "@loft/plugin/server/Tables";
 import { Person } from "@loft/plugin/server/Person";
 import { SshPlaces } from "@loft/plugin/server/SshPlaces";
@@ -72,6 +73,7 @@ import { makePluginPasswords } from "./passwords.ts";
 import { makeLentKeys } from "./lentKeys.ts";
 import { makePluginSecrets } from "./secrets.ts";
 import { makePluginFiles } from "./projectFiles.ts";
+import { makePluginSpeech } from "./speech.ts";
 import { makePluginPerson } from "./person.ts";
 import { PutAway } from "../threads/PutAway.ts";
 import { makePluginThreads } from "./threads.ts";
@@ -144,6 +146,7 @@ export const makePluginHost = Effect.fn("makePluginHost")(function* ({
     }),
     Context.add(Passwords, yield* makePluginPasswords()),
     Context.add(ProjectFiles, yield* makePluginFiles()),
+    Context.add(Speech, yield* makePluginSpeech()),
     Context.add(Terminals, {
       open: (terminal) =>
         Effect.catchTag(

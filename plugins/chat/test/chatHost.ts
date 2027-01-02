@@ -5,6 +5,7 @@ import { CallId } from "@loft/domain/CallId";
 import { replaceMentions } from "@loft/domain/Mention";
 import { PluginId } from "@loft/domain/Plugin";
 import { ProjectId } from "@loft/domain/Project";
+import { NotWritten } from "@loft/domain/speech";
 import type { Project } from "@loft/domain/Project";
 import { RequestId } from "@loft/domain/Request";
 import type { Ask, Ending, Request } from "@loft/domain/Request";
@@ -27,6 +28,8 @@ import { Person } from "@loft/plugin/server/Person";
 import type { PersonsMessage } from "@loft/plugin/server/Person";
 import { ProjectFiles } from "@loft/plugin/server/ProjectFiles";
 import { Projects } from "@loft/plugin/server/Projects";
+import { Speech } from "@loft/plugin/server/Speech";
+import type { SpokenThere } from "@loft/plugin/server/Speech";
 import { Standing } from "@loft/plugin/server/Standing";
 import { Threads } from "@loft/plugin/server/Threads";
 import { Tools } from "@loft/plugin/server/Tools";
@@ -393,6 +396,9 @@ export const makeChatHost = Effect.fnUntraced(function* (...given: ReadonlyArray
 
   /** What agents can send, by their paths. */
   const sendable = new Map<string, ByteSource.ByteSource>();
+  /** What was asked to be written down, and what comes of the next ones: no words without it. */
+  const spoken: Array<SpokenThere["at"]> = [];
+  const wordsOf: Array<string> = [];
   const LoftHere = Layer.mergeAll(
     Layer.succeed(SqlClient.SqlClient, sql),
     SecureRandom.layerWebCrypto,
@@ -419,6 +425,16 @@ export const makeChatHost = Effect.fnUntraced(function* (...given: ReadonlyArray
           const project = projectOf(crypto.randomUUID(), { name, zoneId });
           projects.push(project);
           return project;
+        }),
+    }),
+    Layer.succeed(Speech, {
+      write: ({ at }) =>
+        Effect.suspend(() => {
+          spoken.push(at);
+          const words = wordsOf.shift();
+          return words === undefined
+            ? new NotWritten({ reason: "NoModel", detail: "No model is chosen that writes down speech" })
+            : Effect.succeed(words);
         }),
     }),
     Layer.mock(ProjectFiles, {
@@ -677,6 +693,8 @@ export const makeChatHost = Effect.fnUntraced(function* (...given: ReadonlyArray
     store,
     chats,
     sendable,
+    spoken,
+    wordsOf,
     calls,
     start,
     stop,

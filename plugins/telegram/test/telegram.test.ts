@@ -37,6 +37,7 @@ const desk = Effect.gen(function* () {
 });
 const inGroup = (id: number, text: string, more: object = {}) =>
   messageOf(id, text, { chat: FAMILY, ...(text.includes(USERNAME) ? mentionIn(text) : {}), ...more });
+const sound = (id: string) => ({ file_id: id, file_unique_id: id, duration: 3, mime_type: "audio/ogg" });
 const photo = (id: string) => ({ photo: [{ file_id: id, width: 9, height: 9 }], media_group_id: "album" });
 const edited = ({ message }: { readonly message: object }) => ({ edited_message: { ...message, edit_date: 77 } });
 const put = (...all: ReadonlyArray<string>) => all.map((emoji) => ({ type: "emoji", emoji }));
@@ -125,6 +126,32 @@ it.effect("tells a bot from a person, and from a group in whose name several peo
     expect(shared).toMatchObject({ kind: "stranger", known: { isShared: true } });
     expect(mira?.known).not.toHaveProperty("isBot");
     expect(mira?.known).not.toHaveProperty("isShared");
+  }),
+);
+
+it.effect("says which file is spoken, and that a song is none, also of one that was forwarded", () =>
+  Effect.gen(function* () {
+    const { bot, server, telegram } = yield* desk;
+    const forward_origin = { type: "hidden_user", sender_user_name: "Robin", date: 1_798_000_000 };
+    yield* telegram.happens(
+      messageOf(1, "", { voice: sound("said") }),
+      messageOf(2, "", { audio: { ...sound("song"), file_name: "song.ogg" } }),
+      messageOf(3, "", { voice: sound("passed"), forward_origin }),
+      messageOf(4, "", { voice: { ...sound("made"), mime_type: "audio/mpeg" } }),
+    );
+    const all = (yield* server.heard(4)).map(({ message }) => message);
+    expect(all.map((message) => bot.spokenIn?.(message))).toEqual([
+      [{ fileId: "said", seconds: 3 }],
+      [],
+      [{ fileId: "passed", seconds: 3 }],
+      [{ fileId: "made", seconds: 3 }],
+    ]);
+    expect(all.flatMap(({ attachments }) => attachments.map(({ id, name }) => [id, name]))).toEqual([
+      ["said", "voice-1.ogg"],
+      ["song", "song.ogg"],
+      ["passed", "voice-3.ogg"],
+      ["made", "voice-4.mp3"],
+    ]);
   }),
 );
 

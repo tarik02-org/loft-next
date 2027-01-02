@@ -120,7 +120,7 @@ How a model is asked is its protocol, and a plugin that adds to `Generators` kno
 
 ## What writes down speech
 
-`speechModels.ts` in `domain` says which model does, for [dictation](../guide/threads.md#speak-instead-of-typing). Two kinds are in one list:
+`speechModels.ts` in `domain` says which model does, for [dictation](../guide/threads.md#speak-instead-of-typing) and [voice messages in chats](services.md). Two kinds are in one list:
 
 - **Services for transcripts**, which do nothing else. No catalog knows them, so `named.ts` goes by the name, and their protocol is `openai-transcriptions`.
 - **Models that hear**: those that take audio and also run agents. They are asked in their own protocol, and leave out hesitations by themselves.

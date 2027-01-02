@@ -57,6 +57,7 @@ const TelegramMessage = Schema.Struct({
   forward_origin: Schema.optionalKey(Origin),
   quote: Schema.optionalKey(Schema.Struct({ text: Schema.String, entities: Entities })),
   reply_to_message: Schema.optionalKey(Schema.Struct({ ...Said, from: Schema.optionalKey(Person) })),
+  voice: Schema.optionalKey(Schema.Struct({ file_id: Schema.String, duration: Schema.Finite })),
   rich_message: Schema.optionalKey(Schema.Unknown),
 });
 type TelegramMessage = typeof TelegramMessage.Type;

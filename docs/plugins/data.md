@@ -89,6 +89,8 @@ An SSH key never leaves Loft. `lend` gives a program a socket that signs with it
 - **A program to download:** `makeDownload` gets one by its checksum, once for all servers that share the data folder. `Setup` shows its progress in the plugin's row, if the plugin can't work without it.
 - **Something with versions of its own**, such as a program on somebody's server: add its kind with `Updatables`. It is then in **Settings → Updates**. You say which version there is, which is newer, how many agents would lose something, and how to update it, or the command for a person. Loft does the rest: the button, waiting, **Update all**, automatic updates and the failure.
 
+**What somebody has said** in your service is written down by `write` of `Speech`, with the model that the person has chosen for that place. Each call is paid for, so keep the text.
+
 Looking at a file wakes no environment. A tool call does.
 
 ## Zones

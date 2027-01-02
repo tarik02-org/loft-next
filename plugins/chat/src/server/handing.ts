@@ -182,7 +182,13 @@ export const makeHanding = Effect.fn("makeHanding")(function* ({ connections, de
     const { event, before, claim, settle, ...going } = yield* goingWith(handed);
     const { message } = event;
     const decided = yield* deciding.decide(connection, event, owner);
-    const content = yield* contentOf(connection, message);
+    const content = yield* contentOf(
+      connection,
+      message,
+      destination._tag === "There"
+        ? { _tag: "Thread", threadId: destination.threadId }
+        : { _tag: "Project", projectId: destination.projectId },
+    );
     if (decided.settled.may.value === "nothing") {
       return yield* refused("Whoever wrote there last may have nothing done now.");
     }

@@ -34,13 +34,18 @@ export const makePlacing = Effect.fn("makePlacing")(function* () {
   const threads = yield* Threads;
   const { nameIn } = yield* makeBringing();
 
-  /** The project that Loft has for a workspace, made again if somebody has deleted it. */
-  const projectOf = Effect.fnUntraced(function* ({ id, name, serviceName, zoneId }: ChatConnection) {
+  /** The project that Loft has for a workspace, if it is there. */
+  const ownProject = Effect.fnUntraced(function* ({ id, zoneId }: Pick<ChatConnection, "id" | "zoneId">) {
     const { projectId } = yield* store.workspaces.lock(id);
-    const own = (yield* projects.list).find((one) => one.id === projectId);
     // The person may have chosen another zone for the workspace since then, and a project stays in its own.
-    if (own?.zoneId === zoneId) {
-      return own.id;
+    return (yield* projects.list).find((one) => one.id === projectId && one.zoneId === zoneId)?.id;
+  });
+  /** The same, made again if somebody has deleted it. */
+  const projectOf = Effect.fnUntraced(function* (connection: ChatConnection) {
+    const { id, name, serviceName, zoneId } = connection;
+    const own = yield* ownProject(connection);
+    if (own !== undefined) {
+      return own;
     }
     const made = yield* projects.make(`${name} (${serviceName})`, zoneId);
     yield* store.workspaces.setProject(id, made.id);
@@ -48,6 +53,7 @@ export const makePlacing = Effect.fn("makePlacing")(function* () {
   });
 
   return {
+    ownProject,
     spotFor: Effect.fnUntraced(function* (
       connection: ChatConnection,
       place: string,

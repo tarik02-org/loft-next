@@ -155,6 +155,7 @@
     "./server/SignIns": "./src/server/SignIns.ts",
     "./server/Skills": "./src/server/Skills.ts",
     "./server/SshPlaces": "./src/server/SshPlaces.ts",
+    "./server/Speech": "./src/server/Speech.ts",
     "./server/Spending": "./src/server/Spending.ts",
     "./server/Tables": "./src/server/Tables.ts",
     "./server/Terminals": "./src/server/Terminals.ts",

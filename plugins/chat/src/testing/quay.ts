@@ -38,6 +38,8 @@ const NAMES: Readonly<Record<string, string>> = {
   [ROBIN]: "Robin",
   [CI]: "Pier CI",
 };
+/** A file that somebody has said, and not only sent. */
+export const SPOKEN = "voice.ogg";
 export const QUAY = ConnectionId.make("quay:harbour");
 
 /** What the service shows of an agent is there so long after it was sent. */
@@ -200,6 +202,8 @@ export const makeQuay = Effect.fn("makeQuay")(function* ({
     // Also in a thread below one of the messages there.
     aloneWith: ({ id }) => Effect.sync(() => alone.get(id) ?? alone.get(id.split("/")[0] ?? "") ?? null),
     readable: ({ text }) => Effect.succeed(text.replaceAll("<@bot>", "").trim()),
+    spokenIn: ({ attachments }) =>
+      attachments.filter(({ name }) => name === SPOKEN).map(({ id }) => ({ fileId: id, seconds: 2 })),
     forwarded: ({ id, text }) => {
       const facts = passedOn.get(id);
       return Effect.succeed(facts === undefined ? undefined : { facts, text });
@@ -403,7 +407,7 @@ export const makeQuay = Effect.fn("makeQuay")(function* ({
         authorId: by,
         files: [files].flat().map((name) => ({
           name,
-          contentType: name.endsWith(".png") ? "image/png" : "text/plain",
+          contentType: name.endsWith(".ogg") ? "audio/ogg" : name.endsWith(".png") ? "image/png" : "text/plain",
           content: new TextEncoder().encode("it"),
         })),
       });

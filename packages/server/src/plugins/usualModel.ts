@@ -1,5 +1,4 @@
 import { ask } from "@loft/database/Store";
-import type { ProjectId } from "@loft/domain/Project";
 import { Rejected } from "@loft/domain/error";
 import { defaultChoice, modelOption } from "@loft/domain/Settings";
 import { profileIn } from "@loft/domain/whoRuns";
@@ -8,6 +7,7 @@ import * as Effect from "effect/Effect";
 import { Profiles } from "../profiles/Profiles.ts";
 import { ThreadStore } from "../history/ThreadStore.ts";
 import { makeSettingsAt } from "./settingsAt.ts";
+import type { SettledAt } from "./settingsAt.ts";
 
 /**
  * What the app shows as chosen for a new thread: what settings say, for this option of a plugin first, or else what the
@@ -17,8 +17,8 @@ export const makeUsualModel = Effect.fn("makeUsualModel")(function* () {
   const settingsAt = yield* makeSettingsAt();
   const profiles = yield* Profiles;
   const threadStore = yield* ThreadStore;
-  return Effect.fnUntraced(function* (id: ProjectId | null, option?: string) {
-    const settings = yield* settingsAt(id);
+  return Effect.fnUntraced(function* (at: SettledAt, option?: string) {
+    const settings = yield* settingsAt(at);
     const available = new Set((yield* profiles.list).filter((one) => profileIn(settings, one)).map((one) => one.id));
     for (const said of [option === undefined ? undefined : modelOption(settings, option), settings.model]) {
       if (said !== undefined && (typeof said.value === "string" || available.has(said.value.profile))) {

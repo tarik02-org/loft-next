@@ -60,6 +60,10 @@ export const makeChanging = Effect.fn("makeChanging")(function* ({ stir }: Chang
       return;
     }
     const { tie, heardId } = its;
+    // Its words are what was spoken, which nobody can change, and not what may stand below that.
+    if ((connection.spokenIn?.(event.message) ?? []).length > 0) {
+      return;
+    }
     const { text } = yield* saidIn(connection, event.message);
     if (text === "" || (yield* work.reword(tie.threadId, keyOf(tie.id, heardId), text))) {
       return;

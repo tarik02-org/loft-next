@@ -45,7 +45,7 @@ export const saidIn = Effect.fnUntraced(function* (
   };
 });
 
-type File = ChatMessage["attachments"][number];
+export type File = ChatMessage["attachments"][number];
 export const nameOf = ({ name = "file" }: File): string => name;
 export const typeOf = ({ contentType = "application/octet-stream" }: File): string => contentType;
 
@@ -65,15 +65,16 @@ export const makeEarlier = Effect.fn("makeEarlier")(function* () {
   const { keep } = yield* Work;
 
   /** Takes a file of a message from the service, for a message to an agent. */
-  const keepFile = Effect.fnUntraced(function* (
+  const takeFile = Effect.fnUntraced(function* (
     { download }: ChatAdapter,
     message: ChatMessage,
     file: File,
     maxBytes = LARGEST_FILE,
   ) {
     const bytes = yield* Stream.mkUint8Array(download(message.thread, file, { maxBytes }));
-    return yield* keep({ name: nameOf(file), mimeType: typeOf(file), bytes });
+    return { id: yield* keep({ name: nameOf(file), mimeType: typeOf(file), bytes }), bytes };
   });
+  const keepFile = (...file: Parameters<typeof takeFile>) => Effect.map(takeFile(...file), ({ id }) => id);
 
   /**
    * These messages as quoted words, from the last one on, so that the first ones are left out if there are too many. The
@@ -160,5 +161,5 @@ export const makeEarlier = Effect.fn("makeEarlier")(function* () {
     return yield* quotesOf(connection, messages, { others, isCut });
   });
 
-  return { keepFile, quotesOf, above, earlierThan };
+  return { takeFile, quotesOf, above, earlierThan };
 });

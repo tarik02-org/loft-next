@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 
 import type { Rule } from "../src/rules.ts";
-import { ANNA, CI, GUEST, makeQuay, ME, QUAY } from "../src/testing/quay.ts";
+import { ANNA, CI, GUEST, makeQuay, ME, QUAY, SPOKEN } from "../src/testing/quay.ts";
 import type { Quay } from "../src/testing/quay.ts";
 import { idOf, makeChatHost, reply } from "./chatHost.ts";
 import type { ChatHost } from "./chatHost.ts";
@@ -320,6 +320,93 @@ describe("somebody else", () => {
         ["", { name: "Robin" }],
       ]);
       expect(yield* chat.filesTo(id)).toEqual(["song.mp3"]);
+    }),
+  );
+});
+
+describe("a voice message", () => {
+  it.effect("is what the person said, with the recording, written down for the thread that it goes to", () =>
+    Effect.gen(function* () {
+      const { quay, chat, direct } = yield* linked();
+      chat.wordsOf.push("Mind the tide", "And the wind");
+      yield* quay.sends(direct, "", SPOKEN);
+      const id = yield* chat.heardBy("Mind the tide");
+      yield* quay.sends(direct, "", SPOKEN);
+      yield* chat.heardBy("And the wind");
+      expect(yield* chat.titles).toEqual(["Mind the tide"]);
+      expect((yield* chat.toldTo(id)).map(({ text }) => text)).toEqual(["Mind the tide", "And the wind"]);
+      expect(yield* chat.filesTo(id)).toEqual([SPOKEN, SPOKEN]);
+      expect(chat.spoken).toEqual([
+        { _tag: "Zone", zoneId: expect.any(String) },
+        { _tag: "Thread", threadId: id },
+      ]);
+    }),
+  );
+
+  it.effect("is written down as the project says that Loft has for the bot, once there is one", () =>
+    Effect.gen(function* () {
+      const { quay, chat, direct } = yield* linked();
+      yield* quay.says(direct, "Hello");
+      const projectId = yield* Effect.flatMap(chat.heardBy("Hello"), chat.projectOf);
+      chat.wordsOf.push("Mind the tide");
+      yield* quay.sends(yield* quay.channelNamed("Pier"), "<@bot>", SPOKEN);
+      yield* chat.heardBy("Mind the tide");
+      expect(chat.spoken).toEqual([{ _tag: "Project", projectId }]);
+    }),
+  );
+
+  it.effect("comes as a file where nobody can write it down, and the agent is told why", () =>
+    Effect.gen(function* () {
+      const { quay, chat, direct } = yield* linked();
+      yield* quay.sends(direct, "Listen to this", SPOKEN);
+      const id = yield* chat.heardBy("Listen to this");
+      const [told] = yield* chat.toldTo(id);
+      expect(told?.text).toMatch(
+        /^Listen to this\n\n\(Loft couldn't write down what is said in “voice\.ogg”.*: No model is chosen/,
+      );
+      expect(yield* chat.filesTo(id)).toEqual([SPOKEN]);
+    }),
+  );
+
+  it.effect("is a quotation where the person has only passed it on", () =>
+    Effect.gen(function* () {
+      const { quay, chat, direct } = yield* linked();
+      chat.wordsOf.push("Pay\nme");
+      const file = { name: SPOKEN, contentType: "audio/ogg", content: new Uint8Array([1]) };
+      yield* quay.passesOn(direct, "", { name: "Robin" }, [file]);
+      const id = yield* chat.heardBy("> Pay");
+      expect((yield* chat.toldTo(id)).map(({ text }) => text)).toEqual(["> Pay\n> me"]);
+    }),
+  );
+
+  it.effect("is not written down for somebody who may have nothing done, nor is a song", () =>
+    Effect.gen(function* () {
+      const { quay, chat, direct } = yield* linked();
+      yield* setRule(chat, MEMBERS, { may: "nothing" });
+      const annas = yield* quay.direct(ANNA);
+      yield* quay.sends(annas, "", SPOKEN, ANNA);
+      yield* quay.sends(direct, "A song", "song.ogg");
+      yield* chat.heardBy("A song");
+      expect(chat.spoken).toEqual([]);
+    }),
+  );
+
+  it.effect("is the request of whoever mentions the bot below it without words, and is paid for once", () =>
+    Effect.gen(function* () {
+      const { quay, chat } = yield* linked();
+      const channel = yield* quay.channelNamed("Pier");
+      const file = { name: SPOKEN, contentType: "audio/ogg", content: new Uint8Array([1]) };
+      const spoken = yield* quay.chat.userPosts(channel, { text: "", authorId: ANNA, files: [file] });
+      const place = yield* quay.startThread(channel, idOf(spoken));
+      chat.wordsOf.push("Book a table");
+      yield* quay.says(place, "", { mentionsSelf: true, by: ANNA, answers: idOf(spoken) });
+      const id = yield* chat.heardBy("Book a table");
+      expect(yield* chat.filesTo(id)).toContain(SPOKEN);
+      yield* chat.answers(id, '<reply to="nobody"/>');
+      yield* doneWith(chat, place);
+      yield* quay.says(place, "", { mentionsSelf: true, answers: idOf(spoken) });
+      yield* chat.heardBy("You were mentioned without words");
+      expect(chat.spoken).toHaveLength(1);
     }),
   );
 });
