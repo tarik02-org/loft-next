@@ -21,5 +21,9 @@ export const speechChoices = (offers: SpeechOffers, { chosen, isSaidAbove }: Cho
   choicesOfOne({
     offered: speechOffered(offers),
     chosen,
-    usual: isSaidAbove ? undefined : offers.models.length === 0 ? "no model can" : "one of the thread's provider",
+    usual: isSaidAbove
+      ? undefined
+      : offers.models.length === 0
+        ? "no model can"
+        : "used last, or one of the thread's provider",
   });

@@ -13,6 +13,7 @@ const [ONE, TWO, GONE] = [ModelId.make("harbour/one"), ModelId.make("pier/two"),
 const order = (id: string, more: Partial<ModelOrder> = {}): ModelOrder => ({
   id: ProfileId.make(id),
   name: id,
+  _tag: "Order",
   asks: "speech",
   models: [TWO, GONE, ONE],
   ...more,

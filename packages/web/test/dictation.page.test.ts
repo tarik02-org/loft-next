@@ -67,6 +67,7 @@ let hearing: ReadonlyArray<SpeechModel> = [
 const NOTES: ModelOrder = {
   id: ProfileId.make("dictation"),
   name: "Dictation",
+  _tag: "Order",
   asks: "speech",
   models: [ASTRA, ModelId.make("lb/other")],
 };

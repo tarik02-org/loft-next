@@ -135,6 +135,7 @@ const model: Model = {
   facts: NOTHING_KNOWN,
 };
 const profile: Profile = {
+  _tag: "Agent",
   id: ProfileId.make("careful"),
   name: "Careful",
   engine: CLAUDE,

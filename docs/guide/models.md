@@ -144,7 +144,7 @@ When you [speak instead of typing](threads.md#speak-instead-of-typing), a model 
 
 **For a backup, make a profile.** If its first model fails because of its provider, the next one gets the same recording, and you don't have to say it again. A recording only goes to models that you have chosen. If none of them can, Loft says why for each, and you can try again.
 
-If you choose none, Loft only takes a model from the thread's own provider, so no other company hears you. If that one has none, the microphone leads you to the choice. Without any model that can, there is no microphone.
+Until you have chosen one, Loft only takes a model from the thread's own provider, so no other company hears you. If that one has none, the microphone leads you to the choice. Without any model that can, there is no microphone.
 
 Under **Dictation instructions**, say in your own words what comes up and how you want it written, such as `Loft, kubectl, Grafana. Write numbers as digits.` Models that hear follow all of it. For services, it is only a hint how words are spelled.
 

@@ -20,7 +20,8 @@ it.effect("takes only options that the engine has", () =>
     yield* engines.register(engineNamed("rowing", [], { name: "Rowing", options: Options }));
     const wrong = yield* Effect.flip(profiles.create(profileOf({ options: { pace: "fast" } })));
     const unknown = yield* Effect.flip(profiles.create(profileOf({ options: { nonsense: 1 } })));
-    const { id, ...made } = yield* profiles.create(profileOf({ options: {} }));
+    const made = profileOf({ options: {} });
+    const { id } = yield* profiles.create(made);
     const changed = yield* profiles.update(id, { ...made, options: { pace: 30 } });
     const later = yield* Effect.flip(profiles.update(id, { ...made, options: { nonsense: 1 } }));
     expect([wrong, unknown, later]).toMatchObject([
@@ -39,7 +40,7 @@ it.effect("takes only options that the engine has", () =>
 it.effect("keeps what a profile is for, and gives no agent one that is for something else", () =>
   Effect.gen(function* () {
     const { profiles, settings } = yield* makeModelsHere;
-    const order = { name: "Dictation", asks: "speech", models: [ModelId.make("pier/one")] } as const;
+    const order = { _tag: "Order", name: "Dictation", asks: "speech", models: [ModelId.make("pier/one")] } as const;
     const { id } = yield* profiles.create(order);
     const agent = yield* profiles.create(profileOf());
     expect((yield* profiles.list).map((one) => one.id)).toEqual([agent.id]);

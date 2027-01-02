@@ -168,13 +168,15 @@ const cases: Readonly<Record<Once, Case | "elsewhere">> = {
   "profiles.create": {
     payload: () =>
       Effect.sync(() => ({
-        name: "quick",
-        engine: "pi",
-        model: "demo/echo",
-        effort: null,
-        compactAt: null,
-        maxSteps: null,
-        options: {},
+        profile: {
+          name: "quick",
+          engine: "pi",
+          model: "demo/echo",
+          effort: null,
+          compactAt: null,
+          maxSteps: null,
+          options: {},
+        },
       })),
     count: listed("profiles.list"),
   },

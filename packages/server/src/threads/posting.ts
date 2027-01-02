@@ -154,7 +154,9 @@ export const makePosting = Effect.fn("makePosting")(function* () {
     key: string | undefined,
     ceiling: Mark | null,
   ) {
-    yield* ask(spoken.add(thread.id, message, key ?? null, ceiling));
+    // What is chosen for the next one is not for this one, which may still wait then.
+    const chosen = (yield* ask(store.meta(thread.id)))?.speechModel;
+    yield* ask(spoken.add(thread.id, message, key ?? null, ceiling, chosen));
     yield* ask(store.touch(thread.id));
     yield* projects.touch(thread.projectId);
     return true;
