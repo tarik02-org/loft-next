@@ -1,19 +1,11 @@
 import { Button } from "@loft/ui/button";
 import { DialogPresence } from "@loft/ui/dialogs";
+import { TabNote } from "@loft/ui/layout";
 import { useState } from "react";
-import type { ReactNode } from "react";
 
 import type { HostId } from "../Host.ts";
 import { untrustedIn } from "../client/files.ts";
 import { TrustHostDialog } from "./TrustHost.tsx";
-
-/** In the place of what a host does not show. */
-export const Instead = ({ says, action }: { readonly says: string; readonly action?: ReactNode }) => (
-  <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-background p-6 text-sm">
-    <p className="text-center text-pretty wrap-anywhere text-muted-foreground">{says}</p>
-    {action}
-  </div>
-);
 
 interface NotThereProps {
   readonly hostId: HostId;
@@ -28,7 +20,7 @@ export function NotThere({ hostId, error, isBusy, onAgain }: NotThereProps) {
   const untrusted = untrustedIn(error);
   return (
     <>
-      <Instead
+      <TabNote
         says={untrusted === undefined ? error.message : `The host key of ${untrusted} isn't trusted yet.`}
         action={
           untrusted === undefined ? (

@@ -1,4 +1,5 @@
 import { Button } from "#/base/button.tsx";
+import { ListOutline } from "#/motion/Outline.tsx";
 import { FolderPlusIcon, RefreshCwIcon, UploadIcon } from "lucide-react";
 
 interface FilesHeadProps {
@@ -12,6 +13,14 @@ interface FilesHeadProps {
   readonly isUploading: boolean;
   readonly onUpload: () => void;
 }
+
+/** What stands there until the files are known. */
+export const FilesOutline = () => (
+  <>
+    <div className="h-9 shrink-0 border-b max-md:h-12" />
+    <ListOutline className="pt-2" />
+  </>
+);
 
 /** What is above the files: a filter, and what can be done with all of them. */
 export const FilesHead = ({

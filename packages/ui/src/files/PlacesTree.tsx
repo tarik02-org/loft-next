@@ -1,6 +1,9 @@
 import type { Detail, FolderState } from "@loft/domain/fileTree";
 import type { GitStatusEntry } from "@pierre/trees";
 import { FileTree } from "@pierre/trees/react";
+import { ContextMenu } from "#/base/ContextMenu.tsx";
+import type { MenuEntry } from "#/base/ContextMenu.tsx";
+import { rowUnder } from "#/files/rowUnder.ts";
 import type { Anchor } from "#/scroll/anchor.ts";
 import type { Kept } from "#/page/kept.ts";
 import { drawAgain, useCarriedRows, useRowHeight, useTree, useTreeView } from "#/scroll/treeView.ts";
@@ -19,6 +22,8 @@ interface PlacesTreeProps {
   /** The folder that something is dragged over. */
   readonly dropAt: string | undefined;
   readonly kept: Kept<Anchor | undefined>;
+  /** What can be done with a row, or with an empty text below all of them. */
+  readonly entriesOf?: (treePath: string) => ReadonlyArray<MenuEntry>;
   /** All that are chosen, which may be none. */
   readonly onSelect: (treePaths: ReadonlyArray<string>) => void;
   readonly onCarry: CarryRows;
@@ -42,6 +47,7 @@ function Rows({
   dropAt,
   kept,
   rowHeight,
+  entriesOf,
   onSelect,
   onCarry,
   onFold,
@@ -60,6 +66,7 @@ function Rows({
 
   // The model asks when it draws a row, long after it was made.
   const latest = useRef({ detailOf, dropAt, onSelect });
+  const pointed = useRef<string>(undefined);
   const carried = useCarriedRows(onCarry);
   const model = useTree(
     {
@@ -114,9 +121,27 @@ function Rows({
     model.setGitStatus(marks);
   }, [marks, model]);
   const box = useTreeView(model, known, { folded, kept });
-  return (
+  const tree = (
     <div ref={box} className="flex min-h-0 flex-1 flex-col py-1" {...carried.props}>
       <FileTree model={model} aria-label="Files" className="min-h-0 flex-1" />
     </div>
+  );
+  return entriesOf === undefined ? (
+    tree
+  ) : (
+    <ContextMenu
+      render={
+        <div
+          className="flex min-h-0 flex-1 flex-col"
+          role="presentation"
+          onContextMenuCapture={({ nativeEvent }) => {
+            pointed.current = rowUnder(nativeEvent);
+          }}
+        />
+      }
+      entries={() => entriesOf(pointed.current ?? "")}
+    >
+      {tree}
+    </ContextMenu>
   );
 }

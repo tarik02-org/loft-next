@@ -5,6 +5,7 @@ import { Button } from "@loft/ui/button";
 import { DialogPresence } from "@loft/ui/dialogs";
 import { useStart } from "@loft/plugin/client/start";
 import { orTell } from "@loft/plugin/client/tell";
+import { TabBar, TabBody, TabNote, TabRoom, Text } from "@loft/ui/layout";
 import { Waiting } from "@loft/ui/Waiting";
 import * as Effect from "effect/Effect";
 import { FolderIcon } from "lucide-react";
@@ -15,7 +16,6 @@ import type { HostId } from "../Host.ts";
 import { placeOf, wayTo } from "../client/hostRows.ts";
 import { useHost, useHosts, useLookAgain, useOpenShell, useShell } from "../client/hosts.ts";
 import { FILES_TAB } from "../client/tabs.ts";
-import { Instead } from "./Instead.tsx";
 import { TrustHostDialog } from "./TrustHost.tsx";
 
 interface HostTerminalProps {
@@ -69,13 +69,13 @@ export function HostTerminal({ hostId, tab, folder, onOpen }: HostTerminalProps)
   };
   const untrusted = terminalId === undefined ? open.data?.untrusted : undefined;
   return (
-    <div className="flex size-full flex-col bg-(--terminal-background)">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b bg-background ps-3 pe-1.5 text-xs max-md:h-12">
+    <TabBody isTerminal>
+      <TabBar>
         {host !== undefined && (
-          <span className="min-w-0 flex-1 truncate">
+          <Text isCut grows>
             {placeOf(host)}
-            <span className="text-muted-foreground"> {wayTo(hosts, host)}</span>
-          </span>
+            <Text tone="muted"> {wayTo(hosts, host)}</Text>
+          </Text>
         )}
         {hasEnded && (
           <Button size="xs" className="max-md:h-9" isBusy={look.isPending || open.isPending} onClick={connectAgain}>
@@ -94,9 +94,9 @@ export function HostTerminal({ hostId, tab, folder, onOpen }: HostTerminalProps)
         >
           <FolderIcon />
         </Button>
-      </div>
+      </TabBar>
       {terminalId !== undefined ? (
-        <div className="flex min-h-0 flex-1 flex-col px-3 pt-1 pb-2">
+        <TabRoom>
           <TerminalScreen
             key={terminalId}
             terminalId={terminalId}
@@ -105,9 +105,9 @@ export function HostTerminal({ hostId, tab, folder, onOpen }: HostTerminalProps)
               setEnded(terminalId);
             }}
           />
-        </div>
+        </TabRoom>
       ) : untrusted !== undefined ? (
-        <Instead
+        <TabNote
           says={`The host key of ${untrusted} isn't trusted yet.`}
           action={
             <Button
@@ -120,7 +120,7 @@ export function HostTerminal({ hostId, tab, folder, onOpen }: HostTerminalProps)
           }
         />
       ) : open.error !== null ? (
-        <Instead
+        <TabNote
           says={open.error.message}
           action={
             <Button
@@ -150,6 +150,6 @@ export function HostTerminal({ hostId, tab, folder, onOpen }: HostTerminalProps)
           />
         )}
       </DialogPresence>
-    </div>
+    </TabBody>
   );
 }

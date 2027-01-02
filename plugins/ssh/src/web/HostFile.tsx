@@ -1,6 +1,5 @@
 import { EditedText, markOfText } from "@loft/domain/FilePlace";
 import { showHidden } from "@loft/domain/hiddenText";
-import { mimeTypeOf } from "@loft/domain/mimeType";
 import { SHOWN_HERE } from "@loft/plugin/client/change";
 import { useDraft, usePreference, useViewRef } from "@loft/plugin/client/view";
 import { OtherDraft } from "@loft/plugin/kit/OtherDraft";
@@ -16,7 +15,6 @@ import { Tip } from "@loft/ui/Tip";
 import { Toggle } from "@loft/ui/toggle";
 import * as FileSize from "@loft/utils/FileSize";
 import * as PosixPath from "@loft/utils/PosixPath";
-import * as UrlPath from "@loft/utils/UrlPath";
 import * as Schema from "effect/Schema";
 import { DownloadIcon, TextWrapIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -25,16 +23,12 @@ import type { ReactNode } from "react";
 import type { HostId } from "../Host.ts";
 import type { HostFile as There } from "../HostFile.ts";
 import { fileUrl, isMovedOn, useHostFile, useSaveText } from "../client/files.ts";
+import { isFileThere, pictureOf, wordsOf } from "../client/fileThere.ts";
 import { useHost } from "../client/hosts.ts";
 import { NotThere } from "./Instead.tsx";
 
 /** What is typed is kept once somebody pauses for so long, in milliseconds. */
 const KEPT_AFTER = 300;
-const WORDS = {
-  folder: "This is a folder.",
-  large: "This file is too long to show here.",
-  noText: "This isn't a text file.",
-} as const;
 
 const draftName = (hostId: HostId, path: string): string => `host ${hostId}${path}`;
 
@@ -137,11 +131,10 @@ export function HostFile({ hostId, path, shown }: HostFileProps) {
   const kept = useViewRef("scroll", Anchor);
   const name = PosixPath.name(path);
   const url = fileUrl(hostId, path);
-  const isPicture = mimeTypeOf(name).startsWith("image/") && there?._tag === "Other" && there.why !== "folder";
+  const picture = there === undefined ? undefined : pictureOf(name, there, url);
   const whyNot = text === undefined || isChanged ? undefined : whyOnlyShown(text);
   const isWrappable = text === undefined || canWrap(text);
   const isGone = there?._tag === "Gone";
-  const isFile = there !== undefined && !isGone && !(there._tag === "Other" && there.why === "folder");
   return (
     <div className="flex size-full min-w-0 flex-col bg-background text-sm">
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-border/60 ps-3 pe-2 max-md:h-12 max-md:gap-0 max-md:pe-0.5 max-md:[&_button]:h-11 max-md:[&_button]:min-w-11">
@@ -153,7 +146,7 @@ export function HostFile({ hostId, path, shown }: HostFileProps) {
             {name}
           </span>
         </Tip>
-        {isFile && (
+        {isFileThere(there) && (
           <span className="shrink-0 ps-2 text-xs text-faint-foreground tabular-nums max-md:hidden">
             {FileSize.say(there.size)}
           </span>
@@ -177,8 +170,8 @@ export function HostFile({ hostId, path, shown }: HostFileProps) {
             <TextWrapIcon className="size-3.5" />
           </Toggle>
         )}
-        {isPicture && <CopyImageButton url={url} />}
-        {isFile && (
+        {picture !== undefined && <CopyImageButton url={url} />}
+        {isFileThere(there) && (
           <Button
             size="icon-xs"
             variant="ghost-muted"
@@ -208,16 +201,10 @@ export function HostFile({ hostId, path, shown }: HostFileProps) {
           ) : (
             <NotThere hostId={hostId} error={error} isBusy={isFetching} onAgain={() => void refetch()} />
           )
-        ) : isPicture ? (
-          <FileView
-            path={path}
-            content={{ _tag: "Picture", url: UrlPath.make`${UrlPath.raw(url)}&at=${there.modifiedAt}` }}
-            kept={kept}
-          />
+        ) : picture !== undefined ? (
+          <FileView path={path} content={{ _tag: "Picture", url: picture }} kept={kept} />
         ) : (
-          <p className="m-auto p-6 text-xs text-muted-foreground">
-            {there._tag === "Other" ? WORDS[there.why] : "This file no longer exists."}
-          </p>
+          <p className="m-auto p-6 text-xs text-muted-foreground">{wordsOf(there)}</p>
         )}
       </div>
       <OtherDraft names={[draftName(hostId, path)]} />
