@@ -55,6 +55,7 @@ import { isProgramPage, ProgramPage } from "#/components/programs/ProgramPage.ts
 import { KeptTabs } from "#/components/plugins/KeptTabs.tsx";
 import { AppCompanions } from "#/components/plugins/PluginCompanions.tsx";
 import { PluginsRunning } from "#/components/plugins/PluginsRunning.tsx";
+import { AgentToCome } from "#/components/agents/AgentToCome.tsx";
 import { SettingsToCome } from "#/components/settings/SettingsToCome.tsx";
 import { Frame } from "#/components/frame/Frame.tsx";
 import { PageOutline } from "#/components/frame/PageOutline.tsx";
@@ -137,7 +138,7 @@ const SandboxTerminalPage = later(() =>
 const AgentsPage = later(() => import("#/components/settings/pagesOfApp.tsx").then((part) => part.AgentsPage));
 const loadAgent = () => import("#/components/agents/AgentView.tsx").then((part) => part.AgentView);
 const AgentView = later(loadAgent);
-const AgentDialog = dialogLater(loadAgent, <SettingsToCome />);
+const AgentDialog = dialogLater(loadAgent, <AgentToCome />);
 const EnvironmentsPage = later(() =>
   import("#/components/settings/pagesOfApp.tsx").then((part) => part.EnvironmentsPage),
 );

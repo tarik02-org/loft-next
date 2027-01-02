@@ -23,7 +23,7 @@ import { DELETES } from "#/components/agents/words.ts";
 import { OpenedHead } from "#/components/frame/OpenedHead.tsx";
 import { Missing } from "#/components/frame/PageTrouble.tsx";
 import { useScopeLabel } from "#/components/settings/EntityScopeField.tsx";
-import { PAGE, SCROLLED } from "#/components/settings/frame.ts";
+import { OF_ONE_PAGE, PAGE, SCROLLED } from "#/components/settings/frame.ts";
 import { ChangedButton, NoneFound, NOTHING_CHANGED } from "#/components/settings/onlyChanged.tsx";
 import { AgentPlace, EditingPlace } from "#/components/settings/place.tsx";
 import { SettingsFrame } from "#/components/settings/SettingsFrame.tsx";
@@ -200,7 +200,7 @@ function AgentDialog({ agent, actions, onClose, children }: AgentDialogProps) {
   return (
     <SettingsFrame
       label={`Agent: ${agent.name}`}
-      className="flex-col md:max-w-[57rem]"
+      className={OF_ONE_PAGE}
       popup={popup}
       own={useUnsavedWithin()}
       onClose={() => {
