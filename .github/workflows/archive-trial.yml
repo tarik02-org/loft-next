@@ -1,0 +1,26 @@
+name: archive trial
+on:
+  push:
+    branches: [try-packing]
+permissions:
+  contents: read
+concurrency:
+  group: archive-trial
+  cancel-in-progress: true
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          tools: node npm:pnpm
+
+      - name: Try it
+        run: bash .github/trial/run.txt
