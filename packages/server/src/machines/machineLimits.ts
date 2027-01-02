@@ -19,7 +19,24 @@ import { MachineTemplates } from "./MachineTemplates.ts";
 import { nextOf } from "./retention.ts";
 
 type Placed = Pick<MachineRecord, "projectId" | "zones">;
+type Shared = Pick<Catalog["Service"], "defaults" | "zones">;
 type Sized = Pick<MachineSpec, "provider" | "cpus" | "memoryMb">;
+
+/** What holds for a machine: what its project has, or else its zone if it is of one alone. */
+const settingsBy = (settingsIn: Projects["Service"]["settingsIn"], { defaults, zones: allZones }: Shared) =>
+  Effect.fnUntraced(function* ({ projectId, zones }: Placed) {
+    const own =
+      projectId === null
+        ? undefined
+        : yield* settingsIn(projectId).pipe(Effect.catchTag("NotFound", () => Effect.undefined));
+    if (own !== undefined) {
+      return own;
+    }
+    const { settings: shared, presets } = yield* defaults;
+    const [zone] =
+      zones._tag === "Only" && zones.zoneIds.length === 1 ? (yield* allZones).filter(({ id }) => isIn(zones, id)) : [];
+    return Settings.resolve(Settings.layersOf(shared, zone, [], presets));
+  });
 
 /** What settings say of machines: how long each stays as it is, and how many may be awake. */
 export const makeMachineLimits = Effect.fn("makeMachineLimits")(function* () {
@@ -30,34 +47,29 @@ export const makeMachineLimits = Effect.fn("makeMachineLimits")(function* () {
   const store = yield* MachineStore;
   const templates = yield* MachineTemplates;
 
-  const settingsAt = Effect.fnUntraced(function* ({ projectId, zones }: Placed) {
-    const own =
-      projectId === null
-        ? undefined
-        : yield* projects.settingsIn(projectId).pipe(Effect.catchTag("NotFound", () => Effect.undefined));
-    if (own !== undefined) {
-      return own;
-    }
-    const { settings: shared, presets } = yield* catalog.defaults;
-    const [zone] =
-      zones._tag === "Only" && zones.zoneIds.length === 1
-        ? (yield* catalog.zones).filter(({ id }) => isIn(zones, id))
-        : [];
-    return Settings.resolve(Settings.layersOf(shared, zone, [], presets));
+  const settingsAt = settingsBy(projects.settingsIn, catalog);
+  /** For who asks of many: what settings say is read once, and not for each. */
+  const settingsAtMany = Effect.gen(function* () {
+    const shared = { defaults: yield* Effect.cached(catalog.defaults), zones: yield* Effect.cached(catalog.zones) };
+    return settingsBy(yield* projects.settingsOfMany, shared);
   });
-  const settingsOf = (record: Placed & { readonly spec: Pick<MachineSpec, "retention"> }) =>
-    Effect.map(settingsAt(record), (settings) => Settings.machineSettings(settings, record.spec.retention));
+  const ofMachines = (at: typeof settingsAt) => (record: Placed & { readonly spec: Pick<MachineSpec, "retention"> }) =>
+    Effect.map(at(record), (settings) => Settings.machineSettings(settings, record.spec.retention));
+  const settingsOf = ofMachines(settingsAt);
+  const settingsOfMany = Effect.map(settingsAtMany, ofMachines);
 
   /**
    * Says what becomes of a machine by itself, by what is known of it now and what settings say of it. Nothing while its
    * provider is away: that time does not count.
    */
-  const nextBy = Effect.fnUntraced(function* (record: MachineRecord) {
-    const provider = yield* Effect.option(providers.get(record.spec.provider, { wait: false }));
-    const settings = yield* settingsOf(record);
-    return (latest: MachineRecord) => (provider._tag === "None" ? null : nextOf(latest, settings, provider.value.can));
-  });
-  const nextFor = (record: MachineRecord) => Effect.map(nextBy(record), (next) => next(record));
+  const nextOfMany = Effect.map(settingsOfMany, (settingsOfOne) =>
+    Effect.fnUntraced(function* (record: MachineRecord) {
+      const provider = yield* Effect.option(providers.get(record.spec.provider, { wait: false }));
+      const settings = yield* settingsOfOne(record);
+      return (latest: MachineRecord) =>
+        provider._tag === "None" ? null : nextOf(latest, settings, provider.value.can);
+    }),
+  );
 
   /** Nobody could put one to sleep whose provider is away. */
   const present = Effect.map(
@@ -69,8 +81,9 @@ export const makeMachineLimits = Effect.fn("makeMachineLimits")(function* () {
     id: EnvironmentId | null,
     at: Placed,
     { provider, cpus, memoryMb }: Sized,
+    settingsOfOne = settingsAt,
   ): Effect.fn.Return<Wish> {
-    const { zone, projectIds, awakeShares } = yield* settingsAt(at);
+    const { zone, projectIds, awakeShares } = yield* settingsOfOne(at);
     const zoneId = zone?.id ?? null;
     const inside = zoneId === null ? projectIds : [zoneId, ...projectIds];
     return { id, provider, cpus, memoryMb, inside, shares: awakeShares };
@@ -87,11 +100,12 @@ export const makeMachineLimits = Effect.fn("makeMachineLimits")(function* () {
         (wanted === "hot" || state === "hot") && problem === null && there.has(spec.provider),
     );
     const hasShares = wishes.some(({ shares }) => shares.length > 0);
+    const settingsOfOne = yield* settingsAtMany;
     return yield* Effect.forEach(awake, (record): Effect.Effect<Sleeper & { readonly name: string }> => {
       const { id, name, spec } = record;
       const { provider, cpus, memoryMb } = spec;
       return hasShares
-        ? Effect.map(wishOf(id, record, spec), (one) => ({ ...one, name }))
+        ? Effect.map(wishOf(id, record, spec, settingsOfOne), (one) => ({ ...one, name }))
         : Effect.succeed({ id, name, provider, cpus, memoryMb, inside: [] });
     });
   });
@@ -202,6 +216,6 @@ export const makeMachineLimits = Effect.fn("makeMachineLimits")(function* () {
     return undefined;
   });
 
-  return { settingsOf, nextBy, nextFor, turns, checkLimit, checkGrowth };
+  return { settingsOf, settingsOfMany, nextOfMany, turns, checkLimit, checkGrowth };
 });
 export type MachineLimits = Effect.Success<ReturnType<typeof makeMachineLimits>>;
