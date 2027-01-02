@@ -221,6 +221,15 @@ export function makeUploads(send: Send, previewOf: Place["previewOf"], again: Ag
       };
       store.setState((all) => [...all, refused], true);
     },
+    /** Has those that have not come yet go into another draft, as what speaks of them does. */
+    move: (from: DraftPlace, to: DraftPlace) => {
+      const isMoved = (one: Added) => isSame(one.draft, from) && one.state._tag !== "Done";
+      for (const { own } of store.getState().filter((one) => isMoved(one) && held.has(one.own))) {
+        letGo(own);
+        held.set(own, to.store.hold());
+      }
+      store.setState((all) => all.map((one) => (isMoved(one) ? { ...one, draft: to } : one)), true);
+    },
     /** Has no more to do with those of a draft that `goes` is true of, and stops them. */
     drop,
     /** The same with a file, or all of a capture, that may come back. */

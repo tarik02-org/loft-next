@@ -163,6 +163,25 @@ it("sends what a command of the project stands for, filled in", async () => {
   await app.until("an empty field", () => app.written() === "");
 });
 
+it("starts no second thread with a command of the project while the first one is started", async () => {
+  app.server.withhold("threads.start");
+  window.history.pushState(null, "", "/projects/project of harbour?draft=true");
+  await app.until("the new thread", () => oneHere("[data-start] [contenteditable=true]") !== null);
+  await app.write("Sound the bell");
+  app.send();
+  await app.until("an empty field", () => app.written() === "");
+  await app.until("the server to be asked", () => app.server.asked("threads.start").length > 0);
+  await app.write("/che");
+  await app.until("the list", () => offered()["Commands"]?.includes("tides:check") === true);
+  app.send();
+  await app.until("what it takes", () => document.querySelector("[data-takes='[harbour]']") !== null);
+  await say("the pier");
+  await app.until("the words", () => app.written().includes("the pier"));
+  expect(app.server.asked("threads.start")).toHaveLength(1);
+  await app.open("tides");
+  await canSumUp();
+});
+
 it("forks the thread, and sends the message there", async () => {
   const before = sent().length;
   await say("/fork And at the other harbour?");

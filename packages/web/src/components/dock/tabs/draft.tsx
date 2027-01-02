@@ -1,5 +1,6 @@
 import { useThreadDraft } from "@loft/client/drafts/useThreadDrafts";
 import { useNavigate } from "@tanstack/react-router";
+import * as Effect from "effect/Effect";
 import { SquarePenIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -36,10 +37,12 @@ function DraftPanel(props: PanelProps) {
                 }
               }
             }}
-            onStarted={(thread) => {
-              showThread(props.dock, thread.id);
-              props.api.close();
-            }}
+            onStarted={(thread) =>
+              Effect.sync(() => {
+                showThread(props.dock, thread.id);
+                props.api.close();
+              })
+            }
           />
         </div>
       </InDock>
