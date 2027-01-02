@@ -14,16 +14,25 @@ export const writeBack = ({ id, projectId }: Pick<Thread, "id" | "projectId">, w
   });
 };
 
-/** Has what was written since in the field that a thread was started from go on in the field of that. */
-export const writeOn = (from: DraftPlace, { id, projectId }: Pick<Thread, "id" | "projectId">): void => {
-  const written = messageNow(from);
-  if (isNothing(written)) {
+/**
+ * Has what was written since in the field that a thread was started from go on in the field of that. It stays where it was
+ * until it is there and `onThere` is called: the views of a new project may be long in coming, and the page gone before.
+ */
+export const writeOn = (
+  from: DraftPlace,
+  { id, projectId }: Pick<Thread, "id" | "projectId">,
+  onThere: () => void,
+): void => {
+  if (isNothing(messageNow(from))) {
+    onThere();
     return;
   }
   withViews(projectId, (store) => {
     const to = { store, name: draftIn(id) };
+    const written = messageNow(from);
     uploadsHere.move(from, to);
     changeMessage(to, (since) => withWritten(written, since));
+    changeMessage(from, () => NOTHING);
+    onThere();
   });
-  changeMessage(from, () => NOTHING);
 };

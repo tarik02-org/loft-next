@@ -3,10 +3,17 @@ import { keptAs, leave, openAway, tellAll } from "./closed.ts";
 import { Refused } from "./standInServer.ts";
 
 import { Rejected } from "@loft/domain/error";
+import { ProjectId } from "@loft/domain/Project";
 import { expect, it } from "vite-plus/test";
 
 const NAMES = ["tides"];
 const unstarted = () => Object.keys(localStorage).filter((key) => key.startsWith("loft/unstarted/"));
+
+/** Where this device keeps a text that the server does not have yet: the last part is the ID of its page. */
+const unsaved = (text: string) =>
+  Object.keys(localStorage).find(
+    (key) => key.startsWith("loft/unsaved/") && localStorage.getItem(key)?.includes(text) === true,
+  );
 
 /** That somebody is signed in, and what the sidebar has. */
 const BEGINS_WITH = ["auth", "list/projects", "list/threads"];
@@ -29,6 +36,15 @@ const beginAway = async (text: string) => {
   app = await openAway(NAMES);
 };
 
+/** Writes into the page of a draft whose thread is being started. */
+const writeSince = async (title: string, text: string) => {
+  await app.until("its row", () => app.besides(title) !== undefined);
+  app.besides(title)?.click();
+  // The address and the row lead there before the page does, and until then the field is that of another draft.
+  await app.until("its page", () => document.querySelector("main [data-start] > [inert]") !== null);
+  await app.write(text);
+};
+
 it("asks for a thread again that had no answer as the page was loaded anew, and for the same one", async () => {
   await beginAway("Chart the reef");
   app.server.withhold("threads.start");
@@ -41,15 +57,42 @@ it("asks for a thread again that had no answer as the page was loaded anew, and 
 
   // What is written meanwhile goes on in the thread, and does not go with its draft.
   app.server.answer("threads.start", (asked) => app.begin("Chart the reef", asked));
-  await app.until("its row", () => app.besides("Chart the reef") !== undefined);
-  app.besides("Chart the reef")?.click();
-  // The address and the row lead there before the page does, and until then the field is that of another draft.
-  await app.until("its page", () => document.querySelector("main [data-start] > [inert]") !== null);
-  await app.write("And the lagoon");
+  await writeSince("Chart the reef", "And the lagoon");
   app.server.giveNow("threads.start");
   await app.until("that it is started", () => unstarted().length === 0);
   await app.open("Chart the reef");
   await app.until("what was written since", () => app.written() === "And the lagoon");
+});
+
+it("keeps what was written since until it is in the thread, whose project is long in coming", async () => {
+  localStorage.clear();
+  app = await openAway(NAMES);
+  app.server.isAway = false;
+  await beginAway("Sound the bay");
+  app.server.withhold("threads.start");
+  app.server.isAway = false;
+  const projectId = ProjectId.make("the bay");
+  app.server.answer("threads.start", (asked) => ({ ...app.begin("Sound the bay", asked), projectId }));
+  await writeSince("Sound the bay", "And the channel");
+  const page = unsaved("And the channel")?.split("/").at(-1);
+  expect(page).toBeDefined();
+
+  app.server.withhold("views.watch");
+  app.server.giveNow("threads.start");
+  await app.until("the views of its project to be asked for", () =>
+    app.server.asked("views.watch").some((asked) => asked.owner === projectId && asked.page === page),
+  );
+  // Whoever closes the page now has it in the next one.
+  expect(unsaved("And the channel")).toBeDefined();
+  app.server.answerAgain("views.watch");
+  app.server.lose();
+  await app.until("it to be saved in the thread", () =>
+    app.server
+      .asked("views.save", ({ owner }) => owner === projectId)
+      .flatMap(({ values }) => values)
+      .some(({ value }) => value?.includes("And the channel") === true),
+  );
+  await app.until("its draft to be gone", () => unstarted().length === 0);
 });
 
 it("has the message in its draft again where the thread is refused then", async () => {
