@@ -210,6 +210,9 @@ function Files({ hostId, home, shown, onOpen }: HostFilesProps & { readonly home
       onDrop={(folder, files) => {
         add(pathOfRow(folder, home), files);
       }}
+      below={going.map(({ key, name, path, sent, stop }) => (
+        <UploadRow key={key} name={name} path={path} sent={sent} onStop={stop} />
+      ))}
     >
       {(dropAt) => (
         <>
@@ -248,9 +251,6 @@ function Files({ hostId, home, shown, onOpen }: HostFilesProps & { readonly home
               );
             }}
           />
-          {going.map(({ key, name, path, sent, stop }) => (
-            <UploadRow key={key} name={name} path={path} sent={sent} onStop={stop} />
-          ))}
           <DialogPresence>
             {asking === undefined ? undefined : (
               <AskedOfFiles

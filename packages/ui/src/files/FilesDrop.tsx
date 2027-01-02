@@ -11,10 +11,12 @@ interface FilesDropProps {
   readonly onDrop: (folder: string, files: ReadonlyArray<File>) => void;
   /** Gets the folder that files are over. */
   readonly children: (dropAt: string | undefined) => ReactNode;
+  /** Below what is said of the folder, such as the files that are on their way. */
+  readonly below?: ReactNode;
 }
 
 /** Around a tree of files: takes those that are dropped onto its folders. */
-export function FilesDrop({ folderOf, sayOf, onDrop, children }: FilesDropProps) {
+export function FilesDrop({ folderOf, sayOf, onDrop, children, below }: FilesDropProps) {
   const [dropAt, setDropAt] = useState<string>();
   const folderUnder = (event: DragEvent) => folderOf(rowUnder(event.nativeEvent) ?? "");
   return (
@@ -43,6 +45,7 @@ export function FilesDrop({ folderOf, sayOf, onDrop, children }: FilesDropProps)
       {dropAt !== undefined && (
         <p className="shrink-0 truncate border-t px-3 py-1.5 text-xs text-muted-foreground">{sayOf(dropAt)}</p>
       )}
+      {below}
     </div>
   );
 }
