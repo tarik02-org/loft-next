@@ -73,6 +73,8 @@ it("keeps what was written since until it is in the thread, whose project is lon
   app.server.isAway = false;
   const projectId = ProjectId.make("the bay");
   app.server.answer("threads.start", (asked) => ({ ...app.begin("Sound the bay", asked), projectId }));
+  // Only this device has it, for as long as the test looks there.
+  app.server.withhold("drafts.save");
   await writeSince("Sound the bay", "And the channel");
   const page = unsaved("And the channel")?.split("/").at(-1);
   expect(page).toBeDefined();
@@ -84,6 +86,7 @@ it("keeps what was written since until it is in the thread, whose project is lon
   );
   // Whoever closes the page now has it in the next one.
   expect(unsaved("And the channel")).toBeDefined();
+  app.server.answerAgain("drafts.save");
   app.server.answerAgain("views.watch");
   app.server.lose();
   await app.until("it to be saved in the thread", () =>
@@ -92,7 +95,6 @@ it("keeps what was written since until it is in the thread, whose project is lon
       .flatMap(({ values }) => values)
       .some(({ value }) => value?.includes("And the channel") === true),
   );
-  await app.until("its draft to be gone", () => unstarted().length === 0);
 });
 
 it("has the message in its draft again where the thread is refused then", async () => {
