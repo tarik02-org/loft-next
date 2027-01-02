@@ -85,6 +85,10 @@ const setUpHere = (
   const zones = new Map<ZoneId, Zone>();
   const projects = new Map<ProjectId, ReturnType<typeof projectOf>>();
   const templates = new Map<TemplateId, Template>();
+  const settingsIn = (id: ProjectId) =>
+    Effect.map(found("Project", projects, id), (own) =>
+      Settings.resolve(Settings.layersOf(settings, zones.get(own.zoneId), [own])),
+    );
 
   return Layer.mergeAll(
     Layer.mock(Catalog, {
@@ -153,10 +157,8 @@ const setUpHere = (
         }),
       get: (id) => found("Project", projects, id),
       bring: (id) => Effect.asVoid(found("Project", projects, id)),
-      settingsIn: (id) =>
-        Effect.map(found("Project", projects, id), (own) =>
-          Settings.resolve(Settings.layersOf(settings, zones.get(own.zoneId), [own])),
-        ),
+      settingsIn,
+      settingsOfMany: Effect.succeed(settingsIn),
     }),
     Layer.mock(MachineTemplates, {
       get: (id) => found("Template", templates, id),

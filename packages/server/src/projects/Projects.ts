@@ -151,6 +151,10 @@ export class Projects extends Context.Service<
     readonly equipped: (id: Project.ProjectId, whose?: Whose) => Effect.Effect<Equipped, NotFound>;
     /** The `settings` of `equipped`, for who needs nothing else. */
     readonly settingsIn: (id: Project.ProjectId) => Effect.Effect<Settings.Resolved, NotFound>;
+    /**
+     * `settingsIn` for who asks of many: all is read once, by the first of them. To be had anew each time, and not kept.
+     */
+    readonly settingsOfMany: Effect.Effect<(id: Project.ProjectId) => Effect.Effect<Settings.Resolved, NotFound>>;
     /** What policies say there, for `heardIn`. */
     readonly saidIn: (id: Project.ProjectId) => Effect.Effect<Sayings, NotFound>;
     /** What holds for one thread: what its project has, and behind that what it says itself. */

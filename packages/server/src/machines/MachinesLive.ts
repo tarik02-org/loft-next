@@ -1,4 +1,3 @@
-import { makeMoment } from "@loft/database/Moment";
 import { ask, asked, makeAtomically, orDieAway } from "@loft/database/Store";
 import type { Environment, EnvironmentId, EnvironmentUnavailable } from "@loft/domain/Environment";
 import { ENV, refOf } from "@loft/domain/Equipment";
@@ -447,7 +446,8 @@ export const makeMachines = Effect.fn("makeMachines")(function* () {
     const alive = yield* records.alive;
     const looked = alive.filter((record) => record.state !== "hot" && record.checkouts !== null).map(({ id }) => id);
     const places = Map.groupBy(yield* ask(checkouts.at(looked)), ({ environmentId }) => environmentId);
-    const list = Effect.forEach(
+    const nextOf = yield* limits.nextOfMany;
+    return yield* Effect.forEach(
       alive,
       Effect.fnUntraced(function* (record) {
         const { id: environmentId, spec, state, archive } = record;
@@ -464,7 +464,7 @@ export const makeMachines = Effect.fn("makeMachines")(function* () {
           keepsPrograms: state === "cold" ? record.keepsPrograms : (can?.suspend ?? false),
           archive: archive === null ? null : { at: archive.at, size: sizeOfArchive(archive) },
           ...(early ? { isEarly: true as const } : {}),
-          next: yield* limits.nextFor(record),
+          next: (yield* nextOf(record))(record),
           ...(record.queued === null ? {} : { queued: { to: record.queued.to, refused: record.queued.refused } }),
           ...(record.checkouts === null || state === "hot"
             ? {}
@@ -473,8 +473,6 @@ export const makeMachines = Effect.fn("makeMachines")(function* () {
         };
       }),
     );
-    // Most are of a few projects, and the settings of each are asked for once.
-    return yield* makeMoment().within(list);
   });
 
   const use = Effect.fn("Machines.use")(function* (environment: Environment) {
